@@ -325,6 +325,29 @@ describe('validateOptions refusals', () => {
   })
 })
 
+describe('validateOptions adapter members', () => {
+  /**
+   * The members the validation looks for.
+   *
+   * The functions of a fake adapter are the nine of the contract, so the list the tests iterate is
+   * the contract's own.
+   */
+  it('looks for the nine functions of the contract', () => {
+    // Assert
+    expect([...ADAPTER_FUNCTIONS].sort()).toStrictEqual([
+      'admin',
+      'classifyError',
+      'close',
+      'describe',
+      'describeCapabilities',
+      'handle',
+      'open',
+      'ping',
+      'poolSnapshot'
+    ])
+  })
+})
+
 describe('validateOptions bounds', () => {
   /**
    * The size of the connection list.

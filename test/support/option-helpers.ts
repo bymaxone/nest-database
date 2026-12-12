@@ -22,18 +22,10 @@ export const SECRET_NUMBER = 987654321.125
 /** The largest `shutdownTimeoutMs`. */
 export const MAX_TIMEOUT = 2147483647
 
-/** The members of an adapter that are functions. */
-export const ADAPTER_FUNCTIONS: readonly (keyof IDatabaseAdapter)[] = [
-  'describe',
-  'open',
-  'handle',
-  'ping',
-  'poolSnapshot',
-  'classifyError',
-  'describeCapabilities',
-  'admin',
-  'close'
-]
+/** The members of an adapter that are functions, read from an adapter that implements the contract. */
+export const ADAPTER_FUNCTIONS = Object.entries(createFakeAdapter())
+  .filter(([, member]) => typeof member === 'function')
+  .map(([name]) => name as keyof IDatabaseAdapter)
 
 /** The rules the refusals carry. */
 export const RULE = {

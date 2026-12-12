@@ -153,8 +153,10 @@ describe('ConnectionTally snapshot', () => {
     const objects = objectsOf(tally.snapshot())
 
     // Assert
-    // The snapshot, 6 objects in each pool, 9 in the admin reads and 1 in the cache hits.
-    expect(objects).toHaveLength(23)
+    // The snapshot; in each pool the pool, its acquisitions, one figure per outcome and its events;
+    // the admin reads and one record per read; the cache hits.
+    const objectsPerPool = 3 + DATABASE_ACQUIRE_OUTCOMES.length
+    expect(objects).toHaveLength(1 + 2 * objectsPerPool + 1 + DATABASE_ADMIN_READ_NAMES.length + 1)
     expect(objects.filter((object) => !Object.isFrozen(object))).toStrictEqual([])
   })
 
