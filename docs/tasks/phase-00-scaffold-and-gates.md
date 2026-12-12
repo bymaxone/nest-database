@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ exist. Nothing is published.
 | ID  | Task                                                                             | Status  | Priority | Size | Depends on |
 | --- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 0.1 | Verify the platform line and write `package.json`                                | ✅ Done | P0       | M    | —          |
-| 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | 📋 ToDo | P0       | M    | 0.1        |
+| 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | ✅ Done | P0       | M    | 0.1        |
 | 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | 📋 ToDo | P0       | M    | 0.2        |
 | 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | 📋 ToDo | P0       | M    | 0.3        |
 | 0.5 | Write the `check:core-driver-free` gate with planted violations                  | 📋 ToDo | P0       | M    | 0.4        |
@@ -199,7 +199,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.2 — Configure TypeScript, ESLint, Prettier and commit tooling
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.1
@@ -213,15 +213,15 @@ into errors, Prettier from the repository `.prettierrc`, and commit hooks.
 
 #### Acceptance criteria
 
-- [ ] `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+- [x] `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
       and `noImplicitOverride`, emits no decorator metadata, and maps the six specifiers
       (`@bymax-one/nest-database`, `…/admin`, `…/observability`, `…/postgres`, `…/testing`,
       `…/shared`) to `src/<dir>/index.ts`.
-- [ ] ESLint fails on `any`, on any inline configuration comment (`noInlineConfig`), on a
+- [x] ESLint fails on `any`, on any inline configuration comment (`noInlineConfig`), on a
       relative import of `src/server/` from another subpath, on `process.env` under `src/`, and on
       import order other than `node:` → external → internal → relative → types (AC-63).
-- [ ] `pnpm format:check` checks the whole repository with the root `.prettierrc`.
-- [ ] A commit with a non-conventional message is refused by the `commit-msg` hook.
+- [x] `pnpm format:check` checks the whole repository with the root `.prettierrc`.
+- [x] A commit with a non-conventional message is refused by the `commit-msg` hook.
 
 #### Files to create / modify
 
@@ -850,5 +850,6 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
+- 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
 
 <!-- entries will be added as tasks complete -->
