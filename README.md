@@ -13,7 +13,7 @@
   <a href="https://github.com/bymaxone/nest-database/blob/main/docs/technical_specification.md"><img src="https://img.shields.io/badge/status-specification-orange?style=flat-square&colorA=000000" alt="status: specification" /></a>
   <a href="https://github.com/bymaxone/nest-database/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-database?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
 </p>
 
 <p align="center">
@@ -80,6 +80,7 @@ pnpm add @bymax-one/nest-database   # planned: the package is not published yet
 ### 🚨 Outage Translation
 
 - 🟡 **One typed error** — `database.unavailable`, HTTP 503, with a reason: `unreachable`, `timeout`, `pool_exhausted`, `connection_lost`, `server_unavailable`, `too_many_connections`, `read_only`, `closed`
+- 🟡 **Automatic for every route handler** — The module registers a global interceptor, so a handler whose query hits a database that is down answers 503 with nothing to wire; `guard()` covers the code no interceptor wraps
 - 🟡 **Original error on `cause`** — Your logger reads it; the HTTP serializer never writes it
 - 🟡 **Not everything is an outage** — Authentication, permission and "no such database" stay what they are, so a misconfiguration does not look transient
 - 🟡 **ORM-aware by extension** — Your own classifiers cover the error classes an ORM wraps around the driver's
@@ -96,6 +97,8 @@ pnpm add @bymax-one/nest-database   # planned: the package is not published yet
 - 🟡 **Common reads on every engine** — Store size, largest datasets, sessions by state, slowest operations, pool figures
 - 🟡 **Engine-specific sections** — Dead rows and vacuum, buffer-cache ratio and server state for PostgreSQL, declared through `describeCapabilities()`
 - 🟡 **Bounded by construction** — Row limit, server-side time limit, client deadline, capped text, a published `describeConfig()`
+- 🟡 **Short-lived result cache** — An identical read within 5 seconds sends no statement; every result says `isCached` and when it was read; a failure is never cached
+- 🟡 **Over-privilege report** — `describeConfig()` says whether the admin role is a superuser or holds a write privilege, read from the server's own catalogs
 - 🟡 **Honest about absence** — A missing extension or privilege is a typed `not_available` with a remedy, never a throw at boot
 
 ### 🛡️ Security
@@ -103,8 +106,8 @@ pnpm add @bymax-one/nest-database   # planned: the package is not published yet
 - 🟡 **No free-form query** — No method accepts SQL, a filter, an identifier or a connection string
 - 🟡 **Read-only three times over** — A build gate on every statement, a read-only transaction on the server, and a proof under a role that cannot write
 - 🟡 **Secrets never returned** — The connection string, hosts and credentials appear in no result, error, event field or metric
-- 🟡 **Capped, normalised statement text** — And withheld when it matches a sensitive pattern
-- 🟡 **Masked client addresses** — `203.0.113.x`, masked before grouping
+- 🟡 **Statement text proved free of constants** — Returned only when a deterministic check finds no literal in it, capped, and withheld when it matches a sensitive pattern; the pattern list is extensible and cannot be turned off
+- 🟡 **Masked client addresses** — `203.0.113.x`, masked before grouping, with a flag when a count is a floor
 
 ### 🧩 Developer Experience
 
@@ -119,14 +122,14 @@ pnpm add @bymax-one/nest-database   # planned: the package is not published yet
 
 One package, six entry points — import only what your app needs:
 
-| Subpath           | Import                                   | Purpose                                                        |             Dependencies              |
-| ----------------- | ---------------------------------------- | -------------------------------------------------------------- | :-----------------------------------: |
-| **Core**          | `@bymax-one/nest-database`               | NestJS module, `DatabaseService`, errors, the adapter contract |               NestJS 11               |
-| **Admin**         | `@bymax-one/nest-database/admin`         | Read-only admin service and its result types                   |            The core entry             |
-| **Observability** | `@bymax-one/nest-database/observability` | Readiness indicator and pool metrics (optional)                | `@bymax-one/nest-core`, `prom-client` |
-| **PostgreSQL**    | `@bymax-one/nest-database/postgres`      | PostgreSQL adapter, pool providers, PostgreSQL sections        |                 `pg`                  |
-| **Testing**       | `@bymax-one/nest-database/testing`       | Adapter conformance kit and a fake adapter (test-time)         |            The core entry             |
-| **Shared**        | `@bymax-one/nest-database/shared`        | Types, constants and error codes for a dashboard client        |                 None                  |
+| Subpath           | Import                                   | Purpose                                                                                |                  Dependencies                   |
+| ----------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- | :---------------------------------------------: |
+| **Core**          | `@bymax-one/nest-database`               | NestJS module, `DatabaseService`, the outage interceptor, errors, the adapter contract |                NestJS 12, `rxjs`                |
+| **Admin**         | `@bymax-one/nest-database/admin`         | Read-only admin service, its result cache and its result types                         |                 The core entry                  |
+| **Observability** | `@bymax-one/nest-database/observability` | Readiness indicator and pool metrics (optional)                                        | `@bymax-one/nest-core`, `@prometheus-io/client` |
+| **PostgreSQL**    | `@bymax-one/nest-database/postgres`      | PostgreSQL adapter, pool providers, PostgreSQL sections                                |                      `pg`                       |
+| **Testing**       | `@bymax-one/nest-database/testing`       | Adapter conformance kit and a fake adapter (test-time)                                 |                 The core entry                  |
+| **Shared**        | `@bymax-one/nest-database/shared`        | Types, constants and error codes for a dashboard client                                |                      None                       |
 
 Reserved for planned adapters, not exported in the first release: `./mongodb`, `./mysql`.
 
@@ -171,7 +174,7 @@ pnpm add pg
 pnpm add -D @types/pg
 
 # Observability subpath (optional)
-pnpm add @bymax-one/nest-core prom-client
+pnpm add @bymax-one/nest-core @prometheus-io/client
 ```
 
 ### 2. Register the Module
@@ -217,7 +220,14 @@ export class OrdersRepository {
 
 Hand the same pool to your ORM's driver adapter. The library disposes it; the ORM must not.
 
-### 4. Translate Outages in One Place
+### 4. Outages Are Translated for You
+
+A route handler needs nothing: the module registers `DatabaseOutageInterceptor`, and a handler whose
+query reaches a database that is down answers 503 `database.unavailable`, rendered by your exception
+filter (the envelope of `@bymax-one/nest-core`, if you use it).
+
+A guard, a middleware, a queue worker and a scheduled job run outside interceptors. There, ask for
+the translation where your data access is funnelled:
 
 ```typescript
 @Injectable()
@@ -273,17 +283,18 @@ variable.
 
 **Module**
 
-| Option                                 | Purpose                                                          | Default     |
-| -------------------------------------- | ---------------------------------------------------------------- | ----------- |
-| `connections`                          | One to eight connections with unique names (**required**)        | —           |
-| `connections[].name`                   | The name every service, metric and admin read addresses it by    | `'default'` |
-| `connections[].adapter`                | The engine adapter, e.g. `postgresAdapter({...})` (**required**) | —           |
-| `connections[].isLazy`                 | Skip the boot-time ping                                          | `false`     |
-| `connections[].isRequiredForReadiness` | Count the connection in the readiness probe                      | `true`      |
-| `connections[].outageClassifiers`      | Extra classifiers for errors that wrap the driver's              | none        |
-| `shutdownTimeoutMs`                    | Time limit for closing every pool at shutdown                    | `5000`      |
-| `events.onEvent`                       | Lifecycle and pool events                                        | —           |
-| `isGlobal`                             | Register the module globally                                     | `true`      |
+| Option                                 | Purpose                                                                   | Default     |
+| -------------------------------------- | ------------------------------------------------------------------------- | ----------- |
+| `connections`                          | One to eight connections with unique names (**required**)                 | —           |
+| `connections[].name`                   | The name every service, metric and admin read addresses it by             | `'default'` |
+| `connections[].adapter`                | The engine adapter, e.g. `postgresAdapter({...})` (**required**)          | —           |
+| `connections[].isLazy`                 | Skip the boot-time ping                                                   | `false`     |
+| `connections[].isRequiredForReadiness` | Count the connection in the readiness probe                               | `true`      |
+| `connections[].outageClassifiers`      | Extra classifiers for errors that wrap the driver's                       | none        |
+| `shutdownTimeoutMs`                    | Time limit for closing every pool at shutdown                             | `5000`      |
+| `events.onEvent`                       | Lifecycle and pool events                                                 | —           |
+| `isOutageTranslationEnabled`           | Whether the global interceptor translates outages for every route handler | `true`      |
+| `isGlobal`                             | Register the module globally                                              | `true`      |
 
 **Pool budget** (the same five names on every engine; each adapter maps them onto its driver)
 
@@ -294,6 +305,13 @@ variable.
 | `pool.acquireTimeoutMs` | How long a caller waits for a connection; `0` is refused  | `10000` |
 | `pool.idleTimeoutMs`    | How long an idle connection above `min` is kept           | `10000` |
 | `pool.maxLifetimeMs`    | Age after which a connection is replaced; `0` is no limit | `0`     |
+
+> [!IMPORTANT]
+> **`pool.min` defaults to `0`, and a busy service should raise it.** With `min: 0` an idle spell
+> longer than `pool.idleTimeoutMs` reaps the pool to nothing, and the next burst pays for opening
+> every connection it needs while requests queue. A warm floor, for example `min: 10` on a pool of
+> `max: 20`, keeps those connections open. The default stays `0` because it is the same on every
+> engine and the least surprising on a small server.
 
 **PostgreSQL adapter**
 
@@ -307,15 +325,18 @@ variable.
 
 **Admin module**
 
-| Option                   | Purpose                                                            | Default | Bounds          |
-| ------------------------ | ------------------------------------------------------------------ | ------- | --------------- |
-| `defaultLimit`           | Rows a list returns when the caller gives none                     | `20`    | 1 to `maxLimit` |
-| `maxLimit`               | Hard ceiling of `limit`; above it a request is refused             | `100`   | 1 to 500        |
-| `readTimeoutMs`          | Server-side time limit of one read                                 | `2000`  | 100 to 30000    |
-| `deadlineGraceMs`        | How long past it the client waits before destroying the connection | `500`   | 0 to 5000       |
-| `statementTextMaxLength` | Most characters of operation text returned; `0` returns none       | `1000`  | 0 to 10000      |
-| `clientLimit`            | Most client-address groups returned; `0` returns none              | `10`    | 0 to 50         |
-| `isGlobal`               | Register the module globally                                       | `false` | —               |
+| Option                        | Purpose                                                                    | Default | Bounds                                |
+| ----------------------------- | -------------------------------------------------------------------------- | ------- | ------------------------------------- |
+| `defaultLimit`                | Rows a list returns when the caller gives none                             | `20`    | 1 to `maxLimit`                       |
+| `maxLimit`                    | Hard ceiling of `limit`; above it a request is refused                     | `100`   | 1 to 500                              |
+| `readTimeoutMs`               | Server-side time limit of one read                                         | `2000`  | 100 to 30000                          |
+| `deadlineGraceMs`             | How long past it the client waits before destroying the connection         | `500`   | 0 to 5000                             |
+| `statementTextMaxLength`      | Most characters of operation text returned; `0` returns none               | `1000`  | 0 to 10000                            |
+| `clientLimit`                 | Most masked client-address groups returned; `0` reads and returns none     | `10`    | 0 to 50                               |
+| `clientAddressLimit`          | Most distinct raw addresses read from the server before masking            | `1000`  | 1 to 10000                            |
+| `additionalSensitivePatterns` | Words added to the built-in sensitive patterns; none can be removed        | `[]`    | 0 to 50 entries of 3 to 64 characters |
+| `cacheTtlMs`                  | How long a result is reused for an identical read; `0` turns the cache off | `5000`  | 0 to 60000                            |
+| `isGlobal`                    | Register the module globally                                               | `false` | —                                     |
 
 The full reference, with validation rules, is in the
 [specification](./docs/technical_specification.md#4-configuration-api).
@@ -335,14 +356,15 @@ adapter's factory and passes the result, so a driver that is not installed is ne
 
 ### What every engine answers, and what only one does
 
-| Read                     | Neutral shape                                                            | PostgreSQL source                      |
-| ------------------------ | ------------------------------------------------------------------------ | -------------------------------------- |
-| Store size               | `totalBytes`, and `dataBytes` / `indexBytes` when the engine splits them | `pg_database_size`                     |
-| Largest **datasets**     | `namespace`, `name`, `kind`, bytes, `recordEstimate`                     | `pg_stat_user_tables` + size functions |
-| **Sessions** by state    | `total`, `limit`, `byState`, `waitingOnLock`, masked `byClient`          | `pg_stat_activity`                     |
-| Slowest **operations**   | `id`, capped normalised `text`, `calls`, `totalTimeMs`, `meanTimeMs`     | `pg_stat_statements`                   |
-| Pool figures             | `limit`, `open`, `inUse`, `idle`, `waiting` for both pools               | the driver's counters                  |
-| Engine-specific sections | Typed per adapter, declared by `describeCapabilities()`                  | vacuum, buffer cache, activity, server |
+| Read                     | Neutral shape                                                                                | PostgreSQL source                              |
+| ------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Store size               | `totalBytes`, and `dataBytes` / `indexBytes` when the engine splits them                     | `pg_database_size`                             |
+| Largest **datasets**     | `namespace`, `name`, `kind`, bytes, `recordEstimate`                                         | `pg_stat_user_tables` + size functions         |
+| **Sessions** by state    | `total`, `limit`, `byState`, `waitingOnLock`, masked `byClient` groups with `hasExactCounts` | `pg_stat_activity`                             |
+| Slowest **operations**   | `id`, capped `text` proved free of constants, `calls`, `totalTimeMs`, `meanTimeMs`           | `pg_stat_statements`                           |
+| Admin access             | `isSuperuser`, `canWrite`, each `null` when not answered                                     | `pg_roles` and the privilege inquiry functions |
+| Pool figures             | `limit`, `open`, `inUse`, `idle`, `waiting` for both pools                                   | the driver's counters                          |
+| Engine-specific sections | Typed per adapter, declared by `describeCapabilities()`                                      | vacuum, buffer cache, activity, server         |
 
 A **dataset** is the engine's unit of stored records (a table or a collection); an **operation** is a
 statement or a command; a **session** is a client connection as the server sees it.
@@ -362,17 +384,17 @@ cases and what an adapter may not do are in
 purpose: importing it is a reviewable act, and an application that does not wire it cannot resolve
 it.
 
-| Method                              | Returns                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `listConnections()`                 | Registered connections: name and engine, nothing that identifies a server      |
-| `describeCapabilities(connection?)` | What the engine can answer, and the sections it offers                         |
-| `describeConfig(params?)`           | Bounds, the adapter's description, the live state of the slow-operation source |
-| `getPoolFigures(connection?)`       | Counts of both pools                                                           |
-| `getStoreSize(params?)`             | Size of the store                                                              |
-| `listDatasets(params?)`             | The largest datasets, by `total_bytes` or `record_estimate`                    |
-| `getSessionsByState(params?)`       | Sessions by state and by masked client                                         |
-| `listSlowOperations(params?)`       | The slowest operations, by `total_time`, `mean_time` or `calls`                |
-| `getEngineSection(key, params?)`    | One engine-specific section                                                    |
+| Method                              | Returns                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `listConnections()`                 | Registered connections: name and engine, nothing that identifies a server                          |
+| `describeCapabilities(connection?)` | What the engine can answer, and the sections it offers                                             |
+| `describeConfig(params?)`           | Bounds, the adapter's description, the state of the slow-operation source, the admin role's access |
+| `getPoolFigures(connection?)`       | Counts of both pools                                                                               |
+| `getStoreSize(params?)`             | Size of the store                                                                                  |
+| `listDatasets(params?)`             | The largest datasets, by `total_bytes` or `record_estimate`                                        |
+| `getSessionsByState(params?)`       | Sessions by state and by masked client                                                             |
+| `listSlowOperations(params?)`       | The slowest operations, by `total_time`, `mean_time` or `calls`                                    |
+| `getEngineSection(key, params?)`    | One engine-specific section                                                                        |
 
 Every server read resolves an envelope with one of three states:
 
@@ -381,6 +403,21 @@ Every server read resolves an envelope with one of three states:
 | `ok`            | `data` holds the result                                                                       |
 | `not_supported` | This engine cannot answer this read                                                           |
 | `not_available` | The engine can, this server cannot today: `reason` and a `remedy` code say why and what to do |
+
+Every envelope also carries `readAt` (when the server was read) and `isCached` (whether this call
+reused a result read within `cacheTtlMs`). A rejected read is never cached, and
+`shouldBypassCache: true` reads the server now.
+
+An operation's `text` is `null` when it could not be returned, and `textWithheldReason` says why:
+
+| `textWithheldReason` | Meaning                                                                  |
+| -------------------- | ------------------------------------------------------------------------ |
+| `server_withheld`    | The server did not show the text to the admin role                       |
+| `not_recorded`       | The source holds no text for the operation                               |
+| `possible_literal`   | The text is not proved free of constants (a string, a number, a comment) |
+| `sensitive_pattern`  | The text contains a built-in or an additional sensitive pattern          |
+
+A row without its text keeps its identifier and every figure.
 
 ---
 
@@ -398,7 +435,8 @@ scrape. `pool` is `application` or `admin`.
 | `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | The most connections the pool may open                                 |
 | `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | Time to obtain a connection. `outcome`: `acquired`, `timeout`, `error` |
 | `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | `connection_opened`, `connection_closed`, `idle_error`                 |
-| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads by outcome                                                 |
+| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads that reached the server, by outcome                        |
+| `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | Admin reads answered from the cache                                    |
 
 ### Readiness
 
@@ -473,7 +511,9 @@ ALTER ROLE app_monitor SET default_transaction_read_only = on;
 ```
 
 Without it the admin pool falls back to the connection's own credentials, still bounded and still
-inside a read-only transaction, and `describeConfig()` reports which case is running.
+inside a read-only transaction, and `describeConfig()` reports which case is running. It also
+reports `adminAccess`: `isSuperuser` or `canWrite` set to `true` means the role in use holds more
+than a monitoring role needs.
 
 ### Security Checklist
 
@@ -483,24 +523,28 @@ When integrating `@bymax-one/nest-database` in production, verify each of the fo
 - The admin pool uses a dedicated role with `pg_monitor` and no privilege on application schemas
 - TLS is configured through `ssl`; the library never disables certificate verification for you
 - Your logger does not forward the raw `error` of an event to a client
-- Your SQL binds values as parameters, so the server normalises them out of statement text
+- Your SQL binds values as parameters; a statement recorded with a literal is returned without its text
+- `describeConfig().adminAccess` reads `isSuperuser: false` and `canWrite: false` for the admin role
+- A guard or a middleware that queries the database wraps that work in `guard()`
 - `pg_stat_statements.track_utility` is `off` if utility statements must never be recorded
 
 ---
 
 ## 🛡️ Security Table
 
-| Layer               | Implementation                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Query surface       | None: every statement is a module-level constant (one audited completion per adapter aside); caller values are bind parameters |
-| Read-only guarantee | Build gate over every statement, `READ ONLY` transaction, end-to-end proof under a role that cannot write                      |
-| Time limit          | `statement_timeout` set per read inside its transaction, plus a client deadline                                                |
-| Connection budget   | A separate admin pool, 2 connections by default, 5 at most                                                                     |
-| Statement text      | Normalised by the server, capped at 1000 characters, withheld on a sensitive pattern                                           |
-| Client addresses    | Masked (`203.0.113.x`), masked before grouping                                                                                 |
-| Credentials         | Never in a result, an error, an event field or a metric; proved by a sentinel test                                             |
-| Error responses     | A code, a connection name and a reason from a closed set; the original error stays on `cause`                                  |
-| Metric labels       | Closed sets only                                                                                                               |
+| Layer               | Implementation                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Query surface       | None: every statement is a module-level constant (one audited completion per adapter aside); caller values are bind parameters                         |
+| Read-only guarantee | Build gate over every statement, `READ ONLY` transaction, end-to-end proof under a role that cannot write                                              |
+| Time limit          | `statement_timeout` set per read inside its transaction, plus a client deadline                                                                        |
+| Connection budget   | A separate admin pool, 2 connections by default, 5 at most                                                                                             |
+| Statement text      | Returned only when a deterministic check finds no constant in it; capped at 1000 characters; withheld on a built-in or an additional sensitive pattern |
+| Client addresses    | Masked (`203.0.113.x`), masked before grouping; a count is exact unless the result says it is a floor                                                  |
+| Result cache        | In memory, 5 seconds by default, 128 entries at most; holds finished results only, never a failure                                                     |
+| Over-privilege      | `describeConfig()` reports whether the admin role is a superuser or holds a write privilege                                                            |
+| Credentials         | Never in a result, an error, an event field or a metric; proved by a sentinel test                                                                     |
+| Error responses     | A code, a connection name and a reason from a closed set; the original error stays on `cause`                                                          |
+| Metric labels       | Closed sets only                                                                                                                                       |
 
 ---
 
@@ -522,9 +566,9 @@ guide is in
 ## 🧱 Tech Stack
 
 <p>
-  <img src="https://img.shields.io/badge/NestJS-11-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" />
+  <img src="https://img.shields.io/badge/NestJS-12-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
 </p>
 
@@ -555,16 +599,19 @@ The planned surface. Signatures, parameter rules and return shapes are in the
 
 ### `DatabaseService`
 
-| Method                                      | Purpose                                                               |
-| ------------------------------------------- | --------------------------------------------------------------------- |
-| `connectionNames()` / `hasConnection(name)` | The registered connections                                            |
-| `engineOf(name?)`                           | The engine of a connection                                            |
-| `handle<THandle>(name?)`                    | The driver's native handle                                            |
-| `ping(options?)` / `isHealthy(options?)`    | One round trip on the application pool                                |
-| `poolSnapshot(name?)`                       | Counts of both pools, read synchronously                              |
-| `isUnavailableError(error, name?)`          | Whether a thrown value means the database could not be reached        |
-| `toUnavailable(error, name?)`               | The outage exception, or `null`                                       |
-| `guard(work, name?)`                        | Runs `work` and rethrows an unreachable error as the outage exception |
+| Method                                                           | Purpose                                                                       |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `connectionNames()` / `hasConnection(name)`                      | The registered connections                                                    |
+| `engineOf(name?)`                                                | The engine of a connection                                                    |
+| `handle<THandle>(name?)`                                         | The driver's native handle                                                    |
+| `ping(options?)` / `isHealthy(options?)`                         | One round trip on the application pool                                        |
+| `poolSnapshot(name?)`                                            | Counts of both pools, read synchronously                                      |
+| `isUnavailableError(error, name?)`                               | Whether a thrown value means the database could not be reached                |
+| `toUnavailable(error, name?)`                                    | The outage exception, or `null`                                               |
+| `guard(work, name?)`                                             | Runs `work` and rethrows an unreachable error as the outage exception         |
+| `translateOutage(error)`                                         | The outage exception when any registered connection recognises one, or `null` |
+| `tallySnapshot(name?)`                                           | A read-only copy of the pool and admin-read counts the metrics publish        |
+| `recordAdminRead(observation)` / `observeAcquisitions(listener)` | How `./admin` and `./observability` feed and follow the tally                 |
 
 ### `DatabaseAdminService`
 
@@ -583,6 +630,10 @@ Every failure the library raises answers with the same body:
   }
 }
 ```
+
+That is the exception's own response object. With the envelope filter of `@bymax-one/nest-core` the
+client receives the family's envelope with the same `code` and `message`; for a 5xx that filter
+omits `details`, and the exception with its `cause` goes to your unexpected-error sink.
 
 ### 🪪 Error Codes
 
@@ -619,16 +670,19 @@ Every failure the library raises answers with the same body:
 
 ## ✅ Compatibility
 
-| Component  | Supported                    | Note                                                         |
-| ---------- | ---------------------------- | ------------------------------------------------------------ |
-| Node.js    | `>= 24`                      |                                                              |
-| NestJS     | 11                           |                                                              |
-| `pg`       | `^8.23.0`                    | The pure-JavaScript client; `pg-native` is not supported     |
-| PostgreSQL | 15, 16, 17, 18, 19           | Proved on the oldest and the newest, images pinned by digest |
-| PgBouncer  | Session and transaction mode | Admin reads set nothing at session level                     |
-| Modules    | ESM and CommonJS             | Dual build with types for both                               |
+| Component               | Supported                    | Note                                                                  |
+| ----------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| Node.js                 | `>= 26`                      |                                                                       |
+| NestJS                  | 12 (`^12.6.0`)               | NestJS 11 is not supported                                            |
+| `@bymax-one/nest-core`  | `^1.8.0`                     | Optional; needed by `./observability`                                 |
+| `@prometheus-io/client` | `^0.16.1`                    | Optional; needed by `./observability`. `prom-client` is not supported |
+| `pg`                    | `^8.23.0`                    | The pure-JavaScript client; `pg-native` is not supported              |
+| PostgreSQL              | 15, 16, 17, 18, 19           | Proved on the oldest and the newest, images pinned by digest          |
+| PgBouncer               | Session and transaction mode | Admin reads set nothing at session level                              |
+| Modules                 | ESM and CommonJS             | Dual build with types for both                                        |
 
-The platform line (NestJS and Node.js floors) is confirmed at the first release; see the
+The platform line is the one `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on. Whether
+the package also keeps a CommonJS build is the one point still open; see the
 [open questions](./docs/technical_specification.md#25-open-questions-and-decisions-for-the-owner).
 
 ---
@@ -640,6 +694,8 @@ The platform line (NestJS and Node.js floors) is confirmed at the first release;
 - **It does not accept a query.** No SQL, no filter, no identifier, no connection string from a caller.
 - **It does not model data.** No ORM, no query builder, no repositories, no migrations.
 - **It does not retry or break circuits.** It tells you the database is unreachable; the policy is yours.
+- **It does not ship an exception filter.** The interceptor changes the error; the filter you chose renders it.
+- **It does not translate outages outside route handlers by itself.** A guard, a middleware, a worker and a job call `guard()`.
 - **It does not know tenants.** Admin reads are platform-wide; tenant isolation in the data is your application's.
 - **It does not set up your server.** It reports that an extension or a privilege is missing; it never creates one.
 - **It does not ship MongoDB or MySQL adapters yet.** They are planned and the contract is validated for them.

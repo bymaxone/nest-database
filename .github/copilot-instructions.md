@@ -1,6 +1,6 @@
 # nest-database — Repository Instructions
 
-`@bymax-one/nest-database` is a public npm library: database connectivity for NestJS 11, with an engine-neutral core and one adapter per engine (PostgreSQL first; MongoDB and MySQL planned). Runtime: Node 24+. Package manager: pnpm.
+`@bymax-one/nest-database` is a public npm library: database connectivity for NestJS 12, with an engine-neutral core and one adapter per engine (PostgreSQL first; MongoDB and MySQL planned). Runtime: Node 26+. Package manager: pnpm.
 
 **Status:** specification stage. The repository holds the design in `docs/technical_specification.md` and no source code. The rules below bind the implementation from its first commit.
 

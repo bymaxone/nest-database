@@ -51,6 +51,11 @@ Treat these as 🔴 Important even though they look stylistic:
 - **No secret in any output.** A connection string, password, user name, host or TLS key never
   appears in a result, an error `details`, an event field other than the raw `error`, a metric
   label or a health detail. A new output field has a line in the sentinel test.
+- **Operation text.** Text is returned only when the adapter's deterministic check finds no
+  constant in it; a server's normalisation alone is not proof. No option disables that check or
+  the sensitive-pattern check, and a pattern never reaches a statement.
+- **Admin cache.** It stores finished results only, never a rejection, a raw address or a
+  withheld text, and it is bounded in time and in entries.
 - **No fabricated figure.** A figure the engine does not report is `null`, and a read the
   engine cannot answer returns `not_supported`. Never `0` or a guess.
 - **Closed sets.** A metric label value is a member of a closed set. Error codes are namespaced
@@ -58,7 +63,8 @@ Treat these as 🔴 Important even though they look stylistic:
 - **Driver access.** A driver's error is matched by code, class, name or whole message, never
   by substring. A driver's private field is never read.
 - **Lifecycle.** No `Scope.REQUEST`. Pools are built while the module's providers are
-  constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
+  constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`. The outage
+  interceptor rethrows and never writes a response; the library ships no exception filter.
 - **Language and comments.** Code, comments, JSDoc, identifiers and documents are in English.
   Every public export has JSDoc. A comment states a constraint that still holds, never history,
   a phase or a task number. Nothing is copied from a consuming application: no name, path or

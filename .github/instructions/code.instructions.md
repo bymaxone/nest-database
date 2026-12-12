@@ -55,6 +55,6 @@ applyTo: 'src/**/*.ts'
 ## Security
 
 - No connection string, password, user name, host or TLS key in a result, an error `details`, an event field other than the raw `error`, a metric label or a health detail.
-- Operation text is returned only when the server normalised it, and is capped.
+- Operation text is returned only when the adapter's deterministic check finds no constant in it, and is capped. The sensitive-pattern check cannot be disabled.
 - Client addresses are masked before grouping.
 - Metric labels are members of closed sets.

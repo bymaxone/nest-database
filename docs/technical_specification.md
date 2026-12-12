@@ -1,7 +1,7 @@
 # @bymax-one/nest-database — Complete Technical Specification
 
 > **Version:** 0.1.0 (specification)
-> **Status:** 📝 Draft — awaiting owner review. No source code exists and nothing is published.
+> **Status:** 📝 Draft — the owner's answers to the open questions are part of the design (§25.2). No source code exists and nothing is published.
 > **Type:** Public npm package (`@bymax-one/nest-database`)
 > **Owner:** Bymax One
 > **Related:** [`@bymax-one/nest-cache`](https://github.com/bymaxone/nest-cache) (the sibling this library is modelled on), [`@bymax-one/nest-core`](https://github.com/bymaxone/nest-core) (health and metrics contracts)
@@ -18,8 +18,9 @@ it and they are worded differently on purpose:
 - **Verified facts** about an engine or a driver carry the source they were read from (Appendix C).
   A fact that could not be confirmed in official documentation is marked **UNVERIFIED** where it
   appears and is listed again in §25.3.
-- **Decisions taken in place of a question** are marked **DECISION** and collected in §25 with the
-  alternative that was not chosen. The owner may overturn any of them in review.
+- **Decisions** are marked **DECISION** and collected in §25.2 with the alternative that was not
+  chosen. D1 to D20 were taken in place of a question and the owner may overturn any of them in
+  review; D21 onwards are the owner's own answers to the questions this document asked.
 
 The decisions with the widest effect:
 
@@ -32,6 +33,12 @@ The decisions with the widest effect:
 4. **The admin surface is a service, not a route.** The application mounts a thin controller behind
    its own guard.
 5. **A read an engine cannot answer returns a typed "not supported"**, never a fabricated value.
+6. **The platform line is NestJS 12, Node.js 26 and `@prometheus-io/client`**, the line
+   `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on (§19).
+7. **Outage translation is automatic**: a global interceptor turns a driver's "unreachable" error
+   into `database.unavailable` for every route handler, with nothing to wire (§8.5).
+8. **Operation text is returned only when it is proved free of constants.** The server's
+   normalisation is not taken on trust; a text that still shows a literal is withheld (§13.4).
 
 ---
 
@@ -79,7 +86,7 @@ backend assembled from `@bymax-one/*` libraries, the way `@bymax-one/nest-cache`
 It has two layers:
 
 - An **engine-neutral core**: the NestJS module, validated options, the lifecycle of the pools, one
-  typed outage error, a readiness indicator, pool metrics, and a bounded read-only admin service
+  typed outage error applied to every request, a readiness indicator, pool metrics, and a bounded read-only admin service
   with its response shapes. The core imports no database driver.
 - **Adapters**, one per engine, each on its own subpath with its driver as an optional peer
   dependency. An adapter implements one contract (§6). The first version ships one adapter,
@@ -130,16 +137,16 @@ writing an adapter, not of redesigning the core.
 
 ### 1.4 Distribution Model
 
-| Aspect            | Detail                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Registry          | Public npm (`@bymax-one/nest-database`)                                                                   |
-| License           | MIT                                                                                                       |
-| Runtime           | Node.js 24+                                                                                               |
-| Framework         | NestJS 11+                                                                                                |
-| Subpaths          | `.` (core) + `./admin` + `./observability` + `./postgres` + `./testing` + `./shared`                      |
-| Reserved subpaths | `./mongodb`, `./mysql` (planned adapters; not exported in the first version)                              |
-| Peer dependencies | NestJS required; `pg`, `@bymax-one/nest-core` and `prom-client` optional, each needed by one subpath only |
-| Dependencies      | None                                                                                                      |
+| Aspect            | Detail                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Registry          | Public npm (`@bymax-one/nest-database`)                                                                                        |
+| License           | MIT                                                                                                                            |
+| Runtime           | Node.js 26+                                                                                                                    |
+| Framework         | NestJS 12                                                                                                                      |
+| Subpaths          | `.` (core) + `./admin` + `./observability` + `./postgres` + `./testing` + `./shared`                                           |
+| Reserved subpaths | `./mongodb`, `./mysql` (planned adapters; not exported in the first version)                                                   |
+| Peer dependencies | NestJS and `rxjs` required; `pg`, `@bymax-one/nest-core` and `@prometheus-io/client` optional, each needed by one subpath only |
+| Dependencies      | None                                                                                                                           |
 
 ### 1.5 Design Principles
 
@@ -152,10 +159,12 @@ writing an adapter, not of redesigning the core.
    a dashboard cannot starve request handling.
 5. **Correct lifecycle.** Pools open at provider construction and close at application shutdown,
    after the HTTP server has stopped, with a time limit.
-6. **One outage error.** Every way a database can be unreachable becomes `database.unavailable`
-   (HTTP 503) with a reason from a closed set and the driver's error on `cause`.
+6. **One outage error, applied automatically.** Every way a database can be unreachable becomes
+   `database.unavailable` (HTTP 503) with a reason from a closed set and the driver's error on
+   `cause`, for every route handler, without a line of application code.
 7. **Bounded reads only.** Every admin read has a row limit, a server-side time limit and a
-   client-side deadline, and the bounds are published by `describeConfig()`.
+   client-side deadline, a result is reused for a short, bounded time, and the bounds are published
+   by `describeConfig()`.
 8. **No statement text crosses the boundary inward.** No method accepts SQL, a filter document, a
    query language or a connection string.
 9. **No fabricated values.** A figure the engine did not report is `null` or a typed refusal, never
@@ -168,7 +177,8 @@ writing an adapter, not of redesigning the core.
 
 - G1. Build, own and dispose the pools of one or more named connections from validated options.
 - G2. Give the application the driver's native handle, so any ORM or query layer can run on it.
-- G3. Translate connection and pool failures into one typed outage error.
+- G3. Translate connection and pool failures into one typed outage error, automatically for every
+  route handler.
 - G4. Publish readiness and pool metrics through the `@bymax-one/nest-core` contracts.
 - G5. Ship a read-only admin service whose common reads every engine can answer and whose
   engine-specific reads are declared through capabilities.
@@ -190,16 +200,16 @@ writing an adapter, not of redesigning the core.
 - N7. Tenant awareness. The library does not know what a tenant is (§13.6).
 - N8. Read/write splitting, sharding or query routing between connections.
 
-**Future, not excluded by this design.** The MongoDB adapter, then the MySQL adapter; a per-request
-interceptor that applies outage translation automatically (§25.1, Q7); operator actions as a
-separate, explicitly write-capable subpath.
+**Future, not excluded by this design.** The MongoDB adapter, then the MySQL adapter; operator
+actions as a separate, explicitly write-capable subpath.
 
 ### 1.7 Scenarios
 
 1. _As an application developer_ I register one PostgreSQL connection, inject the `pg.Pool`, and hand
    it to my ORM's driver adapter. I write no pool, no shutdown hook and no error classifier.
 2. _As an application developer_ I stop the database and every route that needs it answers 503 with
-   `database.unavailable`, not an opaque 500, and the response carries no host name.
+   `database.unavailable`, not an opaque 500, and the response carries no host name. I wrote no
+   `try`/`catch` and registered no interceptor for it.
 3. _As a platform engineer_ I see the pool's in-use, idle and waiting counts and the time callers
    wait for a connection on my metrics endpoint, and the readiness probe fails when the database
    does.
@@ -207,7 +217,8 @@ separate, explicitly write-capable subpath.
    largest tables, connections by state and the slowest statements. When `pg_stat_statements` is not
    installed the screen says so and tells me what to do; nothing throws.
 5. _As an operator_ I leave the dashboard open on auto-refresh during an incident and it cannot take
-   a connection away from request handling or run a statement for longer than its time limit.
+   a connection away from request handling or run a statement for longer than its time limit. Ten
+   operators with the same screen open cost the server what one does.
 6. _As an application developer_ with a second database I register it under a name and every
    service, metric and admin read addresses it by that name.
 7. _As an adapter author_ I implement one interface, run the conformance kit against a real
@@ -245,6 +256,7 @@ separate, explicitly write-capable subpath.
 │  │  BymaxDatabaseModule ─► DatabaseService        DatabaseAdminService    │  │
 │  │        │                    │  outage translation     │  bounds,       │  │
 │  │        │                    │  named connections      │  validation,   │  │
+│  │  DatabaseOutageInterceptor  │  (every route handler)  │  cache,        │  │
 │  │        ▼                    ▼                         ▼  masking       │  │
 │  │  ┌──────────────────────────────────────────────────────────────────┐  │  │
 │  │  │        IDatabaseAdapter  (contract, version 1)                   │  │  │
@@ -265,22 +277,25 @@ installed is never loaded.
 
 ### 2.2 Who Owns What
 
-| Concern                                                   | Owner                              |
-| --------------------------------------------------------- | ---------------------------------- |
-| Module, DI tokens, named connections, lifecycle ordering  | Core                               |
-| Validation of the neutral pool options and admin bounds   | Core                               |
-| Building the driver's pool, mapping neutral options to it | Adapter                            |
-| The native handle the application queries through         | Adapter (typed by the adapter)     |
-| Deciding whether an error means "unreachable"             | Adapter (driver errors) + Core     |
-| The exception, its code, status and response body         | Core                               |
-| Readiness indicator and metric names                      | Core                               |
-| Pool counts and acquire timing                            | Adapter reports, Core publishes    |
-| Admin parameters, bounds, deadlines, masking, text cap    | Core                               |
-| The statement or command an admin read runs               | Adapter                            |
-| The shape of a common admin result                        | Core                               |
-| The shape of an engine-specific section                   | Adapter, declared via capabilities |
-| HTTP routes, guards, authentication, OpenAPI decorators   | Application                        |
-| Schema, migrations, queries, transactions                 | Application                        |
+| Concern                                                                                  | Owner                                                                        |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Module, DI tokens, named connections, lifecycle ordering                                 | Core                                                                         |
+| Validation of the neutral pool options and admin bounds                                  | Core                                                                         |
+| Building the driver's pool, mapping neutral options to it                                | Adapter                                                                      |
+| The native handle the application queries through                                        | Adapter (typed by the adapter)                                               |
+| Deciding whether an error means "unreachable"                                            | Adapter (driver errors) + Core                                               |
+| The exception, its code and its status                                                   | Core                                                                         |
+| Applying the translation to every route handler                                          | Core (`DatabaseOutageInterceptor`, §8.5)                                     |
+| Rendering the response body of an error                                                  | The application's exception filter (`@bymax-one/nest-core`'s envelope, §8.5) |
+| Readiness indicator and metric names                                                     | Core                                                                         |
+| Pool counts and acquire timing                                                           | Adapter reports, Core publishes                                              |
+| Admin parameters, bounds, deadlines, masking, text cap, sensitive patterns, result cache | Core                                                                         |
+| Proving an operation text carries no constant                                            | Adapter (the syntax is the engine's, §13.4)                                  |
+| The statement or command an admin read runs                                              | Adapter                                                                      |
+| The shape of a common admin result                                                       | Core                                                                         |
+| The shape of an engine-specific section                                                  | Adapter, declared via capabilities                                           |
+| HTTP routes, guards, authentication, OpenAPI decorators                                  | Application                                                                  |
+| Schema, migrations, queries, transactions                                                | Application                                                                  |
 
 ### 2.3 Connection Lifecycle
 
@@ -325,8 +340,8 @@ serve a request that needs the database", and that is a statement about the pool
 
 ### 2.5 Multiple Named Connections
 
-**DECISION.** One application may register up to 8 connections, each with a unique name and its own
-adapter instance. Different connections may use different engines.
+**DECISION (D4, D23).** One application may register up to 8 connections, each with a unique name
+and its own adapter instance. Different connections may use different engines.
 
 - A name matches `^[a-z][a-z0-9_]{0,31}$`. The name is a metric label and a route parameter, so its
   alphabet is closed.
@@ -373,16 +388,18 @@ misconfiguration can open. It is a constant (`MAX_DATABASE_CONNECTIONS`), not an
 │   │   ├── config/                         # default-options, validate-options, resolved-options
 │   │   ├── connection/                     # connection registry, lifecycle
 │   │   ├── services/                       # database.service.ts
-│   │   ├── outage/                         # classify, cause chain walk
+│   │   ├── outage/                         # classify, cause chain walk, database-outage.interceptor.ts
+│   │   ├── tally/                          # in-memory counts of pool and admin-read observations
 │   │   └── errors/                         # database.exception.ts, database-error-codes.ts
 │   ├── admin/                              # Subpath './admin'
 │   │   ├── index.ts
 │   │   ├── bymax-database-admin.module.ts
 │   │   ├── bymax-database-admin.constants.ts
-│   │   ├── config/                         # bounds validation
+│   │   ├── config/                         # bounds and sensitive-pattern validation
 │   │   ├── services/                       # database-admin.service.ts
+│   │   ├── cache/                          # admin-read-cache.ts (in-memory, bounded)
 │   │   ├── types/                          # result shapes
-│   │   └── utils/                          # mask-client-address, cap-text, deadline
+│   │   └── utils/                          # mask-client-address, cap-text, deadline, sensitive-patterns
 │   ├── observability/                      # Subpath './observability'
 │   │   ├── index.ts
 │   │   ├── database-health-indicator.ts
@@ -395,6 +412,7 @@ misconfiguration can open. It is a constant (`MAX_DATABASE_CONNECTIONS`), not an
 │   │   ├── instrumented-pool.ts
 │   │   ├── postgres-outage.ts
 │   │   ├── postgres-admin-reader.ts
+│   │   ├── postgres-text-check.ts          # proves an operation text carries no constant (§13.4)
 │   │   ├── sql/                            # one constant per statement (§11)
 │   │   ├── sections/                       # engine-specific sections
 │   │   └── providers.ts                    # providePostgresPool, tokens
@@ -414,16 +432,16 @@ No `.gitkeep` file is committed anywhere; a directory exists when a real file is
 
 ### 3.2 Subpath Exports
 
-| Subpath           | Entry point                    | Description                                             | Peer deps                                                             |
-| ----------------- | ------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------- |
-| `.` (core)        | `dist/server/index.mjs`        | Module, `DatabaseService`, errors, the adapter contract | `@nestjs/common`, `@nestjs/core`, `reflect-metadata`                  |
-| `./admin`         | `dist/admin/index.mjs`         | Read-only admin service and its result types            | The core entry                                                        |
-| `./observability` | `dist/observability/index.mjs` | Readiness indicator and pool metrics                    | The core entry, `@bymax-one/nest-core`, `prom-client` (both optional) |
-| `./postgres`      | `dist/postgres/index.mjs`      | PostgreSQL adapter, pool providers, PostgreSQL sections | The core entry, `pg` (optional)                                       |
-| `./testing`       | `dist/testing/index.mjs`       | Adapter conformance kit and a fake adapter              | The core entry                                                        |
-| `./shared`        | `dist/shared/index.mjs`        | Types, constants and error codes for a dashboard client | None                                                                  |
-| `./mongodb`       | —                              | Reserved. Not exported in the first version             | (`mongodb`, optional)                                                 |
-| `./mysql`         | —                              | Reserved. Not exported in the first version             | (`mysql2`, optional)                                                  |
+| Subpath           | Entry point                    | Description                                                                          | Peer deps                                                                       |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `.` (core)        | `dist/server/index.mjs`        | Module, `DatabaseService`, `DatabaseOutageInterceptor`, errors, the adapter contract | `@nestjs/common`, `@nestjs/core`, `reflect-metadata`, `rxjs`                    |
+| `./admin`         | `dist/admin/index.mjs`         | Read-only admin service, its result cache and its result types                       | The core entry                                                                  |
+| `./observability` | `dist/observability/index.mjs` | Readiness indicator and pool metrics                                                 | The core entry, `@bymax-one/nest-core`, `@prometheus-io/client` (both optional) |
+| `./postgres`      | `dist/postgres/index.mjs`      | PostgreSQL adapter, pool providers, PostgreSQL sections                              | The core entry, `pg` (optional)                                                 |
+| `./testing`       | `dist/testing/index.mjs`       | Adapter conformance kit and a fake adapter                                           | The core entry                                                                  |
+| `./shared`        | `dist/shared/index.mjs`        | Types, constants and error codes for a dashboard client                              | None                                                                            |
+| `./mongodb`       | —                              | Reserved. Not exported in the first version                                          | (`mongodb`, optional)                                                           |
+| `./mysql`         | —                              | Reserved. Not exported in the first version                                          | (`mysql2`, optional)                                                            |
 
 Every subpath other than `.` and `./shared` treats `@bymax-one/nest-database` as **external** in its
 tsup entry and imports the core by package specifier. Bundling the core into `./admin` or
@@ -494,6 +512,7 @@ CommonJS consumers resolve ESM declarations. `typesVersions` exists for consumer
 ```typescript
 export { BymaxDatabaseModule } from './bymax-database.module'
 export { DatabaseService } from './services/database.service'
+export { DatabaseOutageInterceptor } from './outage/database-outage.interceptor'
 export { DatabaseException } from './errors/database.exception'
 export { DATABASE_ERROR_CODES, DATABASE_ERROR_MESSAGES } from './errors/database-error-codes'
 export type { DatabaseErrorCode } from './errors/database-error-codes'
@@ -526,17 +545,36 @@ export type {
 } from './interfaces/database-adapter.interface'
 export type { DatabaseOutageClassifier } from './outage/classify'
 // Re-exported from the shared subpath for convenience:
-export { DATABASE_ENGINES, DATABASE_EVENT_NAMES, DATABASE_OUTAGE_REASONS } from '../shared'
+export {
+  DATABASE_ACQUIRE_OUTCOMES,
+  DATABASE_ADMIN_READ_NAMES,
+  DATABASE_ADMIN_READ_OUTCOMES,
+  DATABASE_ENGINES,
+  DATABASE_EVENT_NAMES,
+  DATABASE_OUTAGE_REASONS,
+  DATABASE_POOL_EVENT_NAMES
+} from '../shared'
 export type {
+  AdminAccess,
   AdminReadOutcome,
+  DatabaseAcquireObservation,
+  DatabaseAcquireOutcome,
+  DatabaseAdminReadName,
+  DatabaseAdminReadObservation,
+  DatabaseAdminReadOutcome,
   DatabaseConnectionName,
   DatabaseEngine,
   DatabaseEventName,
   DatabaseOutageReason,
+  DatabasePoolEventName,
   DatabasePoolFigures,
   DatabasePoolName,
   DatabasePoolSnapshot,
+  DatabasePoolTally,
+  DatabaseTallySnapshot,
   DatasetStats,
+  OperationTextWithheldReason,
+  SessionClientGroups,
   SessionsByState,
   SlowOperation,
   SlowOperationSourceState,
@@ -549,7 +587,12 @@ export type {
 ```typescript
 export { BymaxDatabaseAdminModule } from './bymax-database-admin.module'
 export { DatabaseAdminService } from './services/database-admin.service'
-export { BYMAX_DATABASE_ADMIN_OPTIONS } from './bymax-database-admin.constants'
+export {
+  BUILT_IN_SENSITIVE_PATTERNS,
+  BYMAX_DATABASE_ADMIN_OPTIONS,
+  MAX_ADDITIONAL_SENSITIVE_PATTERNS,
+  MAX_ADMIN_CACHE_ENTRIES
+} from './bymax-database-admin.constants'
 export { engineSectionKey } from './types/engine-section-key'
 export type { EngineSectionKey } from './types/engine-section-key'
 export type {
@@ -580,6 +623,7 @@ export {
 } from './database-health-indicator'
 export { DatabasePoolMetrics } from './database-pool-metrics'
 export {
+  DATABASE_ADMIN_CACHE_HITS_METRIC,
   DATABASE_ADMIN_READS_METRIC,
   DATABASE_LOG_EVENTS,
   DATABASE_POOL_ACQUIRE_DURATION_METRIC,
@@ -599,6 +643,7 @@ export { getPostgresPoolToken, InjectPostgresPool, providePostgresPool } from '.
 export { POSTGRES_SECTIONS } from './sections'
 export type { PostgresAdapterOptions, PostgresAdminOptions } from './postgres-options'
 export type {
+  PostgresAdminRole,
   PostgresBufferCacheSection,
   PostgresDatabaseActivitySection,
   PostgresServerSection,
@@ -623,7 +668,8 @@ export type {
 **Shared (`@bymax-one/nest-database/shared`):** every result type named above, every type the
 adapter contract takes or returns (§6.3 to §6.5), `DATABASE_ERROR_CODES`,
 `DATABASE_ENGINES`, `DATABASE_OUTAGE_REASONS`, `DATABASE_EVENT_NAMES`, `SESSION_STATES`,
-`DATASET_KINDS` and their union types. It imports nothing, so a browser dashboard can depend on it.
+`DATASET_KINDS`, `OPERATION_TEXT_WITHHELD_REASONS`, the closed sets of the tally (§5.4) and their
+union types. It imports nothing, so a browser dashboard can depend on it.
 
 > **Public vs internal.** Only what appears in an `index.ts` of a subpath is public.
 
@@ -669,6 +715,12 @@ export interface BymaxDatabaseModuleOptions {
   /** Lifecycle and pool event hook (logger plug-in). */
   events?: IDatabaseEvents
   /**
+   * Whether the global `DatabaseOutageInterceptor` translates outages for every route handler
+   * (§8.5). Default: true. With `false` the interceptor stays registered and passes every error
+   * through untouched.
+   */
+  isOutageTranslationEnabled?: boolean
+  /**
    * Default: true. For `forRootAsync` the flag is decided before the factory resolves: pass
    * `isGlobal` at the `forRootAsync({ isGlobal, ... })` call site.
    */
@@ -679,6 +731,14 @@ export interface BymaxDatabaseModuleOptions {
 The pool budget itself (`DatabasePoolOptions`) is not a field of the module options: it belongs to
 the adapter's own options, because that is where the driver is. It is defined by the core so that
 every adapter names the same five things the same way and validates them with the same function.
+
+> **`min` defaults to `0`, and a busy service should raise it.** **DECISION (D34).** With `min: 0`
+> an idle spell longer than `idleTimeoutMs` reaps the pool to nothing, and the next burst pays for
+> opening every connection it needs (a TCP and TLS handshake and an authentication each) while
+> requests queue. A floor, for example `min: 10` on a pool of `max: 20`, keeps those connections
+> through the idle spell. The default stays `0` because it is the same for every engine and the
+> least surprising on a small server; the README states this trade-off next to the option, and
+> every example in this document sets a floor (§4.5, §24.1).
 
 ### 4.2 `BymaxDatabaseModuleAsyncOptions` interface
 
@@ -709,6 +769,7 @@ async-options type, a superset of the interface above that also admits `useClass
 | `connections[].outageClassifiers`      | `readonly DatabaseOutageClassifier[]`  | No       | none        |
 | `shutdownTimeoutMs`                    | `number`                               | No       | `5000`      |
 | `events.onEvent`                       | `function`                             | No       | —           |
+| `isOutageTranslationEnabled`           | `boolean`                              | No       | `true`      |
 | `isGlobal`                             | `boolean`                              | No       | `true`      |
 
 The options of the PostgreSQL adapter are in §7.2; the options of the admin module are in §10.2.
@@ -730,7 +791,9 @@ export const DATABASE_ADAPTER_CONTRACT_VERSION = 1
 
 `./admin` adds `BYMAX_DATABASE_ADMIN_OPTIONS`. `./postgres` adds one token per connection name,
 obtained through `getPostgresPoolToken(name?)` (§7.4). Every token is a `Symbol`; every provider
-uses an explicit `@Inject(TOKEN)`, because the build emits no decorator metadata.
+uses an explicit `@Inject(TOKEN)`, because the build emits no decorator metadata. The one token the
+library does not own is NestJS's `APP_INTERCEPTOR`, under which the core module binds
+`DatabaseOutageInterceptor` (§8.5).
 
 ### 4.5 Registration Example
 
@@ -789,6 +852,7 @@ export class DatabaseModule {}
   pools and cannot be shared
 - `shutdownTimeoutMs` is below 100, not an integer, or above 2147483647 (`INVALID_OPTIONS`)
 - an `outageClassifiers` entry is not a function (`INVALID_OPTIONS`)
+- `isOutageTranslationEnabled` is given and is not a boolean (`INVALID_OPTIONS`)
 
 `details` names the option path that failed (`connections[1].name`) and the rule. It never contains
 an option's value: a connection string placed in the wrong field would otherwise be printed by the
@@ -808,25 +872,31 @@ where it is written and with the same exception class (§7.3).
 1. resolves a named connection and returns the driver's native handle;
 2. translates errors into the outage exception (§8);
 3. reports the pool figures and the engine of each connection;
-4. answers a liveness question (`ping`) without the caller knowing the engine.
+4. answers a liveness question (`ping`) without the caller knowing the engine;
+5. carries the tally of pool and admin-read observations that `./observability` publishes and
+   `./admin` feeds, so that neither subpath reaches into the core's internals.
 
 It runs no query of the application's and exposes no query method.
 
 ### 5.2 Method Table
 
-| Method                             | Returns                     | Purpose                                                                          |
-| ---------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
-| `connectionNames()`                | `readonly string[]`         | Registered names, in declaration order                                           |
-| `hasConnection(name)`              | `boolean`                   | Whether a name is registered                                                     |
-| `engineOf(name?)`                  | `DatabaseEngine`            | The engine of a connection                                                       |
-| `handle<THandle>(name?)`           | `THandle`                   | The driver's native handle (a `pg.Pool` for PostgreSQL)                          |
-| `adapter(name?)`                   | `IDatabaseAdapter`          | The adapter itself, for library code that needs the contract                     |
-| `ping(options?)`                   | `Promise<void>`             | One round trip on the application pool; rejects with `database.unavailable`      |
-| `isHealthy(options?)`              | `Promise<boolean>`          | `ping` that never rejects                                                        |
-| `poolSnapshot(name?)`              | `DatabasePoolSnapshot`      | Counts of both pools, read synchronously                                         |
-| `isUnavailableError(error, name?)` | `boolean`                   | Whether a thrown value means the database could not be reached                   |
-| `toUnavailable(error, name?)`      | `DatabaseException \| null` | The outage exception for an unreachable error, `null` for anything else          |
-| `guard<T>(work, name?)`            | `Promise<T>`                | Runs `work`; rethrows an unreachable error as the outage exception, others as is |
+| Method                             | Returns                     | Purpose                                                                                |
+| ---------------------------------- | --------------------------- | -------------------------------------------------------------------------------------- |
+| `connectionNames()`                | `readonly string[]`         | Registered names, in declaration order                                                 |
+| `hasConnection(name)`              | `boolean`                   | Whether a name is registered                                                           |
+| `engineOf(name?)`                  | `DatabaseEngine`            | The engine of a connection                                                             |
+| `handle<THandle>(name?)`           | `THandle`                   | The driver's native handle (a `pg.Pool` for PostgreSQL)                                |
+| `adapter(name?)`                   | `IDatabaseAdapter`          | The adapter itself, for library code that needs the contract                           |
+| `ping(options?)`                   | `Promise<void>`             | One round trip on the application pool; rejects with `database.unavailable`            |
+| `isHealthy(options?)`              | `Promise<boolean>`          | `ping` that never rejects                                                              |
+| `poolSnapshot(name?)`              | `DatabasePoolSnapshot`      | Counts of both pools, read synchronously                                               |
+| `isUnavailableError(error, name?)` | `boolean`                   | Whether a thrown value means the database could not be reached                         |
+| `toUnavailable(error, name?)`      | `DatabaseException \| null` | The outage exception for an unreachable error, `null` for anything else                |
+| `guard<T>(work, name?)`            | `Promise<T>`                | Runs `work`; rethrows an unreachable error as the outage exception, others as is       |
+| `translateOutage(error)`           | `DatabaseException \| null` | `toUnavailable` against every registered connection; what the interceptor calls (§8.5) |
+| `tallySnapshot(name?)`             | `DatabaseTallySnapshot`     | A read-only copy of the counts the core keeps for one connection                       |
+| `recordAdminRead(observation)`     | `void`                      | Adds one admin read to the tally; called by `./admin`                                  |
+| `observeAcquisitions(listener)`    | `() => void`                | Calls `listener` for every acquisition from now on; returns the function that stops it |
 
 ### 5.3 Critical Signatures
 
@@ -895,6 +965,52 @@ export class DatabaseService {
    *   unreachable; otherwise whatever `work` threw, unchanged and by identity.
    */
   guard<T>(work: () => Promise<T>, name?: string): Promise<T>
+
+  /**
+   * `toUnavailable` for a caller that does not know which connection an error came from: every
+   * registered connection is asked, in declaration order. `details.connection` is set only when
+   * exactly one connection recognised the error; when several did (two connections on one engine
+   * classify alike) it is omitted, never guessed.
+   *
+   * @param error - Any thrown value.
+   * @returns The exception to throw; `error` itself when it is already a `DatabaseException` with
+   *   the code `database.unavailable`; `null` when no connection recognises an outage in it. Never
+   *   throws.
+   */
+  translateOutage(error: unknown): DatabaseException | null
+
+  /**
+   * A read-only copy of the counts the core keeps for one connection: acquisitions and pool events
+   * of both pools, admin reads by outcome and admin cache hits. Synchronous, no I/O. The object is
+   * frozen and is not updated after it is returned; every member of every closed set is present,
+   * zero included.
+   *
+   * @param name - Connection name. Default: 'default'.
+   * @throws DatabaseException `database.connection_not_found` for an unknown name.
+   */
+  tallySnapshot(name?: string): DatabaseTallySnapshot
+
+  /**
+   * Adds one admin read to the tally. Called by `DatabaseAdminService` once per read, after its
+   * outcome is known. An observation with `isCached: true` adds to `adminCacheHits` and to nothing
+   * else, because no statement reached the server.
+   *
+   * @param observation - The connection, the read and its outcome, each a member of a closed set.
+   * @throws DatabaseException `database.connection_not_found` for an unknown connection.
+   * @throws DatabaseException `database.invalid_query` when `read` or `outcome` is not a member of
+   *   its closed set, so that an open value can never become a metric label.
+   */
+  recordAdminRead(observation: DatabaseAdminReadObservation): void
+
+  /**
+   * Registers a listener for acquisitions on every connection and both pools. The tally holds
+   * counts and total durations; a histogram needs each duration, and this is how
+   * `DatabasePoolMetrics` receives them (§9.2). A listener that throws is absorbed.
+   *
+   * @param listener - Called synchronously, once per acquisition that ends after registration.
+   * @returns A function that removes the listener. Calling it twice is harmless.
+   */
+  observeAcquisitions(listener: (observation: DatabaseAcquireObservation) => void): () => void
 }
 ```
 
@@ -928,6 +1044,86 @@ export interface DatabasePoolSnapshot {
 `open === inUse + idle` holds for every snapshot; an adapter that can read only two of the three
 derives the third, and the conformance kit asserts the identity.
 
+The tally and what feeds it:
+
+```typescript
+export const DATABASE_ACQUIRE_OUTCOMES = ['acquired', 'timeout', 'error'] as const
+export type DatabaseAcquireOutcome = (typeof DATABASE_ACQUIRE_OUTCOMES)[number]
+
+export const DATABASE_POOL_EVENT_NAMES = [
+  'connection_opened',
+  'connection_closed',
+  'idle_error'
+] as const
+export type DatabasePoolEventName = (typeof DATABASE_POOL_EVENT_NAMES)[number]
+
+/** The reads `./admin` counts: the common reads, the source probe and any engine section. */
+export const DATABASE_ADMIN_READ_NAMES = [
+  'store_size',
+  'datasets',
+  'sessions',
+  'slow_operations',
+  'admin_access',
+  'slow_operation_source',
+  'section'
+] as const
+export type DatabaseAdminReadName = (typeof DATABASE_ADMIN_READ_NAMES)[number]
+
+export const DATABASE_ADMIN_READ_OUTCOMES = [
+  'ok',
+  'not_supported',
+  'not_available',
+  'timeout', // database.read_timeout
+  'busy', // database.admin_busy
+  'unavailable', // database.unavailable
+  'error' // anything else
+] as const
+export type DatabaseAdminReadOutcome = (typeof DATABASE_ADMIN_READ_OUTCOMES)[number]
+
+/** One attempt to obtain a connection, as the adapter reported it. */
+export interface DatabaseAcquireObservation {
+  connection: string
+  engine: DatabaseEngine
+  pool: DatabasePoolName
+  /** From the caller's request to the outcome, in milliseconds (fractional allowed). */
+  durationMs: number
+  outcome: DatabaseAcquireOutcome
+}
+
+/** One admin read, as the admin service reports it to the core. */
+export interface DatabaseAdminReadObservation {
+  connection: string
+  read: DatabaseAdminReadName
+  outcome: DatabaseAdminReadOutcome
+  /** True when the result came from the admin cache and no statement was sent (§10.8). */
+  isCached: boolean
+}
+
+/** The counts of one pool since the process started. */
+export interface DatabasePoolTally {
+  /** Acquisitions that ended, by outcome: how many, and their durations added, in milliseconds. */
+  acquisitions: Readonly<Record<DatabaseAcquireOutcome, { count: number; totalMs: number }>>
+  /** Pool lifecycle events, by event. */
+  events: Readonly<Record<DatabasePoolEventName, number>>
+}
+
+export interface DatabaseTallySnapshot {
+  connection: string
+  engine: DatabaseEngine
+  application: DatabasePoolTally
+  admin: DatabasePoolTally
+  /** Admin reads that reached the adapter, by read and by outcome. */
+  adminReads: Readonly<
+    Record<DatabaseAdminReadName, Readonly<Record<DatabaseAdminReadOutcome, number>>>
+  >
+  /** Admin reads answered from the cache, by read. */
+  adminCacheHits: Readonly<Record<DatabaseAdminReadName, number>>
+}
+```
+
+The tally is integers and two floating-point sums per pool; it holds no error, no text and no
+address. It starts at zero when the process starts and is never reset.
+
 ### 5.5 Usage Example
 
 ```typescript
@@ -938,19 +1134,30 @@ export class OrdersRepository {
     @Inject(DatabaseService) private readonly database: DatabaseService
   ) {}
 
+  /** Called from a route handler. */
   async findById(id: string): Promise<Order | null> {
+    const result = await this.pool.query<OrderRow>('SELECT id, total FROM orders WHERE id = $1', [
+      id
+    ])
+    return result.rows[0] === undefined ? null : toOrder(result.rows[0])
+  }
+
+  /** Called from a queue worker, where no interceptor runs: the translation is asked for. */
+  async countPending(): Promise<number> {
     return this.database.guard(async () => {
-      const result = await this.pool.query<OrderRow>('SELECT id, total FROM orders WHERE id = $1', [
-        id
-      ])
-      return result.rows[0] === undefined ? null : toOrder(result.rows[0])
+      const result = await this.pool.query<{ pending: string }>(
+        'SELECT count(*)::text AS pending FROM orders WHERE shipped_at IS NULL'
+      )
+      return Number(result.rows[0]?.pending ?? '0')
     })
   }
 }
 ```
 
-With an ORM, the pool is passed to the ORM's driver adapter once, and `guard` wraps the calls in the
-one place every repository shares (§24).
+`findById` has no `guard`: when a route handler calls it and the database is down, the global
+interceptor turns the driver's error into `database.unavailable` (§8.5). `guard` is for the code no
+interceptor wraps: a guard, a middleware, a queue worker, a scheduled job, a boot hook. With an ORM,
+the pool is passed to the ORM's driver adapter once (§24).
 
 ---
 
@@ -1112,7 +1319,8 @@ are defects of configuration, and reporting them as "try again later" would hide
 ### 6.3 Capabilities
 
 ```typescript
-export type DatabaseCommonRead = 'store_size' | 'datasets' | 'sessions' | 'slow_operations'
+export type DatabaseCommonRead =
+  'store_size' | 'datasets' | 'sessions' | 'slow_operations' | 'admin_access'
 
 export interface DatabaseCapabilities {
   engine: DatabaseEngine
@@ -1206,12 +1414,22 @@ export interface IDatabaseAdminReader {
 
   /**
    * Server sessions of this store by state, and optionally by client address. Addresses are
-   * returned raw; the core masks them before anything leaves the service.
+   * returned raw; the core masks them before anything leaves the service. `clientAddressLimit` is
+   * already validated; `0` means "do not read addresses" and `byClient` is then `null`. Otherwise
+   * the adapter returns at most `clientAddressLimit + 1` distinct addresses, the ones with the most
+   * sessions first; the extra one tells the core the set was cut.
    */
   readSessions(
-    params: { clientLimit: number },
+    params: { clientAddressLimit: number },
     context: DatabaseReadContext
   ): Promise<AdminReadOutcome<RawSessions>>
+
+  /**
+   * What the account of the admin pool may do beyond reading: whether it bypasses the engine's
+   * permission checks and whether it holds a privilege that lets it change data or schema. A check
+   * the engine could not answer is `null` in the result, never `false`.
+   */
+  readAdminAccess(context: DatabaseReadContext): Promise<AdminReadOutcome<AdminAccess>>
 
   /** The state of the slow-operation source on this server. Never `not_supported` when
    *  `commonReads.slow_operations` is true. */
@@ -1220,7 +1438,9 @@ export interface IDatabaseAdminReader {
   /**
    * The slowest operations. `textMaxLength` is the cap in UTF-16 units; the adapter asks the
    * server for no more than that (plus one unit to detect truncation) and never fetches a full
-   * text to cut it locally.
+   * text to cut it locally. An item's `text` is set only when the adapter has established that the
+   * text it returns carries no constant (§13.4); otherwise it is `null` with
+   * `textWithheldReason: 'possible_literal'`, and the item keeps its identifier and its figures.
    */
   readSlowOperations(
     params: {
@@ -1307,33 +1527,73 @@ export interface RawSessions {
   byState: readonly { state: SessionState; count: number }[]
   /** Sessions waiting on a lock, or `null` when the engine does not report it. */
   waitingOnLock: number | null
-  /** The `clientLimit` raw client addresses with the most sessions, or `null` when unsupported. */
-  byClient: readonly { address: string; count: number }[] | null
-}
-
-/** What the service returns: the same, with `byClient` masked and merged. */
-export interface SessionsByState extends Omit<RawSessions, 'byClient'> {
   /**
-   * Masked address groups. A count sums the raw addresses the adapter returned, so for a network
-   * with more addresses than `clientLimit` it is a floor, not that network's total (§13.5).
+   * Distinct raw client addresses with their session counts, most sessions first, at most
+   * `clientAddressLimit + 1` of them. `null` when the engine cannot group by client or when
+   * `clientAddressLimit` is `0`.
    */
   byClient: readonly { address: string; count: number }[] | null
 }
 
+/** Sessions grouped by masked client address (§13.5). */
+export interface SessionClientGroups {
+  /** Masked address groups, most sessions first, then by address. At most `clientLimit` entries. */
+  groups: readonly { address: string; count: number }[]
+  /** True when more masked groups existed than `clientLimit` and the smallest were left out. */
+  isTruncated: boolean
+  /**
+   * True when the server held at most `clientAddressLimit` distinct addresses, so every address
+   * was read and each `count` is that group's exact number of sessions at the time of the read.
+   * False when the address set was cut: the addresses with the fewest sessions were not read, each
+   * `count` is a floor, and a group made only of such addresses is absent.
+   */
+  hasExactCounts: boolean
+}
+
+/** What the service returns: the same, with `byClient` masked, merged and flagged. */
+export interface SessionsByState extends Omit<RawSessions, 'byClient'> {
+  /** `null` when the engine cannot group by client or when `clientLimit` is `0`. */
+  byClient: SessionClientGroups | null
+}
+
+/** What the account of the admin pool may do beyond reading. */
+export interface AdminAccess {
+  /** True when the account bypasses the engine's permission checks. `null` when not answered. */
+  isSuperuser: boolean | null
+  /**
+   * True when the account holds at least one privilege that lets it change data or schema, as the
+   * adapter defines it for its engine (§11.6 for PostgreSQL). False only when every check the
+   * adapter makes answered "no". `null` when no check answered "yes" and at least one could not be
+   * answered.
+   */
+  canWrite: boolean | null
+}
+
 export type SlowOperationSortKey = 'total_time' | 'mean_time' | 'calls'
+
+/** Why an operation's text is `null`. A closed set. */
+export const OPERATION_TEXT_WITHHELD_REASONS = [
+  'server_withheld', // the server did not show the text to this account
+  'not_recorded', // the source holds no text for the operation
+  'possible_literal', // the adapter could not establish that the text carries no constant
+  'sensitive_pattern' // the text matched a sensitive pattern (§13.4)
+] as const
+export type OperationTextWithheldReason = (typeof OPERATION_TEXT_WITHHELD_REASONS)[number]
 
 export interface SlowOperation {
   /** The engine's identifier of the operation shape, as a string. Opaque. */
   id: string
   /**
-   * The NORMALISED text of the operation, capped. `null` when the server withheld it from the
-   * role, when the engine has discarded it, or when the library withheld it (§13.4).
+   * The text of the operation with every constant replaced by a placeholder, capped. It is set
+   * only when the adapter established that the returned text carries no constant; a normalised
+   * text is not assumed to be one. `null` when the server withheld it from the account, when the
+   * source holds none, or when the library withheld it (§13.4).
    */
   text: string | null
-  /** True when `text` was cut at the cap. */
+  /** True when `text` was cut at the cap. False when `text` is `null`. */
   isTextTruncated: boolean
-  /** Why `text` is `null`: 'server_withheld' | 'not_recorded' | 'sensitive_pattern'. `null` otherwise. */
-  textWithheldReason: 'server_withheld' | 'not_recorded' | 'sensitive_pattern' | null
+  /** Why `text` is `null`; `null` when `text` is set. */
+  textWithheldReason: OperationTextWithheldReason | null
   /** Executions aggregated in this row. 1 when the source is not aggregated. */
   calls: number
   /** Total execution time across `calls`, in milliseconds. */
@@ -1417,11 +1677,16 @@ can be checked mechanically; the rest are review rules (§16.4).
 9. **No environment read.** An adapter takes its options as arguments.
 10. **No private driver field.** A count or a state comes from the driver's documented API or its
     documented events, or it is `null`.
-11. **No operation text the server did not normalise.** Text that still carries literal values is
-    never returned; the adapter returns a derived shape with no value in it, or `null`.
-12. **No section that repeats a common read, and no raw client address or uncapped text in a
+11. **No operation text that is not proved free of constants.** A source that normalises is not
+    taken on trust: the adapter checks the text it is about to return with a deterministic function
+    over that text, written for the engine's own syntax, and returns it only when the check finds no
+    constant. A text that fails, or that the engine never normalised, is returned as `null` with
+    `textWithheldReason: 'possible_literal'` (or as a shape the adapter derives with no value in
+    it). The check errs toward withholding (§13.4).
+12. **No section that repeats a common read, and no raw client address or operation text in a
     section.** The core masks and caps the fields of the common model; a section must not open a
-    second route around them.
+    second route around them. A section may carry the engine's own breakdown of a figure the common
+    model summarises, as `postgres.server` does for the admin account's privileges (§11.6).
 13. **No setup.** An adapter reports that an extension, a profiler or a privilege is missing; it
     never creates, enables or grants one.
 14. **No logger.** Diagnostics go to the observer the core passes at `open`.
@@ -1608,7 +1873,7 @@ at once. Nothing is read from the result.
 
 | Capability                        | Value                                                                                               |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `commonReads`                     | all four `true`                                                                                     |
+| `commonReads`                     | all five `true`                                                                                     |
 | `datasetKinds`                    | `['table']`                                                                                         |
 | `datasetNamespaceKind`            | `'schema'`                                                                                          |
 | `datasetFigures`                  | `dataBytes`, `indexBytes`, `recordEstimate` all `true`                                              |
@@ -1646,9 +1911,16 @@ different.
    `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection, reason }, undefined, { cause: error })`.
 5. Otherwise return `null`.
 
-The response body carries the connection **name** and the reason, both from closed sets. The
-driver's error travels on `cause`, which the application's logger reads and the HTTP serializer
-never writes.
+The exception carries the connection **name** and the reason, both from closed sets. The driver's
+error travels on `cause`, which the application's logger reads and the HTTP serializer never
+writes. What of the exception reaches the response body is the exception filter's decision (§8.5).
+
+`DatabaseService.translateOutage(error)` applies the same rule without a connection name: it runs
+steps 1 to 5 for each registered connection in declaration order and collects the connections that
+found a reason. With one such connection the exception names it. With several (two connections on
+one engine recognise the same driver error) the reason is the first one found and
+`details.connection` is omitted: the caller did not say where the error came from, and the library
+does not guess.
 
 ```typescript
 /**
@@ -1690,9 +1962,106 @@ match would classify an application error whose message happens to quote one.
 
 - It does not retry. A retry policy is the application's.
 - It does not open a circuit breaker.
-- It does not catch anything by itself. The application calls `guard` or `toUnavailable` where its
-  data access is funnelled (§24.3). Automatic translation for a whole application is an open
-  question (§25.1, Q7).
+- It does not classify what is not an outage. An error no classifier recognises leaves the library
+  exactly as it entered, by identity.
+- It does not render a response. The exception is thrown; the application's exception filter
+  writes the body (§8.5).
+
+### 8.5 Automatic Translation — `DatabaseOutageInterceptor`
+
+**DECISION (D27).** The core applies the rule of §8.2 to every route handler by itself.
+
+```typescript
+@Injectable()
+export class DatabaseOutageInterceptor implements NestInterceptor {
+  constructor(
+    @Inject(DatabaseService) database: DatabaseService,
+    @Inject(BYMAX_DATABASE_OPTIONS) options: BymaxDatabaseModuleOptions
+  )
+
+  /**
+   * @param context - The execution context; not inspected.
+   * @param next - The rest of the pipeline.
+   * @returns The handler's stream. On an error it fails with the outage exception when
+   *   a registered connection recognises an outage in it, and with the error itself otherwise.
+   */
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown>
+}
+```
+
+**Registration.** `BymaxDatabaseModule` lists
+`{ provide: APP_INTERCEPTOR, useClass: DatabaseOutageInterceptor }` among its own providers. The
+application registers nothing. The interceptor is a singleton: it has no `Scope.REQUEST`, both
+dependencies are injected by explicit token, and it keeps no state between calls. A provider bound
+under `APP_INTERCEPTOR` applies to every handler of the application whichever module declares it,
+so the translation does not depend on `isGlobal`.
+
+**What it does with an error.** The interceptor acts on the error path only; a request that
+succeeds costs one operator in the stream.
+
+| The handler failed with                                         | The interceptor                                                                 |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A `DatabaseException`, whatever its code                        | Rethrows it, by identity. `guard` or the admin service already decided          |
+| Any other `HttpException`                                       | Rethrows it, by identity, without inspecting its `cause`: it is a chosen answer |
+| Anything else in which `translateOutage` finds an outage (§8.2) | Throws the `database.unavailable` exception, the original error on `cause`      |
+| Anything else                                                   | Rethrows it, by identity. A defect stays a 500                                  |
+| Any error, with `isOutageTranslationEnabled: false`             | Rethrows it, by identity                                                        |
+
+A raw driver error, an ORM error that keeps the driver's on `cause`, and an ORM error covered by an
+`outageClassifiers` entry are all "anything else in which an outage is found". The `unavailable`
+event (§9.3) is emitted once, by whichever of `guard` and the interceptor made the translation.
+
+**How it coexists with the error envelope.** The interceptor never writes a response. It rethrows,
+and the application's exception filter answers. With `@bymax-one/nest-core`, that filter is the
+envelope filter, and the two compose without either knowing the other:
+
+- an `HttpException` whose response object carries a `code` is rendered by the envelope filter with
+  that code, read "flat or under `error`", so `database.unavailable` and its message reach the
+  client inside the family's envelope with the filter's own `statusCode`, `timestamp`, `path` and
+  `correlationId`;
+- for a status of 500 or above the envelope filter omits `details` unless its `exposeInternals`
+  option is on, so by default the client of a 503 sees the code and the message, and the connection
+  name and the reason stay on the server, where the exception and its `cause` reach the
+  application's unexpected-error sink;
+- that sink reports a 5xx `HttpException` once per status and code in each window and counts the
+  repeats, so an outage that fails every request does not become a log line per request.
+
+There is one handler of the error at each stage (the interceptor translates, the filter renders),
+so nothing is handled twice. Without `@bymax-one/nest-core`, NestJS's own exception filter
+serializes the exception's response object, which is `{ error: { code, message, details } }`
+(§12.1).
+
+**Why an interceptor and not an exception filter.** Exactly one filter answers a request. A second
+catch-all filter shipped by this library would either take the answer away from the envelope filter
+or be shadowed by it, depending on registration order, and both outcomes are wrong. An interceptor
+changes the error and leaves the answering to whichever filter the application chose.
+
+**What it does not reach.** NestJS runs middleware and guards before interceptors, and exception
+filters after them. Database work done in a middleware or a guard (a session lookup in an
+authentication guard is the usual case) is therefore outside the interceptor, as is everything that
+is not a request: a queue worker, a scheduled job, a lifecycle hook. Those call `guard` (§5.5,
+§24.3). The interceptor does run for the handlers of every transport NestJS applies interceptors
+to; the exception is the same `DatabaseException` there, and what a non-HTTP transport makes of an
+`HttpException` is that transport's filter's decision.
+
+**A response that already started.** When a handler streams and the database fails after the first
+byte, the status line is gone and no filter can change it. The interceptor still translates the
+error that the stream ends with; nothing more can be promised.
+
+**The peer it needs.** An interceptor returns an `Observable`, so the core imports `catchError` and
+`throwError` from `rxjs`. `rxjs` is a required peer (§19.2): NestJS itself requires it, so every
+consumer already has it, and declaring it optional would describe an installation that cannot
+exist.
+
+**How `guard` relates to it.** They apply one rule (§8.2) at two places. `guard(work, name?)` is
+explicit, knows its connection and works anywhere; the interceptor is implicit, asks every
+connection and works around route handlers. Using both is safe: `guard` translates first and the
+interceptor passes a `DatabaseException` through.
+
+An application that wants the translation on some controllers only sets
+`isOutageTranslationEnabled: false` and binds `DatabaseOutageInterceptor` itself with
+`@UseInterceptors`. A bound instance translates whatever the option says: the option governs the
+global registration only.
 
 ---
 
@@ -1700,8 +2069,9 @@ match would classify an application error whose message happens to quote one.
 
 The subpath publishes readiness and metrics through the two contracts of `@bymax-one/nest-core`:
 `IHealthIndicator` marked with `@BymaxHealthIndicator()`, and `IMetricsContributor` marked with
-`@BymaxMetricsContributor()`. `@bymax-one/nest-core` and `prom-client` are optional peers, and this
-is the only entry that loads either.
+`@BymaxMetricsContributor()`. `@bymax-one/nest-core` and `@prometheus-io/client` are optional
+peers, and this is the only entry that loads either. Both markers require a singleton with no
+request-scoped dependency, which both classes are.
 
 ```typescript
 import {
@@ -1734,39 +2104,65 @@ verbatim when the application enables it.
 A connection with `isRequiredForReadiness: false` is reported in `details` and does not decide the
 status.
 
-**DECISION.** An exhausted application pool makes the probe time out and readiness go `down`. That
-is honest (the process cannot serve database work) and it is also how one slow dependency removes
-every instance from rotation at once. The alternative, probing on a reserved connection, would hide
-exactly the saturation an operator needs to see. See §25.1, Q5.
+**DECISION (D12, D25).** An exhausted application pool makes the probe time out and readiness go
+`down`. That is honest (the process cannot serve database work) and it is also how one slow
+dependency removes every instance from rotation at once. The alternative, probing on a reserved
+connection, would hide exactly the saturation an operator needs to see. An application that prefers
+otherwise sets `isRequiredForReadiness: false` on the connection and alerts on the `waiting` gauge.
+
+**DECISION (D26).** Readiness and metrics share this one subpath; there is no separate `./metrics`
+entry.
 
 ### 9.2 Metrics — `DatabasePoolMetrics`
 
-Registered on the registry the contributor contract hands it, never on a global default registry.
-Gauges are read at scrape time from `poolSnapshot()` (a synchronous read of counters), so a scrape
-performs no I/O and cannot hang.
+Registered on the registry the contributor contract hands it (`MetricsRegistry`, the `Registry` of
+`@prometheus-io/client`), never on a global default registry. Every collector is declared with its
+label names as a type argument, because that client's collectors accept no label when declared
+bare. A scrape performs no I/O and cannot hang: the gauges are set in their `collect` function from
+`DatabaseService.poolSnapshot()`, and the counters from `DatabaseService.tallySnapshot()`, both
+synchronous reads of numbers the core already holds.
 
-| Name                                           | Type      | Labels                                    | Unit    | Meaning                                                                                                                                    |
-| ---------------------------------------------- | --------- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bymax_database_pool_connections`              | gauge     | `connection`, `engine`, `pool`, `state`   | count   | Open connections. `state`: `in_use`, `idle`                                                                                                |
-| `bymax_database_pool_waiting`                  | gauge     | `connection`, `engine`, `pool`            | count   | Callers queued for a connection. Absent when the driver cannot report it                                                                   |
-| `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | count   | The most connections the pool may open                                                                                                     |
-| `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | seconds | Time from asking for a connection to the outcome. `outcome`: `acquired`, `timeout`, `error`                                                |
-| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | count   | `event`: `connection_opened`, `connection_closed`, `idle_error`                                                                            |
-| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | count   | Admin reads. `read`: a common read name or `section`; `outcome`: `ok`, `not_supported`, `not_available`, `timeout`, `unavailable`, `error` |
+| Name                                           | Type      | Labels                                    | Unit    | Meaning                                                                                                                                            |
+| ---------------------------------------------- | --------- | ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bymax_database_pool_connections`              | gauge     | `connection`, `engine`, `pool`, `state`   | count   | Open connections. `state`: `in_use`, `idle`                                                                                                        |
+| `bymax_database_pool_waiting`                  | gauge     | `connection`, `engine`, `pool`            | count   | Callers queued for a connection. Absent when the driver cannot report it                                                                           |
+| `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | count   | The most connections the pool may open                                                                                                             |
+| `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | seconds | Time from asking for a connection to the outcome. `outcome`: `acquired`, `timeout`, `error`                                                        |
+| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | count   | `event`: `connection_opened`, `connection_closed`, `idle_error`                                                                                    |
+| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | count   | Admin reads that reached the server. `read`: a member of `DATABASE_ADMIN_READ_NAMES`; `outcome`: a member of `DATABASE_ADMIN_READ_OUTCOMES` (§5.4) |
+| `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | count   | Admin reads answered from the cache, with no statement sent (§10.8)                                                                                |
 
 - `pool` is `application` or `admin`.
 - Histogram buckets, in seconds: `0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10`.
   The top bucket equals the default `acquireTimeoutMs`.
 - Every label value is a member of a closed set: at most 8 connection names, 3 known engines (an
-  external adapter adds its own one), 2 pools. No host, database name, user, statement, section id
+  external adapter adds its own one), 2 pools, and the sets of §5.4. No host, database name, user, statement, section id
   or error message is ever a label. A sample exists for every combination from the first scrape.
 - The metric names are a public contract: dashboards and alerts are written against them, so they
   change only with a release that says so.
 
-Timings and events are tallied by the core whether or not anything publishes them: the adapter
-observer feeds an in-memory tally (integers and a fixed bucket array per connection and pool), and
-`DatabasePoolMetrics` reads it. An application without `./observability` pays for the tally and
-nothing else.
+Where each figure comes from (**DECISION**, D37):
+
+| Metric                            | Source                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| The three gauges                  | `poolSnapshot()`, read in `collect`                                         |
+| `…_pool_events_total`             | `tallySnapshot().application.events` and `.admin.events`, read in `collect` |
+| `…_admin_reads_total`             | `tallySnapshot().adminReads`, read in `collect`                             |
+| `…_admin_cache_hits_total`        | `tallySnapshot().adminCacheHits`, read in `collect`                         |
+| `…_pool_acquire_duration_seconds` | `observeAcquisitions(listener)`: one `observe` per acquisition, in seconds  |
+
+Events and admin reads are tallied by the core whether or not anything publishes them: the adapter
+observer and `recordAdminRead` feed an in-memory tally of integers (§5.4), and a counter is brought
+to the tally's value at each scrape, so it is exact from the first scrape however late the
+contributor was registered. An application without `./observability` pays for the tally and nothing
+else.
+
+The histogram is different in kind. The client's `Histogram` takes observations one at a time and
+has no way to be set from totals, so `DatabasePoolMetrics` registers a listener with
+`observeAcquisitions` when the contributor contract calls `registerMetrics`, and feeds each
+duration as it happens. The histogram therefore counts the acquisitions that end after that call.
+The boot ping's acquisition can precede it; it is in `tallySnapshot().application.acquisitions` and
+not in the histogram. The listener is removed at application shutdown.
 
 ### 9.3 Events — `IDatabaseEvents`
 
@@ -1777,7 +2173,7 @@ export const DATABASE_EVENT_NAMES = [
   'connection_opened',
   'connection_closed',
   'idle_error', // an idle connection failed; the pool replaced it
-  'unavailable', // an error was translated to database.unavailable
+  'unavailable', // an error was translated to database.unavailable (by guard, toUnavailable or the interceptor)
   'closing', // shutdown began
   'closed', // every connection closed
   'shutdown_timeout', // the deadline passed and connections were destroyed
@@ -1834,31 +2230,46 @@ fail the boot (`database.invalid_options`).
 
 ### 10.2 Options and Bounds
 
-| Option                   | Type      | Default | Bounds          | Meaning                                                                                               |
-| ------------------------ | --------- | ------- | --------------- | ----------------------------------------------------------------------------------------------------- |
-| `defaultLimit`           | `number`  | `20`    | 1 to `maxLimit` | Rows a list returns when the caller gives no `limit`                                                  |
-| `maxLimit`               | `number`  | `100`   | 1 to 500        | Hard ceiling of `limit`. A request above it is refused, not clamped                                   |
-| `readTimeoutMs`          | `number`  | `2000`  | 100 to 30000    | Server-side time limit of one read                                                                    |
-| `deadlineGraceMs`        | `number`  | `500`   | 0 to 5000       | How long past `readTimeoutMs` the client waits before it destroys the connection                      |
-| `statementTextMaxLength` | `number`  | `1000`  | 0 to 10000      | Most UTF-16 units of operation text returned; a surrogate pair is never split. `0`: never return text |
-| `clientLimit`            | `number`  | `10`    | 0 to 50         | Most client-address groups a session read returns. `0`: never return addresses                        |
-| `minCallsDefault`        | `number`  | `1`     | 1 to 1000000    | Default `minCalls` of the slow-operation read                                                         |
-| `isGlobal`               | `boolean` | `false` | —               | Register the module globally                                                                          |
+| Option                        | Type                | Default | Bounds                                     | Meaning                                                                                                                            |
+| ----------------------------- | ------------------- | ------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultLimit`                | `number`            | `20`    | 1 to `maxLimit`                            | Rows a list returns when the caller gives no `limit`                                                                               |
+| `maxLimit`                    | `number`            | `100`   | 1 to 500                                   | Hard ceiling of `limit`. A request above it is refused, not clamped                                                                |
+| `readTimeoutMs`               | `number`            | `2000`  | 100 to 30000                               | Server-side time limit of one read                                                                                                 |
+| `deadlineGraceMs`             | `number`            | `500`   | 0 to 5000                                  | How long past `readTimeoutMs` the client waits before it destroys the connection                                                   |
+| `statementTextMaxLength`      | `number`            | `1000`  | 0 to 10000                                 | Most UTF-16 units of operation text returned; a surrogate pair is never split. `0`: never return text                              |
+| `clientLimit`                 | `number`            | `10`    | 0 to 50                                    | Most masked client-address groups a session read returns. `0`: never read or return addresses                                      |
+| `clientAddressLimit`          | `number`            | `1000`  | 1 to 10000                                 | Most distinct raw client addresses a session read takes from the server before masking (§13.5). Not used when `clientLimit` is `0` |
+| `additionalSensitivePatterns` | `readonly string[]` | `[]`    | 0 to 50 entries, each 3 to 64 UTF-16 units | Words added to the built-in sensitive patterns (§13.4). They extend the list; nothing removes a built-in one                       |
+| `cacheTtlMs`                  | `number`            | `5000`  | 0 to 60000                                 | How long a result is reused for an identical read (§10.8). `0`: every read goes to the server                                      |
+| `minCallsDefault`             | `number`            | `1`     | 1 to 1000000                               | Default `minCalls` of the slow-operation read                                                                                      |
+| `isGlobal`                    | `boolean`           | `false` | —                                          | Register the module globally                                                                                                       |
 
-Each numeric option must be an integer inside its bounds, and `defaultLimit <= maxLimit`. The
-resolved options are frozen at wiring.
+Each numeric option must be an integer inside its bounds, and `defaultLimit <= maxLimit`.
+`additionalSensitivePatterns` must be an array of at most `MAX_ADDITIONAL_SENSITIVE_PATTERNS` (50)
+strings; each must have 3 to 64 UTF-16 units, no leading or trailing white space and no control
+character (U+0000 to U+001F, U+007F). An entry equal to another entry or to a built-in pattern,
+compared without regard to case, is accepted and counted once. Every violation is
+`database.invalid_options`; `details.option` names the path (`additionalSensitivePatterns[2]`) and
+`details.rule` the rule, and neither repeats the entry. The resolved options are frozen at wiring.
+
+There is no option that disables the sensitive-pattern check or the constant check of §13.4, and no
+option that shortens the built-in list. The one way to return no text is the one that returns less:
+`statementTextMaxLength: 0`.
 
 How one read is bounded:
 
 | Bound         | Mechanism                                                                                                               |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Rows          | A `LIMIT` (or the engine's equivalent) of `limit + 1`, sent as a bind parameter                                         |
+| Addresses     | A `LIMIT` of `clientAddressLimit + 1` distinct client addresses, sent as a bind parameter (§11.4)                       |
 | Text          | The server is asked for at most `statementTextMaxLength + 1` units of each text                                         |
 | Server time   | The engine's per-statement time limit, set to `readTimeoutMs` for that read only (§11.1)                                |
 | Client time   | `AbortSignal.timeout(readTimeoutMs + deadlineGraceMs)`, combined with the caller's own `signal`                         |
 | Connections   | The admin pool's `maxConnections`; a read that cannot get one within `readTimeoutMs` is refused (`database.admin_busy`) |
 | Concurrency   | Follows from the admin pool: at most `maxConnections` reads run at once per connection                                  |
 | Response size | Follows from rows × text cap; the largest possible response is published by `describeConfig()`                          |
+| Server load   | An identical read within `cacheTtlMs` sends no statement; identical reads in flight share one (§10.8)                   |
+| Memory        | At most `MAX_ADMIN_CACHE_ENTRIES` (128) results are held, each no larger than the largest possible response             |
 
 There is no time window: these are reads of current state and of counters the server accumulates,
 not of a time series (N5).
@@ -1866,20 +2277,21 @@ not of a time series (N5).
 ### 10.3 `DatabaseAdminService`
 
 Every method that reads from a server takes one parameter object. `connection` names the connection
-(default `'default'`); `signal` lets a closed HTTP request cancel the read.
+(default `'default'`); `signal` lets a closed HTTP request cancel the read; `shouldBypassCache` asks
+for a result read now (§10.8).
 
-| Method                                 | Reads                                  | Returns                                      |
-| -------------------------------------- | -------------------------------------- | -------------------------------------------- |
-| `listConnections()`                    | Nothing (in-memory)                    | `DatabaseConnectionSummary[]`                |
-| `describeCapabilities(connection?)`    | Nothing (in-memory)                    | `DatabaseCapabilities`                       |
-| `describeConfig(params?)`              | The state of the slow-operation source | `DatabaseAdminConfig`                        |
-| `getPoolFigures(connection?)`          | Nothing (in-memory counters)           | `DatabasePoolSnapshot`                       |
-| `getStoreSize(params?)`                | Store size                             | `AdminReadEnvelope<StoreSize>`               |
-| `listDatasets(params?)`                | The largest datasets                   | `AdminReadEnvelope<DatasetListResult>`       |
-| `getSessionsByState(params?)`          | Sessions by state and by masked client | `AdminReadEnvelope<SessionsByState>`         |
-| `listSlowOperations(params?)`          | The slowest operations                 | `AdminReadEnvelope<SlowOperationListResult>` |
-| `getEngineSection(key, params?)`       | One engine-specific section            | `AdminReadEnvelope<T>`                       |
-| `resolveEngineSection(connection, id)` | Nothing (in-memory)                    | `EngineSectionKey<unknown>`                  |
+| Method                                 | Reads                                                                                  | Returns                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `listConnections()`                    | Nothing (in-memory)                                                                    | `DatabaseConnectionSummary[]`                |
+| `describeCapabilities(connection?)`    | Nothing (in-memory)                                                                    | `DatabaseCapabilities`                       |
+| `describeConfig(params?)`              | The state of the slow-operation source, the admin account's access, the server version | `DatabaseAdminConfig`                        |
+| `getPoolFigures(connection?)`          | Nothing (in-memory counters)                                                           | `DatabasePoolSnapshot`                       |
+| `getStoreSize(params?)`                | Store size                                                                             | `AdminReadEnvelope<StoreSize>`               |
+| `listDatasets(params?)`                | The largest datasets                                                                   | `AdminReadEnvelope<DatasetListResult>`       |
+| `getSessionsByState(params?)`          | Sessions by state and by masked client                                                 | `AdminReadEnvelope<SessionsByState>`         |
+| `listSlowOperations(params?)`          | The slowest operations                                                                 | `AdminReadEnvelope<SlowOperationListResult>` |
+| `getEngineSection(key, params?)`       | One engine-specific section                                                            | `AdminReadEnvelope<T>`                       |
+| `resolveEngineSection(connection, id)` | Nothing (in-memory)                                                                    | `EngineSectionKey<unknown>`                  |
 
 ```typescript
 @Injectable()
@@ -1891,14 +2303,16 @@ export class DatabaseAdminService {
   describeCapabilities(connection?: string): DatabaseCapabilities
 
   /**
-   * Bounds, the adapter's description and the live state of the slow-operation source.
-   * Never rejects because the server is down: `isReachable` reports it.
+   * Bounds, the adapter's description, the state of the slow-operation source and what the admin
+   * account may do beyond reading. Never rejects because the server is down: `isReachable` reports
+   * it. Never reports the name of the store, a host or a user name.
    *
    * @throws DatabaseException `database.connection_not_found`.
    */
   describeConfig(params?: {
     connection?: string
     signal?: AbortSignal
+    shouldBypassCache?: boolean
   }): Promise<DatabaseAdminConfig>
 
   /** @throws DatabaseException `database.connection_not_found`. */
@@ -1937,14 +2351,15 @@ export class DatabaseAdminService {
 Parameters and their rules (every violation is `database.invalid_query`, except a `limit` above
 `maxLimit`, which is `database.limit_exceeded`, and an unknown `connection`):
 
-| Parameter    | On                                                  | Rule                                                                  |
-| ------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
-| `connection` | all                                                 | A registered name; unknown → `database.connection_not_found`          |
-| `signal`     | all reads                                           | An `AbortSignal`, optional                                            |
-| `limit`      | `listDatasets`, `listSlowOperations`, list sections | Integer, 1 to `maxLimit`. Default `defaultLimit`                      |
-| `sortBy`     | `listDatasets`                                      | One of `capabilities.datasetSortKeys`. Default `'total_bytes'`        |
-| `sortBy`     | `listSlowOperations`                                | One of `capabilities.slowOperations.sortKeys`. Default `'total_time'` |
-| `minCalls`   | `listSlowOperations`                                | Integer, 1 to 1000000. Default `minCallsDefault`                      |
+| Parameter           | On                                                  | Rule                                                                  |
+| ------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `connection`        | all                                                 | A registered name; unknown → `database.connection_not_found`          |
+| `signal`            | all reads                                           | An `AbortSignal`, optional                                            |
+| `shouldBypassCache` | all reads                                           | A boolean. Default `false`                                            |
+| `limit`             | `listDatasets`, `listSlowOperations`, list sections | Integer, 1 to `maxLimit`. Default `defaultLimit`                      |
+| `sortBy`            | `listDatasets`                                      | One of `capabilities.datasetSortKeys`. Default `'total_bytes'`        |
+| `sortBy`            | `listSlowOperations`                                | One of `capabilities.slowOperations.sortKeys`. Default `'total_time'` |
+| `minCalls`          | `listSlowOperations`                                | Integer, 1 to 1000000. Default `minCallsDefault`                      |
 
 An unknown property on a parameter object is refused (`database.invalid_query`): a caller that
 passes `where`, `schema` or `query` learns at once that no such parameter exists. A parameter is
@@ -1957,10 +2372,18 @@ validated by type and value before anything is sent; a string is never coerced t
 export type AdminReadEnvelope<T> = {
   connection: string
   engine: DatabaseEngine
-  /** When the read finished, ISO 8601, by the application's clock. */
+  /**
+   * When the server read that produced this result finished, ISO 8601, by the application's clock.
+   * For a cached result it is the time of that earlier read, so `now - readAt` is the result's age.
+   */
   readAt: string
-  /** How long the read took, in milliseconds. */
+  /** How long that server read took, in milliseconds. */
   durationMs: number
+  /**
+   * True when this call sent no statement: the result was read for an earlier call within
+   * `cacheTtlMs`, or for a concurrent identical call (§10.8).
+   */
+  isCached: boolean
 } & (
   | { status: 'ok'; data: T }
   | { status: 'not_supported' }
@@ -2001,6 +2424,13 @@ export interface DatabaseAdminBounds {
   deadlineGraceMs: number
   statementTextMaxLength: number
   clientLimit: number
+  clientAddressLimit: number
+  /** How long a result is reused, in milliseconds; `0` when the cache is off. */
+  cacheTtlMs: number
+  /** The most results the cache holds, for all connections together. */
+  cacheMaxEntries: number
+  /** How many sensitive patterns are applied: the built-in ones plus the application's. */
+  sensitivePatternCount: number
   /** The most concurrent admin reads on this connection. */
   maxConcurrentReads: number
 }
@@ -2019,8 +2449,27 @@ export interface DatabaseAdminConfig {
   slowOperationSource: SlowOperationSourceState | null
   /** The server's version as it reports it, or `null` when unreachable. */
   serverVersion: string | null
+  /**
+   * What the account of the admin pool may do beyond reading (§6.5). `null` when the server is
+   * unreachable or the engine does not answer the read (`commonReads.admin_access` is `false`).
+   */
+  adminAccess: AdminAccess | null
+  /** When the server was last asked for the live members above, ISO 8601. */
+  readAt: string
+  /** True when the live members were read for an earlier or a concurrent call (§10.8). */
+  isCached: boolean
 }
 ```
+
+**DECISION (D29).** `describeConfig()` has no member for the name of the store. `StoreSize.store`
+returns it to an operator who asks for the size; a configuration read does not repeat it, and it
+names no host, port or user either.
+
+**DECISION (D33).** `adminAccess` lets a dashboard warn that the monitoring account is
+over-privileged: `isSuperuser: true` or `canWrite: true` on an account whose only job is to read
+statistics is a finding. `describeConfig().adapter.hasDedicatedAdminCredentials` says whether the
+account is a dedicated one; `adminAccess` says what it could do. The engine's own breakdown of the
+checks behind `canWrite` is a section (`postgres.server`, §11.6).
 
 **No cursor.** The sibling admin surfaces page with `{ items, nextCursor }`. These lists do not:
 each is the top _N_ of a ranking that changes between two reads, so a cursor would promise a
@@ -2046,13 +2495,21 @@ engine are applied once:
 4. **Text cap**, again: whatever the adapter returned, a text longer than `statementTextMaxLength`
    is cut at the cap without splitting a surrogate pair and `isTextTruncated` is set. An adapter
    defect therefore cannot exceed the bound.
-5. **Sensitive-pattern withholding** of operation text (§13.4).
-6. **Client-address masking** and regrouping (§13.5).
+5. **Sensitive-pattern withholding** of operation text the adapter returned: the built-in
+   patterns and the application's `additionalSensitivePatterns` (§13.4). The adapter has already
+   withheld a text it could not prove free of constants; the service never restores one.
+6. **Client-address masking**, regrouping and the two flags of `SessionClientGroups` (§13.5).
 7. **Error translation**: a `DatabaseException` the adapter raised (`database.not_ready`,
    `database.admin_busy`) passes through; an outage becomes `database.unavailable`; the server's
    time limit becomes `database.read_timeout`; anything else becomes `database.admin_read_failed`
    with the original on `cause` and nothing of it in the response.
-8. **Counting** the read on `bymax_database_admin_reads_total`.
+8. **Reuse.** The finished envelope is kept for `cacheTtlMs`, and an identical read in that time is
+   answered from it (§10.8). What is kept is the result of steps 3 to 6, never what the adapter
+   returned.
+9. **Counting.** Every read ends in one call of `DatabaseService.recordAdminRead` (§5.3) with the
+   connection, the read, its outcome and whether it was answered from the cache. The service holds
+   no counter of its own and imports no metrics client; `./observability` publishes the tally
+   (§9.2).
 
 ### 10.6 Engine-specific Sections
 
@@ -2100,10 +2557,73 @@ that:
    writing or signalling keywords and functions (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `VACUUM`,
    `ANALYZE`, `REINDEX`, `ALTER`, `CREATE`, `DROP`, `GRANT`, `REVOKE`, `COPY`, `CALL`, `DO`,
    `pg_stat_statements_reset`, `pg_stat_reset`, `pg_cancel_backend`, `pg_terminate_backend`,
-   `pg_reload_conf`, `set_config` with a third argument other than `true`).
+   `pg_reload_conf`, `set_config` with a third argument other than `true`). The denylist is applied
+   to the statement with its single-quoted literals removed, and each literal must be a member of a
+   closed list the gate holds, which is exactly the literals that appear in the statements of §11
+   (setting names, `'Lock'`, `'client backend'`, role and extension names, relation kinds, the
+   excluded schema name and the privilege lists of §11.7). A privilege name inside a literal is
+   an argument of a function that only answers a question; the same word outside a literal fails
+   the gate.
 2. **The transaction is read-only on the server** (§11.1), so a statement that slipped past the gate
    is refused by PostgreSQL itself with `25006`.
 3. **An end-to-end suite runs the whole admin API as a role that cannot write** (§18.4).
+
+### 10.8 Result Cache
+
+**DECISION (D31).** The admin service reuses a result for a short time, so that several dashboards
+open on the same screen, or one dashboard that refreshes faster than the figures change, cost the
+server one read. The cache is part of the service: in memory, in the process, with no dependency.
+
+| Aspect              | Rule                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live |
+| Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it       |
+| Value               | The finished envelope exactly as it is returned: after truncation, the text cap, both withholding rules and address masking. Deeply frozen, so the one object can be handed to every caller                   |
+| Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                               |
+| Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                 |
+| Stored              | `ok` and `not_available` results                                                                                                                                                                              |
+| Never stored        | A rejection of any kind (`database.unavailable`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed`, an abort), and a `describeConfig()` result with `isReachable: false`           |
+| Not stored          | `not_supported`: it is answered from the capabilities and never reaches a server                                                                                                                              |
+| Concurrent reads    | Identical reads in flight share one server read. The callers that joined it receive the same result with `isCached: true`                                                                                     |
+| `shouldBypassCache` | Skips the lookup, reads the server (or joins an identical read already in flight) and replaces the entry                                                                                                      |
+| Off                 | `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read                                                                                                                          |
+| Shutdown            | The cache is emptied at `OnApplicationShutdown`                                                                                                                                                               |
+
+**Why errors are never stored.** A rejection is a statement about one moment. Replaying
+`database.unavailable` for five seconds after the database came back would tell an operator, during
+the incident the screen exists for, that it is still down. A failure is also the cheapest thing to
+ask again: it holds no connection.
+
+**Why `not_available` is stored.** It is a fact about the server's setup (an extension that is not
+installed, a privilege that is not granted), it costs the same statements to establish every time,
+and it changes only when an operator changes the server. After such a change the screen is right
+within `cacheTtlMs`, or at once with `shouldBypassCache`.
+
+**How a result says where it came from.** `isCached` is `true` and `readAt` and `durationMs` are
+those of the server read that produced it (§10.4). A dashboard shows the age as the difference
+between its own clock and `readAt`; the library computes no age, because it would be stale by the
+time it was rendered.
+
+**Signals.** A caller whose `signal` is already aborted is rejected before the lookup. A caller
+that aborts while waiting on a shared read leaves it; the server read is cancelled when its last
+waiter has left, and otherwise finishes within its own deadline (§10.5) and is stored.
+
+**Counting.** A read answered from the cache, or by joining a read in flight, is recorded with
+`isCached: true`: it adds to `bymax_database_admin_cache_hits_total` and not to
+`bymax_database_admin_reads_total`, which therefore keeps meaning "reads that reached the server"
+(§9.2). The ratio of the two is the cache's effect.
+
+**What the cache cannot hold.** It stores what a caller was about to receive and nothing else. A
+raw client address, a text the adapter or the service withheld, a text beyond the cap and the
+driver's error never enter it. It is not keyed by caller: the admin surface is operator-only and
+platform-wide (§13.6), and no result varies with who asks. An application that gives different
+operators different connections enforces that in its own guard, in front of the service.
+
+**Why 5 seconds and 128 entries.** The figures are counters and current state that a human reads;
+five seconds is below what a person perceives as stale on such a screen and is enough to collapse a
+burst of refreshes. 128 entries hold every combination a dashboard actually asks for (a handful of
+reads per connection, eight connections) with room for a few parameter variants, and bound the
+memory to 128 times the largest possible response whatever a caller sends.
 
 ---
 
@@ -2118,6 +2638,9 @@ one.
 
 Views, columns, functions and roles were read in the PostgreSQL documentation (Appendix C). The
 columns used exist, under these names, in every supported major version (15 to 19, §19.3).
+
+A literal inside a statement below (`'Lock'`, `'CREATE'`, `'pg_write_all_data'`) is part of the
+constant. None is, or is built from, a value a caller or a server supplied.
 
 ### 11.1 The Read Envelope
 
@@ -2223,7 +2746,8 @@ The ceiling:
 SELECT current_setting('max_connections') AS session_limit;
 ```
 
-By client, with `$1` = `clientLimit` (skipped entirely when `clientLimit` is `0`):
+By client, with `$1` = `clientAddressLimit + 1` (skipped entirely when `clientLimit` is `0`, in
+which case the reader is called with `clientAddressLimit: 0`):
 
 ```sql
 SELECT host(a.client_addr) AS address,
@@ -2251,7 +2775,12 @@ State mapping (the values of `pg_stat_activity.state` are from the documentation
   databases are not the application's and are not counted.
 - The library's own admin session is counted (it is a client backend); it is `active` while it runs
   this read.
-- `client_addr` is null for a Unix-socket session; those are not listed under `byClient`.
+- `client_addr` is null when "the client is connected via a Unix socket on the server machine or
+  … this is an internal process"; those sessions are not listed under `byClient`.
+- The statement returns one row per distinct address, the addresses with the most sessions first,
+  and the tie broken by the address so that two reads of an unchanged server agree. It stays one
+  bounded statement: with the default `clientAddressLimit` of 1000 it returns at most 1001 short
+  rows. The row beyond the limit is the cut's evidence and is dropped by the service (§13.5).
 - The `query` column of `pg_stat_activity` is **never selected**. It holds the last statement of
   each session with its literal values, not a normalised text.
 - A role without the privileges of `pg_read_all_stats` sees other roles' rows with "many columns …
@@ -2314,7 +2843,10 @@ The other two differ only in `ORDER BY`: `sum(s.total_exec_time) / sum(s.calls) 
 
 - `pg_stat_statements` has one row per (`userid`, `dbid`, `toplevel`, `queryid`). The read groups by
   `queryid`, so the same statement run by two roles is one row with the times added.
-- `query` is the **normalised** text: "the constant is replaced by a parameter symbol, such as `$1`".
+- `query` is the "text of a representative statement". For a constant whose value was ignored when
+  matching queries, "the constant is replaced by a parameter symbol, such as `$1`", and "the rest of
+  the query text is that of the first query that had the particular `queryid` hash value". That is
+  the usual case and **not a guarantee**: see "The constant check" below.
 - `total_exec_time` and `mean_exec_time` are in milliseconds. The mean is recomputed from the sums
   because a mean of means would weigh every role equally.
 - Only this database's statements are read (`dbid`). A monitoring role can see every database's; an
@@ -2327,7 +2859,90 @@ The other two differ only in `ORDER BY`: `sum(s.total_exec_time) / sum(s.calls) 
   `insufficient_privilege`, instead of a list of rows with no text.
 - `query` may be `NULL`: the extension "may choose to discard the query texts" when its text file
   grows too large. That is `text: null`, `textWithheldReason: 'not_recorded'`.
+- Any other text goes through the constant check below before it is returned. A text that fails it
+  is `text: null`, `textWithheldReason: 'possible_literal'`. A withheld row keeps `id`, `calls`,
+  `totalTimeMs`, `meanTimeMs` and `records`: the ranking is complete whatever is hidden.
 - `target` is `null`: the extension does not attribute a statement to a table.
+
+**The constant check.** The documentation of the extension states that normalisation is not
+guaranteed: "Queries on which normalization can be applied may be observed with constant values in
+`pg_stat_statements`, especially when there is a high rate of entry deallocations." (The sentence is
+on the pages of versions 16 to 19; the version 15 page does not carry it, and nothing there says the
+behaviour differs.) Utility commands add a second case that depends on the server version:
+
+| Server | What the documentation and release notes say about utility commands                                                                                  |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 15     | "Utility commands (that is, all other commands) are compared strictly on the basis of their textual query strings": their constants stay in the text |
+| 16     | "Have `pg_stat_statements` normalize constants used in utility commands … Previously constants appeared instead of placeholders"                     |
+| 17     | `CALL` parameters, savepoint names, two-phase commit GIDs and `DEALLOCATE` names are replaced by placeholders                                        |
+| 18     | "Allow the parameterization of `SET` values"                                                                                                         |
+
+`pg_stat_statements.track_utility` "controls whether utility commands are tracked" and defaults to
+`on`, so on a default installation of version 15 a statement such as `ALTER ROLE … PASSWORD '…'` is
+in the view with its constant.
+
+The adapter therefore does not ask which case it is in. It applies one pure function,
+`hasPostgresConstant(text)`, to the text it is about to return, and returns the text only when the
+function answers `false`. There is no version switch and no special case for utility commands: a
+text is judged by what it contains.
+
+The function is a single left-to-right pass over the text, in time linear in its length, with no
+backtracking and no regular expression. At each position:
+
+| At the position                                                                                | Read as                                                                  | Verdict  |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------- |
+| White space                                                                                    | —                                                                        | Skipped  |
+| A letter, `_`, or any character above U+007F, then any run of letters, digits, `_` and `$`     | An identifier or a key word (`orders`, `int4`, `utf8`, `SELECT`, `NULL`) | Accepted |
+| `"`, up to the closing `"` (a doubled `""` is part of the name); the end of the text closes it | A quoted identifier, `U&"…"` included                                    | Accepted |
+| `$` followed by one or more digits and then by no letter, `_` or `$`                           | A parameter symbol (`$1`, `$12`)                                         | Accepted |
+| `$` followed by anything else                                                                  | The opening of a dollar-quoted string (`$$`, `$tag$`)                    | Constant |
+| `'`, anywhere outside a quoted identifier                                                      | A string of any form: `'…'`, `E'…'`, `U&'…'`, `B'…'`, `X'…'`             | Constant |
+| A digit, or `.` followed by a digit, outside an identifier and outside a type modifier (below) | A numeric constant of any form: `42`, `3.5`, `.001`, `5e2`, `0x42f`      | Constant |
+| `--` or `/*`, other than the list marker (below)                                               | A comment, whose content the check cannot vouch for                      | Constant |
+| Any other character (an operator, a parenthesis, a comma, a semicolon, a colon)                | Punctuation                                                              | Accepted |
+
+The function answers `true` at the first position marked "Constant" and `false` when it reaches the
+end of the text.
+
+Two constructs that contain digits or a comment are accepted, each recognised exactly:
+
+- **A type modifier.** After one of the key words `varchar`, `char`, `character`, `varying`,
+  `bpchar`, `nchar`, `numeric`, `decimal`, `dec`, `float`, `bit`, `varbit`, `time`, `timetz`,
+  `timestamp`, `timestamptz` and `interval` (compared without regard to case), optional white
+  space, and `(`, a list made only of unsigned decimal integers, commas and white space, up to the
+  closing `)` or the end of the text, is a length or a precision: `varchar(255)`, `numeric(10, 2)`,
+  `timestamp(3)`. It describes a column type and holds no row value. Anything else inside the
+  parentheses makes the first digit a constant.
+- **The list marker.** Versions 18 and 19 show a list of constants of varying length as one
+  parameter symbol followed by "a commented-out list indicator", for example `IN ($1 /*, ... */)`.
+  The exact character sequence `/*, ... */` (or, at the end of a cut text, a prefix of it),
+  preceded by a parameter symbol and optional white space, is accepted. Every other comment is a
+  constant: a comment can hold anything an application wrote into it, and whether the extension
+  keeps the comments of the original statement in the representative text is not documented
+  (§25.3, U19).
+
+What the check deliberately accepts, and why:
+
+- **Identifiers and key words, digits inside them included.** A table named `orders_2024` is a
+  name. A value an application writes into an identifier or an alias is that application's defect
+  and stays out of scope (§13.4).
+- **`TRUE`, `FALSE` and `NULL`.** They are key words that carry no datum of a row beyond one bit.
+  Whether the extension replaces them is not documented (§25.3, U20).
+- **Parameter symbols**, including the ones the application itself wrote.
+
+What it deliberately rejects although it is harmless: an ordinal such as `ORDER BY 1`, a `LIMIT 10`
+the server left in place, an integer argument of a function, a comment that holds only a query tag.
+Each is a number or a text the function cannot tell from a datum, and the cost of withholding is one
+row without its text. **The check errs toward withholding**, and that direction is not configurable.
+
+**Truncation.** The check runs on the text the adapter returns, which the server already cut at
+`statementTextMaxLength + 1`, and that is sufficient because it is prefix-closed: every "Constant"
+verdict is reached at the first character of the construct (a quote, a digit, a `$`, a comment
+opener), so a constant cut in half still shows its first character, and a text cut inside an
+accepted construct (a quoted identifier, a type modifier, the list marker) ends inside something
+that was accepted up to there. The part of the statement past the cut is not returned and so cannot
+disclose anything. The service's own cap (§10.5) shortens the text further and never adds to it, so
+a text the adapter accepted stays accepted. `isTextTruncated` is reported as before.
 
 **Step 3 — since when.** (Columns present in every supported version.)
 
@@ -2338,14 +2953,15 @@ SELECT i.stats_reset AS since, i.dealloc::text AS evictions
 
 **Failure mapping for this read.**
 
-| The server answers                                                            | Outcome                                    |
-| ----------------------------------------------------------------------------- | ------------------------------------------ |
-| No row in step 1                                                              | `not_available` / `source_not_installed`   |
-| SQLSTATE `55000` from the view (installed, not in `shared_preload_libraries`) | `not_available` / `source_not_loaded`      |
-| SQLSTATE `42501` (the role may not read the view)                             | `not_available` / `insufficient_privilege` |
-| Every row's text withheld and `can_read_all` false                            | `not_available` / `insufficient_privilege` |
-| SQLSTATE `57014`                                                              | rejects → `database.read_timeout`          |
-| Rows                                                                          | `ok`                                       |
+| The server answers                                                            | Outcome                                              |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| No row in step 1                                                              | `not_available` / `source_not_installed`             |
+| SQLSTATE `55000` from the view (installed, not in `shared_preload_libraries`) | `not_available` / `source_not_loaded`                |
+| SQLSTATE `42501` (the role may not read the view)                             | `not_available` / `insufficient_privilege`           |
+| Every row's text is `<insufficient privilege>` and `can_read_all` false       | `not_available` / `insufficient_privilege`           |
+| A row's text fails the constant check                                         | `ok`; that row has `text: null` / `possible_literal` |
+| SQLSTATE `57014`                                                              | rejects → `database.read_timeout`                    |
+| Rows                                                                          | `ok`                                                 |
 
 `readSlowOperationSource` runs step 1 and, when a row exists, a probe of the view
 (`SELECT 1 FROM {schema}.pg_stat_statements LIMIT 1`) to tell `available` from `source_not_loaded`
@@ -2465,7 +3081,39 @@ SELECT current_setting('server_version') AS version,
        pg_postmaster_start_time() AS started_at;
 ```
 
+The section then runs the three statements of §11.7 in the same envelope and reports their
+answers as `adminRole`.
+
 ```typescript
+/**
+ * What the role of the admin pool may do beyond reading, check by check (§11.7). Every member is
+ * `null` when the server did not answer that check; `null` never means "no".
+ */
+export interface PostgresAdminRole {
+  /** `pg_roles.rolsuper`: "Role has superuser privileges". */
+  isSuperuser: boolean | null
+  /** `pg_roles.rolcreaterole`: "Role can create more roles". */
+  canCreateRole: boolean | null
+  /** `pg_roles.rolcreatedb`: "Role can create databases". */
+  canCreateDatabase: boolean | null
+  /** The privileges of `pg_write_all_data` are available to the role without `SET ROLE`. */
+  canWriteAllData: boolean | null
+  /**
+   * The privileges of `pg_write_server_files` or of `pg_execute_server_program` are available to
+   * the role without `SET ROLE`.
+   */
+  canWriteServerFiles: boolean | null
+  /** The role holds `CREATE` on the current database. */
+  canCreateInDatabase: boolean | null
+  /** The role holds `CREATE` on at least one schema that is not a system schema. */
+  canCreateInSchema: boolean | null
+  /**
+   * The role holds `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` on at least one ordinary or
+   * partitioned table outside the system schemas, for the whole table or for one column.
+   */
+  canWriteTable: boolean | null
+}
+
 export interface PostgresServerSection {
   /** `server_version`, e.g. '18.1'. */
   version: string
@@ -2475,11 +3123,132 @@ export interface PostgresServerSection {
   isInRecovery: boolean
   /** When the server process started, ISO 8601. */
   startedAt: string
+  /** What the role of the admin pool may do beyond reading. */
+  adminRole: PostgresAdminRole
 }
 ```
 
-No section returns a host name, an address, a data directory, a configuration file path or a
-setting's value beyond the two version settings.
+No section returns a host name, an address, a data directory, a configuration file path, a role
+name or a setting's value beyond the two version settings.
+
+### 11.7 Admin Access
+
+`readAdminAccess` and the `postgres.server` section answer one question: is the role of the admin
+pool able to do more than read? Both run the same three constants; the reader folds the answers
+into the neutral `AdminAccess` (§6.5) and the section reports them one by one.
+
+**DECISION (D33). What "holds a write privilege" means for PostgreSQL.** The role holds a write
+privilege when at least one of these is true for `current_user`, "the user identifier that is
+applicable for permission checking", in the database the connection addresses:
+
+1. it is a superuser;
+2. it can create roles or databases;
+3. the privileges of `pg_write_all_data` ("allows writing all data (tables, views, sequences, large
+   objects), as if having INSERT, UPDATE, and DELETE rights on those objects") are available to it;
+4. the privileges of `pg_write_server_files` or `pg_execute_server_program` are available to it
+   (the documentation warns that these roles "could be used to gain superuser-level access");
+5. it holds `CREATE` on the database;
+6. it holds `CREATE` on a schema that is not a system schema;
+7. it holds `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` on an ordinary or partitioned table outside
+   the system schemas, table-wide or on a column.
+
+**Statement A — role attributes and wide grants.** At most one row, by its shape.
+
+```sql
+SELECT r.rolsuper AS is_superuser,
+       r.rolcreaterole AS can_create_role,
+       r.rolcreatedb AS can_create_database,
+       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')
+          FROM pg_catalog.pg_roles AS w
+         WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,
+       (SELECT bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'USAGE'))
+          FROM pg_catalog.pg_roles AS f
+         WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,
+       pg_catalog.has_database_privilege(current_database()::text, 'CREATE') AS can_create_in_database
+  FROM pg_catalog.pg_roles AS r
+ WHERE r.rolname = current_user;
+```
+
+**Statement B — schemas.** `$1` is the scan limit plus one.
+
+```sql
+SELECT count(*)::text AS examined,
+       coalesce(bool_or(pg_catalog.has_schema_privilege(n.oid, 'CREATE')), false) AS can_create
+  FROM (SELECT s.oid
+          FROM pg_catalog.pg_namespace AS s
+         WHERE s.nspname <> 'information_schema'
+           AND left(s.nspname, 3) <> 'pg_'
+         ORDER BY s.oid
+         LIMIT $1) AS n;
+```
+
+**Statement C — tables.** `$1` is the scan limit plus one.
+
+```sql
+SELECT count(*)::text AS examined,
+       coalesce(bool_or(pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')
+                        OR pg_catalog.has_any_column_privilege(t.oid, 'INSERT, UPDATE')),
+                false) AS can_write
+  FROM (SELECT c.oid
+          FROM pg_catalog.pg_class AS c
+          JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace
+         WHERE c.relkind IN ('r', 'p')
+           AND s.nspname <> 'information_schema'
+           AND left(s.nspname, 3) <> 'pg_'
+         ORDER BY c.oid
+         LIMIT $1) AS t;
+```
+
+- `pg_roles` is "a publicly readable view of `pg_authid` that blanks out the password field", so
+  statement A needs no privilege. No statement selects a role name.
+- `pg_has_role(…, 'USAGE')` "denotes whether the privileges of the role are immediately available
+  without doing `SET ROLE`". The predefined roles are looked up by name in `pg_roles` and passed by
+  OID, so a server that lacks one yields `NULL` for that check instead of an error.
+  `pg_write_all_data` exists from version 14, and so on every supported version.
+- In the privilege inquiry functions "the user argument can be omitted entirely, in which case the
+  `current_user` is assumed", and "multiple privilege types can be listed separated by commas, in
+  which case the result will be true if any of the listed privileges is held".
+- `has_database_privilege` accepts `CREATE`, `CONNECT`, `TEMPORARY` and `TEMP`;
+  `has_schema_privilege` accepts `CREATE` and `USAGE`; `has_table_privilege` accepts, among others,
+  `DELETE` and `TRUNCATE`; `has_any_column_privilege` accepts `INSERT` and `UPDATE` and "succeeds
+  either if the privilege is held for the whole table, or if there is a column-level grant of the
+  privilege for at least one column".
+- "Schema names beginning with `pg_` are reserved for system purposes and cannot be created by
+  users"; those and `information_schema` are the system schemas the scans leave out.
+- `relkind` `r` is an "ordinary table" and `p` a "partitioned table".
+- In a database "upgraded from PostgreSQL 14 or earlier, everyone has" `CREATE` on the schema
+  `public`. On such a database `canCreateInSchema` is `true` for every role, and that is the correct
+  answer to the question asked.
+
+**The scan limit.** Statements B and C examine at most `POSTGRES_PRIVILEGE_SCAN_LIMIT` (10000)
+schemas and tables, in OID order, so their cost does not grow without bound with the catalog. It is
+a constant of the adapter, not an option. `examined` tells the adapter whether the scan was cut:
+
+| `examined`        | The aggregate | The check reports                              |
+| ----------------- | ------------- | ---------------------------------------------- |
+| At most the limit | `true`        | `true`                                         |
+| At most the limit | `false`       | `false`: every schema or table was examined    |
+| Above the limit   | `true`        | `true`: one grant is enough                    |
+| Above the limit   | `false`       | `null`: what was not examined may hold a grant |
+
+**From the answers to `AdminAccess`.**
+
+- `isSuperuser` is `rolsuper`, or `null` when statement A returned no row or a `NULL`.
+- `canWrite` is `true` when any of the eight members of `PostgresAdminRole` is `true`; `false` when
+  all eight are `false`; `null` otherwise. One unanswered check is enough to withhold a "no".
+
+**What the checks do not cover, on purpose.** They do not examine sequences, views, materialized
+views, foreign tables, large objects, functions (a function that runs with its owner's privileges
+can write on a caller's behalf), default privileges, or `pg_maintain`. They report what the role
+holds, not the session's defaults: a role with `default_transaction_read_only` set to `on` and an
+`INSERT` grant reports `canWriteTable: true`, because the setting is the session's to change. A
+`canWrite: false` therefore means "none of the seven conditions holds", which is what the JSDoc of
+the field says, and not "this role can change nothing".
+
+**Failure mapping.** SQLSTATE `42501` → `not_available` / `insufficient_privilege`; `57014` →
+`database.read_timeout`. Neither is expected: the three statements read catalogs every role may
+read. In `describeConfig()` a rejected or unavailable admin-access read leaves `adminAccess` as
+`null` and does not fail the call.
 
 ---
 
@@ -2518,7 +3287,8 @@ export class DatabaseException extends HttpException {
 The body is the family's envelope, `{ error: { code, message, details } }`.
 
 `details` is serialized verbatim into the response, so it is held to an allowlist of keys:
-`connection` (a registered name), `engine`, `reason` (a closed set), `option` (an option path),
+`connection` (a registered name, absent when the interceptor could not attribute the error to one
+connection), `engine`, `reason` (a closed set), `option` (an option path),
 `rule` (a fixed sentence), `parameter`, `limit`, `maxLimit`, `section` (an id the caller sent),
 `expected` and `received` (contract versions). It never carries a connection string, a host, a port,
 a user name, a database name, statement text, a server message or any part of the original error.
@@ -2526,21 +3296,21 @@ The original error is on `cause`, which a logger reads and the serializer does n
 
 ### 12.2 Code Table
 
-| Code                            | HTTP | When                                                                                                                                               |
-| ------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path              |
-| `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                   |
-| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                          |
-| `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                |
-| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the connection was opened or after shutdown began (`reason: 'not_open'` or `'closed'`)             |
-| `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause` |
-| `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support) and for `ping`'s `timeoutMs`   |
-| `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                     |
-| `database.unknown_section`      | 404  | `./admin`: the connection's adapter declares no section with that id                                                                               |
-| `database.read_timeout`         | 503  | `./admin`: the read reached its server-side time limit or its client deadline                                                                      |
-| `database.admin_busy`           | 503  | `./admin`: no connection of the admin pool became free within the read's time limit                                                                |
-| `database.admin_read_failed`    | 500  | `./admin`: the read failed for a cause that is neither an outage nor a timeout (a defect, or a value out of the safe integer range)                |
-| `database.shutdown_timeout`     | 500  | Closing the pools exceeded `shutdownTimeoutMs`; handled internally by destroying the connections, reported through `events.onEvent`, never thrown  |
+| Code                            | HTTP | When                                                                                                                                                                                                                    |
+| ------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path                                                                                   |
+| `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                                                                                        |
+| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                                                                                               |
+| `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                                                                                     |
+| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the connection was opened or after shutdown began (`reason: 'not_open'` or `'closed'`)                                                                                  |
+| `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause`                                                                      |
+| `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support), for `ping`'s `timeoutMs`, and for an observation outside its closed set given to `recordAdminRead` |
+| `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                                                                                          |
+| `database.unknown_section`      | 404  | `./admin`: the connection's adapter declares no section with that id                                                                                                                                                    |
+| `database.read_timeout`         | 503  | `./admin`: the read reached its server-side time limit or its client deadline                                                                                                                                           |
+| `database.admin_busy`           | 503  | `./admin`: no connection of the admin pool became free within the read's time limit                                                                                                                                     |
+| `database.admin_read_failed`    | 500  | `./admin`: the read failed for a cause that is neither an outage nor a timeout (a defect, or a value out of the safe integer range)                                                                                     |
+| `database.shutdown_timeout`     | 500  | Closing the pools exceeded `shutdownTimeoutMs`; handled internally by destroying the connections, reported through `events.onEvent`, never thrown                                                                       |
 
 Not in this table, on purpose: "not supported by this engine" and "not available on this server".
 They are `status` values of a successful response (§10.4), because a dashboard must render them as
@@ -2582,34 +3352,38 @@ default English messages, none of which interpolates a value.
 
 ### 13.1 Trust Boundaries
 
-| Party                         | Trusted with                                                                 | Not trusted with                                           |
-| ----------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| The application's own process | The credentials, the native handle, the original error on `cause` and events | —                                                          |
-| An adapter                    | Everything the process is (it runs in it)                                    | Enforcing the admin bounds alone: the core re-applies them |
-| A caller of `./admin`         | Typed parameters within the bounds                                           | Statement text, identifiers, hosts, unbounded reads        |
-| A reader of an admin response | Aggregated figures, capped normalised text, masked addresses                 | Credentials, hosts, literal values, full addresses         |
-| A reader of an error response | A code, a connection name, a reason from a closed set                        | Anything the driver or the server said                     |
-| The database server           | Returning rows                                                               | Choosing identifiers that reach statement text unquoted    |
+| Party                         | Trusted with                                                                 | Not trusted with                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The application's own process | The credentials, the native handle, the original error on `cause` and events | —                                                                                                                     |
+| An adapter                    | Everything the process is (it runs in it)                                    | Enforcing the admin bounds alone: the core re-applies them                                                            |
+| A caller of `./admin`         | Typed parameters within the bounds                                           | Statement text, identifiers, hosts, unbounded reads                                                                   |
+| A reader of an admin response | Aggregated figures, capped text proved free of constants, masked addresses   | Credentials, hosts, literal values, full addresses                                                                    |
+| A reader of an error response | A code, a connection name, a reason from a closed set                        | Anything the driver or the server said                                                                                |
+| The database server           | Returning rows                                                               | Choosing identifiers that reach statement text unquoted; having replaced every constant in a text it calls normalised |
 
 ### 13.2 Threats and Mitigations
 
-| #   | Threat                                                                                     | Mitigation                                                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T1  | **SQL injection through an admin parameter**                                               | No parameter is text that reaches a statement. Statements are constants; values are bind parameters; sort keys select among constants (§11)                                                 |
-| T2  | **A caller runs arbitrary SQL**                                                            | No method accepts SQL, a filter, a command or an identifier. An unknown property on a parameter object is refused                                                                           |
-| T3  | **Credential disclosure** (connection string, password, host) in a response, log or metric | `details` allowlist (§12.1); `describe()` has no field for them; labels are closed sets; a test asserts that a sentinel password planted in the options appears in no output of the library |
-| T4  | **Statement text leaks literal values**                                                    | Only the extension's normalised text is read; `pg_stat_activity.query` is never selected; text is capped; sensitive patterns are withheld (§13.4)                                           |
-| T5  | **The dashboard starves the application of connections**                                   | A separate admin pool with its own budget; reader methods cannot use the application pool (§2.4)                                                                                            |
-| T6  | **A slow statistics read holds a connection or loads the server**                          | Server-side `statement_timeout` per read, a client deadline, and destruction of the connection past it (§11.1)                                                                              |
-| T7  | **The admin surface is used to change the database**                                       | Read-only transaction, a build gate over every statement, and a role that cannot write (§10.7, §17.1)                                                                                       |
-| T8  | **The admin role reads application data**                                                  | The recommended role has `pg_monitor` and `CONNECT`, no `SELECT` on application tables; the library's statements touch statistics views and size functions only                             |
-| T9  | **Client addresses of end users or of infrastructure are disclosed**                       | Masking in the core before anything leaves the service (§13.5); `clientLimit: 0` removes the field                                                                                          |
-| T10 | **An unauthenticated caller reaches the reads**                                            | Out of the library's hands by design: it ships no route. The README and §24.4 show the controller behind a guard, and "does not authenticate" is in "What it does NOT do"                   |
-| T11 | **A hostile schema name reaches statement text** (the schema of `pg_stat_statements`)      | The name is quoted by the server's `quote_ident` and must also match a strict pattern, else the read is refused (§11.5)                                                                     |
-| T12 | **Error messages aid reconnaissance**                                                      | A response never carries a server message; the outage reason is one of eight words                                                                                                          |
-| T13 | **Metric cardinality explosion**                                                           | Connection names are validated and at most eight; every other label is a closed set (§9.2)                                                                                                  |
-| T14 | **A tenant sees platform-wide statistics**                                                 | The reads are platform-wide by nature and documented as operator-only (§13.6)                                                                                                               |
-| T15 | **A third-party adapter breaks a guarantee**                                               | The core re-applies the row limit, the text cap, the masking and the deadline to whatever an adapter returns (§10.5); the conformance kit checks the rest                                   |
+| #   | Threat                                                                                                | Mitigation                                                                                                                                                                                                                                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | **SQL injection through an admin parameter**                                                          | No parameter is text that reaches a statement. Statements are constants; values are bind parameters; sort keys select among constants (§11)                                                                                                                                                                     |
+| T2  | **A caller runs arbitrary SQL**                                                                       | No method accepts SQL, a filter, a command or an identifier. An unknown property on a parameter object is refused                                                                                                                                                                                               |
+| T3  | **Credential disclosure** (connection string, password, host) in a response, log or metric            | `details` allowlist (§12.1); `describe()` has no field for them; labels are closed sets; a test asserts that a sentinel password planted in the options appears in no output of the library                                                                                                                     |
+| T4  | **Statement text leaks literal values**                                                               | The server's normalisation is not trusted: the adapter returns a text only when a deterministic check finds no constant in it, and withholds it otherwise (§11.5, §13.4); `pg_stat_activity.query` is never selected; text is capped; sensitive patterns, the built-in ones and the application's, are withheld |
+| T5  | **The dashboard starves the application of connections**                                              | A separate admin pool with its own budget; reader methods cannot use the application pool (§2.4)                                                                                                                                                                                                                |
+| T6  | **A slow statistics read holds a connection or loads the server**                                     | Server-side `statement_timeout` per read, a client deadline, and destruction of the connection past it (§11.1)                                                                                                                                                                                                  |
+| T7  | **The admin surface is used to change the database**                                                  | Read-only transaction, a build gate over every statement, and a role that cannot write (§10.7, §17.1)                                                                                                                                                                                                           |
+| T8  | **The admin role reads application data**                                                             | The recommended role has `pg_monitor` and `CONNECT`, no `SELECT` on application tables; the library's statements touch statistics views and size functions only                                                                                                                                                 |
+| T9  | **Client addresses of end users or of infrastructure are disclosed**                                  | Masking in the core before anything leaves the service or enters its cache (§13.5); `clientLimit: 0` removes the field and the read of it                                                                                                                                                                       |
+| T10 | **An unauthenticated caller reaches the reads**                                                       | Out of the library's hands by design: it ships no route. The README and §24.4 show the controller behind a guard, and "does not authenticate" is in "What it does NOT do"                                                                                                                                       |
+| T11 | **A hostile schema name reaches statement text** (the schema of `pg_stat_statements`)                 | The name is quoted by the server's `quote_ident` and must also match a strict pattern, else the read is refused (§11.5)                                                                                                                                                                                         |
+| T12 | **Error messages aid reconnaissance**                                                                 | A response never carries a server message; the outage reason is one of eight words                                                                                                                                                                                                                              |
+| T13 | **Metric cardinality explosion**                                                                      | Connection names are validated and at most eight; every other label is a closed set (§9.2)                                                                                                                                                                                                                      |
+| T14 | **A tenant sees platform-wide statistics**                                                            | The reads are platform-wide by nature and documented as operator-only (§13.6)                                                                                                                                                                                                                                   |
+| T15 | **A third-party adapter breaks a guarantee**                                                          | The core re-applies the row limit, the text cap, the sensitive patterns, the masking and the deadline to whatever an adapter returns (§10.5); the conformance kit checks the rest, the constant check included (§16.2)                                                                                          |
+| T16 | **The cache serves a result to someone who should not see it, or keeps what a result would not show** | The cache holds finished envelopes only, after masking and withholding; the surface is operator-only and no result varies by caller (§10.8); it is bounded in entries and in time and lives in the process                                                                                                      |
+| T17 | **A stale result hides an incident**                                                                  | A rejection is never cached; every result carries `readAt` and `isCached`; the lifetime is at most 60 seconds and 5 by default; `shouldBypassCache` reads now (§10.8)                                                                                                                                           |
+| T18 | **An application-supplied pattern becomes an injection or a denial of service**                       | A pattern is a literal substring compared in the process against text already returned; it is never sent to a server, never compiled as a regular expression, and is bounded in count and length (§13.4)                                                                                                        |
+| T19 | **The monitoring role is over-privileged and nobody notices**                                         | `describeConfig().adminAccess` and `postgres.server.adminRole` report it from the server's own catalogs (§11.7); the read grants and changes nothing                                                                                                                                                            |
 
 ### 13.3 The Dedicated Monitoring Role
 
@@ -2628,28 +3402,80 @@ When `admin` carries no credentials the admin pool uses the connection's own. Ev
 works, bounded and read-only on the client side and inside a read-only transaction; what is lost is
 the server-side guarantee that the dashboard's session cannot touch application data.
 `describeConfig().adapter.hasDedicatedAdminCredentials` reports which case is running, so a
-dashboard can show it.
+dashboard can show it. `describeConfig().adminAccess` reports what the role in use could do beyond
+reading, whichever case is running (§11.7): the application's own role answers `canWrite: true`,
+and so does a monitoring role that was granted too much.
 
 ### 13.4 Statement Text
 
-What is returned is the **normalised** text of `pg_stat_statements`, in which constants are replaced
-by parameter symbols. Three residual risks are handled:
+Operation text is the one field of the admin surface that can carry the application's data. The
+rule is **fail-closed**: a text is returned when the library has established that it is safe to
+return, and withheld in every other case. Four rules apply, in this order, and the first that
+withholds decides `textWithheldReason`:
 
-1. **Length.** Capped at `statementTextMaxLength` (default 1000 UTF-16 units), on the server and
-   again in the service.
-2. **Statements whose text is the secret.** A utility statement such as `ALTER ROLE … PASSWORD '…'`
-   is recorded when `pg_stat_statements.track_utility` is on (its default), and whether its
-   constants are normalised depends on the server version. The service therefore withholds the text
-   of any operation whose text matches, case-insensitively, one of a fixed list of words:
-   `password`, `passwd`, `secret`, `token`, `credential`, `authorization`, `private key`,
-   `api key`, `apikey`. Such a row keeps its figures and returns `text: null`,
-   `textWithheldReason: 'sensitive_pattern'`. A false positive hides the text of a harmless query on
-   a `password_resets` table; the figures stay visible, and that is the right side to err on
-   (**DECISION**, §25.1, Q8).
-3. **Literals the application wrote into its SQL.** A value concatenated into a statement instead of
-   bound is, to the server, part of the statement's shape only if it is not a constant; a constant
-   is normalised. A value placed in a comment or an identifier is not. This is the application's
-   defect and is stated as out of scope in `SECURITY.md`.
+| #   | Rule                                             | Applied by | Reason when withheld |
+| --- | ------------------------------------------------ | ---------- | -------------------- |
+| 1   | The server did not show the text to this account | Adapter    | `server_withheld`    |
+| 2   | The source holds no text for the operation       | Adapter    | `not_recorded`       |
+| 3   | The text is not proved free of constants         | Adapter    | `possible_literal`   |
+| 4   | The text matches a sensitive pattern             | Service    | `sensitive_pattern`  |
+
+A row whose text is withheld keeps its identifier and every figure. Withholding removes a text, never
+a row.
+
+**Rule 3 — the constant check. DECISION (D38).** A source that normalises statements is not taken
+on trust. For PostgreSQL the documentation says in so many words that a text on which normalisation
+can be applied "may be observed with constant values", and before version 16 a utility command's
+constants were not replaced at all (§11.5). So the adapter checks the text it is about to return
+with a deterministic, pure function written for its engine's syntax, and returns the text only when
+the function finds no constant. The function for PostgreSQL, what it accepts and rejects, and why
+a cut text needs no special treatment, are specified in §11.5. Its properties are part of the
+contract for every adapter (§6.7, rule 11):
+
+- it is a pure function of the returned text: no server round trip, no state, no configuration;
+- it runs in time linear in the length of the text, which the cap bounds;
+- it errs toward withholding: a construct it cannot classify is a constant;
+- it has no switch. No option disables it, and a server version does not exempt a text from it.
+
+The check lives in the adapter because a constant is a matter of syntax and the syntax is the
+engine's. The service cannot repeat it for an engine it does not know, which is why the conformance
+kit holds every adapter to it (§16.2).
+
+**Rule 4 — sensitive patterns. DECISION (D28).** A text free of constants can still be one an
+operator screen should not show: a statement on a table of secrets says what the application
+stores. The service withholds the text of any operation that contains, without regard to case, one
+of the built-in patterns (`BUILT_IN_SENSITIVE_PATTERNS`):
+
+`password`, `passwd`, `secret`, `token`, `credential`, `authorization`, `private key`, `api key`,
+`apikey`.
+
+The check is **on by default and cannot be turned off**. The application may **extend** the list
+with `additionalSensitivePatterns` (§10.2), for the words its own schema uses (`ssn`, `iban`,
+`card_number`). It cannot remove a built-in pattern.
+
+- A pattern is a literal string. It is not a regular expression and has no wildcard, so a pattern
+  cannot be made to backtrack, and what it matches can be read off the configuration.
+- Matching is a substring test of the lower-cased pattern in the lower-cased text, both by
+  `String.prototype.toLowerCase`. It runs on the text after the cap, in the process.
+- A pattern is **never sent to a server**. It takes no part in any statement, bind parameter or
+  identifier; the rule "no free-form query" is untouched, because a pattern filters what came back
+  and selects nothing that goes out.
+- The list is bounded: at most 50 additional patterns of 3 to 64 UTF-16 units each (§10.2). A
+  malformed list fails the boot with `database.invalid_options`, naming the entry's index and never
+  its content.
+- `describeConfig().bounds.sensitivePatternCount` reports how many patterns are applied. The
+  patterns themselves are not reported: an application's list describes its schema.
+
+A false positive hides the text of a harmless query on a `password_resets` table; the figures stay
+visible, and that is the right side to err on.
+
+**Length.** Capped at `statementTextMaxLength` (default 1000 UTF-16 units), on the server and again
+in the service.
+
+**What stays out of scope.** A value the application writes into an identifier, an alias or a table
+name is not a constant to any parser and is returned with the identifier. This is the application's
+defect and is stated as out of scope in `SECURITY.md`. A value written into a comment is withheld by
+rule 3, with the whole text.
 
 Setting `statementTextMaxLength: 0` returns figures with no text at all, for a deployment whose
 policy forbids statement text outside the database.
@@ -2667,10 +3493,39 @@ surfaces:
 | anything unparseable  | `x`             | Nothing of an unrecognised value is returned                     |
 
 Addresses are masked **first** and grouped **after**: two sessions from `203.0.113.47` and
-`203.0.113.48` are one entry of 2. The adapter returned the `clientLimit` raw addresses with the
-most sessions, so the list has at most `clientLimit` entries and an entry counts those addresses
-only: for a network that holds more of them it is a floor, not the network's total (§25.1, Q16).
-Parsing uses `node:net` (`isIPv4`, `isIPv6`); no dependency is added.
+`203.0.113.48` are one entry of 2. Parsing uses `node:net` (`isIPv4`, `isIPv6`); no dependency is
+added.
+
+**DECISION (D36). How many addresses are read, and what a count means.** Two bounds apply, and they
+are different things:
+
+| Bound                | Default | Applies to                                                   | When it cuts                |
+| -------------------- | ------- | ------------------------------------------------------------ | --------------------------- |
+| `clientAddressLimit` | 1000    | Distinct **raw** addresses the adapter takes from the server | `hasExactCounts` is `false` |
+| `clientLimit`        | 10      | **Masked** groups the service returns                        | `isTruncated` is `true`     |
+
+The service proceeds in a fixed order:
+
+1. The adapter returns at most `clientAddressLimit + 1` raw addresses, the ones with the most
+   sessions first (§11.4).
+2. If it returned more than `clientAddressLimit`, the service drops the last one and sets
+   `hasExactCounts: false`; otherwise `hasExactCounts: true`.
+3. Every address is masked, and the counts of equal masked addresses are added.
+4. The groups are sorted by count, largest first, then by masked address.
+5. If there are more than `clientLimit` groups, the smallest are dropped and `isTruncated` is `true`.
+
+What a count is, in each case:
+
+| `hasExactCounts` | A group's `count`                                                                                           | The list                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `true`           | Exact: every address of the group was read, so it is the group's number of sessions at the time of the read | The true largest groups, in the true order                 |
+| `false`          | A floor: addresses of the group may be among those not read. The true number is at least `count`            | May miss a group made only of addresses that were not read |
+
+`isTruncated` says nothing about the counts: a list cut to `clientLimit` groups with
+`hasExactCounts: true` still shows exact counts for the groups it shows.
+
+The raw rows exist only inside the service call. They are not logged, not cached (the cache holds
+the masked result, §10.8) and not counted in any metric.
 
 The database keeps the raw value. The admin surface must not become a second place a full address is
 shown.
@@ -2715,7 +3570,7 @@ Each case below is a testable statement. "Read" means an admin read unless state
 
 | Case                                                           | Behaviour                                                                                                                                                                    |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Role without `pg_read_all_stats` reads sessions                | `ok`; other roles' sessions are counted under `unknown`; `byClient` lists only what was visible                                                                              |
+| Role without `pg_read_all_stats` reads sessions                | `ok`; other roles' sessions are counted under `unknown`; `byClient` groups only what was visible                                                                             |
 | Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: `database.unavailable` is **not** used (an authentication or permission failure is not an outage); the read rejects with `database.admin_read_failed` |
 | Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit)                                                       |
 | SQLSTATE `42501` on any common read other than slow operations | `not_available` / `insufficient_privilege`                                                                                                                                   |
@@ -2733,6 +3588,12 @@ present, under the same name, in all of them:
 - `pg_stat_user_tables` and `pg_stat_database`: the columns used are in the documentation of every
   supported version; columns added later (`total_vacuum_time`, `parallel_workers_launched`,
   `last_seq_scan`) are not used.
+- Operation text differs by version (utility commands keep their constants on 15; lists of
+  constants carry a marker comment on 18 and 19). No statement and no branch depends on it: the
+  constant check judges every text by its content (§11.5).
+- The catalogs and functions of §11.7 (`pg_roles`, `pg_namespace`, `pg_class`, the privilege inquiry
+  functions) are in the documentation of every supported version; a predefined role a server does
+  not have yields `null` for its check.
 - `pg_stat_activity.state` gained the value `starting` in a recent version; an unknown value maps to
   `other`, so a value added by a future version cannot break the read.
 - A server older than 15 is not refused at boot (the pool works on any server `pg` supports). The
@@ -2838,6 +3699,64 @@ option because it needs none.
 | The caller's `signal` aborts mid-read                         | The connection is destroyed, the read rejects with the abort             |
 | Two reads at once on one connection name, `maxConnections: 2` | Both run                                                                 |
 | A third at the same time                                      | Waits for a connection up to `readTimeoutMs`, then `database.admin_busy` |
+| `shouldBypassCache: 'true'` (a string)                        | `database.invalid_query`; no coercion                                    |
+
+### 14.11 Operation Text
+
+| Case                                                                          | Behaviour                                                                          |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                           |
+| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                             |
+| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | Returned: type modifiers                                                           |
+| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                             |
+| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                   |
+| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                   |
+| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                   |
+| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                   |
+| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                    |
+| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                  |
+| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                  |
+| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`                                  |
+| A text whose only constant lies beyond the cap                                | Returned, cut at the cap: what is returned holds no constant                       |
+| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character is before the cut |
+| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`             |
+| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                    |
+
+### 14.12 The Result Cache
+
+| Case                                                                       | Behaviour                                                                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| The same read twice within `cacheTtlMs`                                    | The second sends no statement; `isCached: true`, the first read's `readAt` and `durationMs` |
+| The same read after `cacheTtlMs`                                           | A new server read; `isCached: false`                                                        |
+| `listDatasets()` and `listDatasets({ limit: 20 })` with `defaultLimit: 20` | One entry: the key is built after defaults                                                  |
+| `listDatasets({ limit: 20 })` and `listDatasets({ limit: 21 })`            | Two entries                                                                                 |
+| The same read on two connections                                           | Two entries                                                                                 |
+| Two identical reads at the same instant                                    | One server read; the caller that joined receives `isCached: true`                           |
+| A read rejects                                                             | Nothing is stored; the next identical read goes to the server                               |
+| A read rejects while a valid entry exists (`shouldBypassCache`)            | The rejection is returned; the entry stays until its own time is up                         |
+| A read resolves `not_available`                                            | Stored, like `ok`                                                                           |
+| `shouldBypassCache: true`                                                  | A server read; the entry is replaced                                                        |
+| `cacheTtlMs: 0`                                                            | Every call is a server read; `isCached` is always `false`                                   |
+| The 129th distinct read                                                    | The entry with the oldest `readAt` is dropped                                               |
+| A caller mutates a returned envelope                                       | It cannot: a cached envelope is deeply frozen                                               |
+| `describeConfig()` while the server is down                                | `isReachable: false`, not stored                                                            |
+| The application shuts down                                                 | The cache is emptied; a read after that rejects with `database.not_ready`                   |
+
+### 14.13 Automatic Outage Translation
+
+| Case                                                                               | Behaviour                                                                                 |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A route handler's query fails with `ECONNREFUSED`                                  | The request answers 503 `database.unavailable`; the driver's error is on `cause`          |
+| The same, and the application wrapped the call in `guard`                          | The same answer; one `unavailable` event, not two                                         |
+| A route handler throws `NotFoundException`                                         | Untouched                                                                                 |
+| A route handler throws an `HttpException` whose `cause` is a driver's outage error | Untouched: the application chose that answer                                              |
+| A route handler fails with a syntax error from the server (`42601`)                | Untouched: a defect stays a 500                                                           |
+| An authentication guard's session lookup fails with `ECONNREFUSED`                 | Not translated by the interceptor (a guard runs before it); translated if it used `guard` |
+| Two connections on one engine, and a handler's query on the second one fails       | 503 `database.unavailable`; `details.connection` is absent                                |
+| One connection                                                                     | `details.connection` names it                                                             |
+| `isOutageTranslationEnabled: false`                                                | The interceptor passes every error through; `guard` still translates                      |
+| A handler returns an `Observable` that errors with an outage                       | Translated the same way                                                                   |
+| The handler succeeds                                                               | The result is passed through, unchanged                                                   |
 
 ---
 
@@ -2972,10 +3891,11 @@ Consequences for the contract:
 - MongoDB has no single bounded "top N collections by size" command. Its adapter must list the
   collections and read `$collStats` for each, which is a read whose cost grows with the number of
   collections. The contract therefore lets an adapter bound the **scan** and say so: the MongoDB
-  adapter would examine at most a fixed number of collections (a constant of the adapter) and, when
-  the store has more, resolve `ok` with the items it ranked and `isTruncated: true`. This is
-  recorded as an open design point for that adapter (§25.1, Q10), and it is why the reader returns a
-  list and a truncation flag instead of a "complete ranking".
+  adapter examines at most a fixed number of collections (a constant of the adapter) and, when the
+  store has more, resolves `ok` with the items it ranked and `isTruncated: true`. That is decided
+  in principle (**DECISION**, D30); the constant and the order of the scan are settled when that
+  adapter is specified (§25.1, Q10). It is why the reader returns a list and a truncation flag
+  instead of a "complete ranking".
 - `datasetNamespaceKind` exists because the grouping level differs: a schema inside a database in
   PostgreSQL, nothing in MongoDB, and in MySQL the schema is the store itself.
 - The deprecated `collStats` **command** (deprecated since MongoDB 6.2) must not be used; the
@@ -2983,17 +3903,17 @@ Consequences for the contract:
 
 **Sessions.**
 
-| Field                 | PostgreSQL                    | MongoDB                                                                     | MySQL                                                                          |
-| --------------------- | ----------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Facility              | `pg_stat_activity`            | `serverStatus().connections`; the `$currentOp` stage for detail             | `performance_schema.processlist`; status variables                             |
-| `total`               | Rows for this database        | `connections.current` (the whole server, not one database)                  | Rows of the processlist for this schema, or `Threads_connected` for the server |
-| `limit`               | `max_connections`             | `connections.current + connections.available`                               | `max_connections` (default 151)                                                |
-| `active`              | `state` `active`              | `connections.active`                                                        | `COMMAND` other than `Sleep`; `Threads_running`                                |
-| `idle`                | `state` `idle`                | `current - active`                                                          | `COMMAND` `Sleep`                                                              |
-| `idle_in_transaction` | `state` `idle in transaction` | Not reported by `serverStatus`. **Not in `sessionStates`** for this adapter | Not a processlist state. **Not in `sessionStates`** for this adapter           |
-| `waitingOnLock`       | `wait_event_type = 'Lock'`    | `$currentOp` with `waitingForLock: true` (needs the `inprog` privilege)     | `null` in the first design (the lock tables are a separate read)               |
-| `byClient`            | `client_addr`                 | `$currentOp` field `client` (address and port)                              | `HOST` of the processlist (visible for other accounts only with `PROCESS`)     |
-| Scope caveat          | One database                  | The whole `mongod`, not one database                                        | The whole server unless filtered by `DB`                                       |
+| Field                 | PostgreSQL                                                                    | MongoDB                                                                                                | MySQL                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Facility              | `pg_stat_activity`                                                            | `serverStatus().connections`; the `$currentOp` stage for detail                                        | `performance_schema.processlist`; status variables                                                  |
+| `total`               | Rows for this database                                                        | `connections.current` (the whole server, not one database)                                             | Rows of the processlist for this schema, or `Threads_connected` for the server                      |
+| `limit`               | `max_connections`                                                             | `connections.current + connections.available`                                                          | `max_connections` (default 151)                                                                     |
+| `active`              | `state` `active`                                                              | `connections.active`                                                                                   | `COMMAND` other than `Sleep`; `Threads_running`                                                     |
+| `idle`                | `state` `idle`                                                                | `current - active`                                                                                     | `COMMAND` `Sleep`                                                                                   |
+| `idle_in_transaction` | `state` `idle in transaction`                                                 | Not reported by `serverStatus`. **Not in `sessionStates`** for this adapter                            | Not a processlist state. **Not in `sessionStates`** for this adapter                                |
+| `waitingOnLock`       | `wait_event_type = 'Lock'`                                                    | `$currentOp` with `waitingForLock: true` (needs the `inprog` privilege)                                | `null` in the first design (the lock tables are a separate read)                                    |
+| `byClient`            | `client_addr`, one row per distinct address, at most `clientAddressLimit + 1` | `$currentOp` field `client` (address and port), grouped by address in a `$group` stage with a `$limit` | `HOST` of the processlist (visible for other accounts only with `PROCESS`), grouped, with a `LIMIT` |
+| Scope caveat          | One database                                                                  | The whole `mongod`, not one database                                                                   | The whole server unless filtered by `DB`                                                            |
 
 Consequences for the contract:
 
@@ -3006,24 +3926,25 @@ Consequences for the contract:
 
 **Slow operations.**
 
-| Aspect             | PostgreSQL                                       | MongoDB                                                                                        | MySQL                                                                                                       |
-| ------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Source             | `pg_stat_statements` (extension)                 | The database profiler (`system.profile`); `$currentOp` for operations still running            | `performance_schema.events_statements_summary_by_digest`                                                    |
-| `isAggregated`     | `true`                                           | `false`: one document per operation that crossed `slowms`                                      | `true`                                                                                                      |
-| `id`               | `queryid`                                        | `queryShapeHash` (8.0 and later) or `planCacheShapeHash`                                       | `DIGEST`                                                                                                    |
-| `text`             | `query`, constants replaced by `$n`              | `command`, a document **with its literal values**                                              | `DIGEST_TEXT`, literals replaced by `?`                                                                     |
-| `calls`            | `calls`                                          | `1` per document                                                                               | `COUNT_STAR`                                                                                                |
-| `totalTimeMs`      | `total_exec_time` (ms)                           | `millis`                                                                                       | `SUM_TIMER_WAIT`, in picoseconds, divided by 10⁹                                                            |
-| `meanTimeMs`       | computed                                         | `millis`                                                                                       | `AVG_TIMER_WAIT` / 10⁹                                                                                      |
-| `records`          | `rows`                                           | `nreturned`                                                                                    | `SUM_ROWS_SENT` (**UNVERIFIED** on the summary table's own page; the page gives the generic `SUM_xxx` rule) |
-| `target`           | `null`                                           | `ns` (database and collection)                                                                 | `SCHEMA_NAME`                                                                                               |
-| `since`            | `pg_stat_statements_info.stats_reset`            | The oldest `ts` still in the capped collection                                                 | `FIRST_SEEN` of the oldest row; a truncate resets it                                                        |
-| `evictions`        | `pg_stat_statements_info.dealloc`                | `null` (a capped collection overwrites silently)                                               | The status variable `Performance_schema_digest_lost`                                                        |
-| Sort keys          | `total_time`, `mean_time`, `calls`               | `total_time` only (each row is one execution)                                                  | `total_time`, `mean_time`, `calls`                                                                          |
-| Text length limit  | None in the source; capped by the library        | The document's size; capped by the library                                                     | `max_digest_length` (1024 bytes by default); a longer text ends in `...`                                    |
-| Server setup       | Preload the library, restart, `CREATE EXTENSION` | Enable the profiler per database at run time (level 1); it is **off by default**               | None: the Performance Schema and the `statements_digest` consumer are on by default                         |
-| Cost               | Shared memory and a small per-statement overhead | "The database profiler can degrade MongoDB performance"; a 1 MB capped collection per database | The Performance Schema's own overhead                                                                       |
-| Not available when | Not installed / not loaded / no privilege        | Profiling level 0; the server is a `mongos` (profiling cannot be enabled there)                | `performance_schema` is `OFF` (needs a restart to enable)                                                   |
+| Aspect             | PostgreSQL                                                                                      | MongoDB                                                                                        | MySQL                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Source             | `pg_stat_statements` (extension)                                                                | The database profiler (`system.profile`); `$currentOp` for operations still running            | `performance_schema.events_statements_summary_by_digest`                                                                                 |
+| `isAggregated`     | `true`                                                                                          | `false`: one document per operation that crossed `slowms`                                      | `true`                                                                                                                                   |
+| `id`               | `queryid`                                                                                       | `queryShapeHash` (8.0 and later) or `planCacheShapeHash`                                       | `DIGEST`                                                                                                                                 |
+| `text`             | `query`, constants usually replaced by `$n`; the documentation says constants "may be observed" | `command`, a document **with its literal values**                                              | `DIGEST_TEXT`: "Literal values are converted to parameter markers", "Comments are removed and whitespace is adjusted", the marker is `?` |
+| Constant check     | `hasPostgresConstant` (§11.5)                                                                   | None needed: the adapter builds the shape itself and puts no value in it                       | A function for MySQL's syntax, specified with that adapter; the digest page does not say that every literal is always replaced           |
+| `calls`            | `calls`                                                                                         | `1` per document                                                                               | `COUNT_STAR`                                                                                                                             |
+| `totalTimeMs`      | `total_exec_time` (ms)                                                                          | `millis`                                                                                       | `SUM_TIMER_WAIT`, in picoseconds, divided by 10⁹                                                                                         |
+| `meanTimeMs`       | computed                                                                                        | `millis`                                                                                       | `AVG_TIMER_WAIT` / 10⁹                                                                                                                   |
+| `records`          | `rows`                                                                                          | `nreturned`                                                                                    | `SUM_ROWS_SENT` (**UNVERIFIED** on the summary table's own page; the page gives the generic `SUM_xxx` rule)                              |
+| `target`           | `null`                                                                                          | `ns` (database and collection)                                                                 | `SCHEMA_NAME`                                                                                                                            |
+| `since`            | `pg_stat_statements_info.stats_reset`                                                           | The oldest `ts` still in the capped collection                                                 | `FIRST_SEEN` of the oldest row; a truncate resets it                                                                                     |
+| `evictions`        | `pg_stat_statements_info.dealloc`                                                               | `null` (a capped collection overwrites silently)                                               | The status variable `Performance_schema_digest_lost`                                                                                     |
+| Sort keys          | `total_time`, `mean_time`, `calls`                                                              | `total_time` only (each row is one execution)                                                  | `total_time`, `mean_time`, `calls`                                                                                                       |
+| Text length limit  | None in the source; capped by the library                                                       | The document's size; capped by the library                                                     | `max_digest_length` (1024 bytes by default); a longer text ends in `...`                                                                 |
+| Server setup       | Preload the library, restart, `CREATE EXTENSION`                                                | Enable the profiler per database at run time (level 1); it is **off by default**               | None: the Performance Schema and the `statements_digest` consumer are on by default                                                      |
+| Cost               | Shared memory and a small per-statement overhead                                                | "The database profiler can degrade MongoDB performance"; a 1 MB capped collection per database | The Performance Schema's own overhead                                                                                                    |
+| Not available when | Not installed / not loaded / no privilege                                                       | Profiling level 0; the server is a `mongos` (profiling cannot be enabled there)                | `performance_schema` is `OFF` (needs a restart to enable)                                                                                |
 
 Consequences for the contract:
 
@@ -3031,10 +3952,16 @@ Consequences for the contract:
   shapes. `calls` is `1` there and only `total_time` sorts meaningfully, which is why sort keys are a
   capability.
 - **MongoDB's `command` carries literal values.** It is not normalised by the server. A MongoDB
-  adapter must not return it as `text`. The rule that falls out, and that §16.4 makes general: an
-  adapter returns operation text only when the **server** normalised it; otherwise it returns a
-  shape the adapter derives (the operation type, the collection and the names of the top-level
-  filter keys, never a value), or `text: null` with `textWithheldReason: 'not_recorded'`.
+  adapter must not return it as `text`: it returns a shape the adapter derives (the operation type,
+  the collection and the names of the top-level filter keys, never a value), or `text: null` with
+  `textWithheldReason: 'possible_literal'`.
+- **A server's normalisation is evidence, not proof.** PostgreSQL documents that a normalised text
+  may still show constants; MySQL's digest page promises that literal values are converted and does
+  not address exceptions. The rule that falls out, and that §6.7 makes general: an adapter returns
+  operation text only when its own deterministic check of the returned text finds no constant, and
+  withholds it with `possible_literal` otherwise. Each adapter writes that check for its engine's
+  syntax; the reason is one neutral member of a closed set, so a dashboard needs no engine
+  knowledge to explain an absent text.
 - `$queryStats` would be the aggregated, normalised MongoDB source. Its documentation states it is
   enabled on Atlas M10 and larger and is "unsupported and … not guaranteed to be stable"; it is
   noted as a future alternative source and not designed for.
@@ -3044,20 +3971,38 @@ Consequences for the contract:
 - Times arrive in milliseconds, in milliseconds per document, and in picoseconds. The neutral unit
   is milliseconds as a `number`, converted by the adapter.
 
+**Admin access.**
+
+| Field         | PostgreSQL                                             | MongoDB                                                                                                                              | MySQL                                                                                                                                       |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facility      | `pg_roles` and the privilege inquiry functions (§11.7) | The `connectionStatus` command with `showPrivileges: true`                                                                           | `information_schema.USER_PRIVILEGES`, `SCHEMA_PRIVILEGES` and `TABLE_PRIVILEGES`, for the account `CURRENT_USER()` returns                  |
+| `isSuperuser` | `rolsuper`                                             | The role `root` ("full privileges on all resources") among `authInfo.authenticatedUserRoles`                                         | `null`: the engine has no single attribute for it (`SUPER` is deprecated and is one privilege among many)                                   |
+| `canWrite`    | The seven conditions of §11.7                          | An `insert`, `update` or `remove` action in `authInfo.authenticatedUserPrivileges` ("the actions granted to the current connection") | A row whose `PRIVILEGE_TYPE` is `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `DROP` or `ALTER` at the global, schema or table level              |
+| Bound         | A scan limit on schemas and tables                     | One command; the privilege list is the account's own                                                                                 | A `LIMIT` on each table read                                                                                                                |
+| Caveat        | `null` when the scan was cut and found nothing         | The page states no required access for the command. **UNVERIFIED** that an account with only `clusterMonitor` may run it             | The pages do not say which rows an account sees. **UNVERIFIED** that an account sees its own rows without a privilege on the `mysql` schema |
+
+Consequences for the contract:
+
+- `AdminAccess.isSuperuser` is nullable because one of the three engines has no such attribute, and
+  `canWrite` is "as the adapter defines it for its engine" because the three engines grant writing
+  through three unlike mechanisms (role attributes and grants, role documents, privilege tables).
+- `admin_access` is a member of `commonReads`, so an adapter that cannot answer says
+  `not_supported` and `describeConfig().adminAccess` is `null`.
+
 ### 15.5 Engine-specific Sections
 
-| Engine     | Section id                   | Reports                                                             | Facility                                                                                                                                                            |
-| ---------- | ---------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL | `postgres.vacuum`            | Dead rows and vacuum history per table                              | `pg_stat_user_tables` (§11.6)                                                                                                                                       |
-| PostgreSQL | `postgres.buffer_cache`      | Shared-buffer hit ratio                                             | `pg_stat_database.blks_hit`, `blks_read`                                                                                                                            |
-| PostgreSQL | `postgres.database_activity` | Commits, rollbacks, deadlocks, temporary files                      | `pg_stat_database`                                                                                                                                                  |
-| PostgreSQL | `postgres.server`            | Version, recovery state, start time                                 | `current_setting`, `pg_is_in_recovery()`, `pg_postmaster_start_time()`                                                                                              |
-| MongoDB    | `mongodb.wiredtiger_cache`   | Bytes in the cache, the configured maximum, dirty bytes             | `serverStatus().wiredTiger.cache`: `bytes currently in the cache`, `maximum bytes configured`, `tracked dirty bytes in the cache`                                   |
-| MongoDB    | `mongodb.replica_set`        | The set's name, this member's state, each member's state and health | `replSetGetStatus`: `set`, `myState`, `members[].stateStr`, `members[].health`, `members[].optimeDate`; `not_available` / `not_a_member` on a standalone            |
-| MongoDB    | `mongodb.server`             | Version and uptime                                                  | `serverStatus()`                                                                                                                                                    |
-| MySQL      | `mysql.innodb_buffer_pool`   | Logical reads, reads that went to disk, the hit ratio, pages        | `performance_schema.global_status`: `Innodb_buffer_pool_read_requests`, `Innodb_buffer_pool_reads`, `Innodb_buffer_pool_pages_total`, `_pages_free`, `_pages_dirty` |
-| MySQL      | `mysql.replication`          | The state of the connection to the source and of the applier        | `performance_schema.replication_connection_status`, `replication_applier_status`                                                                                    |
-| MySQL      | `mysql.server`               | Version and uptime                                                  | Status and system variables                                                                                                                                         |
+| Engine     | Section id                   | Reports                                                                         | Facility                                                                                                                                                            |
+| ---------- | ---------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | `postgres.vacuum`            | Dead rows and vacuum history per table                                          | `pg_stat_user_tables` (§11.6)                                                                                                                                       |
+| PostgreSQL | `postgres.buffer_cache`      | Shared-buffer hit ratio                                                         | `pg_stat_database.blks_hit`, `blks_read`                                                                                                                            |
+| PostgreSQL | `postgres.database_activity` | Commits, rollbacks, deadlocks, temporary files                                  | `pg_stat_database`                                                                                                                                                  |
+| PostgreSQL | `postgres.server`            | Version, recovery state, start time, the admin role's privileges check by check | `current_setting`, `pg_is_in_recovery()`, `pg_postmaster_start_time()`, the statements of §11.7                                                                     |
+| MongoDB    | `mongodb.wiredtiger_cache`   | Bytes in the cache, the configured maximum, dirty bytes                         | `serverStatus().wiredTiger.cache`: `bytes currently in the cache`, `maximum bytes configured`, `tracked dirty bytes in the cache`                                   |
+| MongoDB    | `mongodb.replica_set`        | The set's name, this member's state, each member's state and health             | `replSetGetStatus`: `set`, `myState`, `members[].stateStr`, `members[].health`, `members[].optimeDate`; `not_available` / `not_a_member` on a standalone            |
+| MongoDB    | `mongodb.server`             | Version and uptime                                                              | `serverStatus()`                                                                                                                                                    |
+| MySQL      | `mysql.innodb_buffer_pool`   | Logical reads, reads that went to disk, the hit ratio, pages                    | `performance_schema.global_status`: `Innodb_buffer_pool_read_requests`, `Innodb_buffer_pool_reads`, `Innodb_buffer_pool_pages_total`, `_pages_free`, `_pages_dirty` |
+| MySQL      | `mysql.replication`          | The state of the connection to the source and of the applier                    | `performance_schema.replication_connection_status`, `replication_applier_status`                                                                                    |
+| MySQL      | `mysql.server`               | Version and uptime                                                              | Status and system variables                                                                                                                                         |
 
 Dead rows and vacuum, a WiredTiger cache and an InnoDB buffer pool have no common shape, and a
 "cache hit ratio" field shared by all three would be three different measurements under one name.
@@ -3116,14 +4061,17 @@ alone:
    declared by capability.
 6. `namespace` became nullable with a declared kind.
 7. Session states, sort keys and client grouping became capabilities.
-8. `isAggregated` was added, and the rule that text is returned only when the server normalised it.
+8. `isAggregated` was added, and the rule that text is returned only when the adapter has proved it
+   free of constants, with one neutral reason for a text withheld on that ground.
 9. `source_disabled` and `not_a_member` joined the unavailable reasons.
 10. Engine internals (vacuum, cache, replication) moved out of the common model into sections.
 11. An adapter refuses a neutral option it cannot honour.
+12. `AdminAccess.isSuperuser` became nullable, and `canWrite` is defined per engine.
 
-No member of the contract remains that only PostgreSQL can implement. Two points stay open for the
-adapters themselves: bounding MongoDB's per-collection statistics (Q10) and deriving MySQL's
-`waiting` count from events.
+No member of the contract remains that only PostgreSQL can implement. Three points are left to the
+adapters themselves: bounding MongoDB's per-collection statistics (decided in principle, §25.1,
+Q10), deriving MySQL's `waiting` count from events, and the two unverified access rules of the
+admin-access read.
 
 ---
 
@@ -3157,9 +4105,13 @@ and the tests are the same.
    figure it does not report is `false` in `datasetFigures`; a state it cannot tell apart is absent
    from `sessionStates`.
 9. **Implement `IDatabaseAdminReader`** on the admin pool: a row limit and the server-side time
-   limit on every read, the `signal` honoured, every statement or command static (§10.7).
-10. **Return operation text only if the server normalised it** (§15.4). Otherwise return a derived
-    shape with no value in it, or `null`.
+   limit on every read, the `signal` honoured, every statement or command static (§10.7). Return
+   client addresses raw and at most `clientAddressLimit + 1` of them; answer `readAdminAccess` from
+   the engine's own catalogs, or declare `commonReads.admin_access` `false`.
+10. **Return operation text only when you have proved it free of constants** (§13.4, §15.4). Write
+    the check as a pure, linear function over the returned text for the engine's syntax; treat what
+    it cannot classify as a constant; withhold with `possible_literal`. Where the engine does not
+    normalise at all, return a derived shape with no value in it, or `null`.
 11. **Declare engine-specific sections** with ids prefixed by the engine name, export a typed key
     and a documented type for each.
 12. **Write the setup section** for the README: the monitoring account, the privileges, the
@@ -3189,6 +4141,11 @@ export interface AdapterConformanceHarness<THandle = unknown> {
   seedDataset(records: number): Promise<string>
   /** Runs, through the application handle, an operation the slow-operation source will record. */
   runRecordedOperation(adapter: IDatabaseAdapter<THandle>, marker: string): Promise<void>
+  /**
+   * Runs an operation the source will record and in whose text `marker` is written as an inline
+   * constant, not passed as a parameter.
+   */
+  runOperationWithInlineConstant(adapter: IDatabaseAdapter<THandle>, marker: string): Promise<void>
   /** Stops the server; the returned function starts it again. */
   stopServer(): Promise<() => Promise<void>>
   /** Every secret the harness configured (passwords, the connection string, the host). */
@@ -3253,6 +4210,10 @@ application's unit tests use in place of a database.
 | Admin reads  | `readSessions` reports at least the session the read itself uses, and only states listed in `sessionStates`                                                                                                                   |
 | Admin reads  | `readSlowOperations` after `runRecordedOperation` contains an item for it when the source is available; the item's text does not contain the marker value passed as a parameter                                               |
 | Admin reads  | No returned text is longer than `textMaxLength + 1` units                                                                                                                                                                     |
+| Admin reads  | After `runOperationWithInlineConstant`, no item's text contains the marker: the item for it has a placeholder in its place, or `text: null` with `textWithheldReason: 'possible_literal'`, and keeps its figures              |
+| Admin reads  | Every item with `text: null` has a `textWithheldReason` from the closed set, and every item with a text has `textWithheldReason: null`                                                                                        |
+| Admin reads  | `readSessions({ clientAddressLimit: 0 })` returns `byClient: null`; with a limit `n` it returns at most `n + 1` entries, most sessions first, when `hasSessionClients` is `true`                                              |
+| Admin reads  | `readAdminAccess` resolves `ok` with two members that are each `true`, `false` or `null` when `commonReads.admin_access` is `true`, and `not_supported` otherwise; under the read-only account `canWrite` is not `true`       |
 | Admin reads  | A read with `timeoutMs` shorter than the read can take rejects, and the connection it used is not returned to the pool in an unknown state (the next read succeeds)                                                           |
 | Admin reads  | A read whose `signal` is already aborted rejects without opening a session                                                                                                                                                    |
 | Read-only    | Under an account that cannot write, every supported read still resolves `ok`                                                                                                                                                  |
@@ -3274,20 +4235,20 @@ extended to its statements, and an end-to-end suite for what is specific to the 
 
 §6.7 states the rules. Their reasons, for a reviewer:
 
-| Rule                                           | Why                                                                                                                    |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| No free-form query parameter                   | Any text that reaches a statement is an injection surface, and the admin role can read statistics about every tenant   |
-| No connection string in any output             | It is a credential. A host alone is reconnaissance                                                                     |
-| No unbounded read                              | The reads run against production during incidents, which is when an unbounded read hurts most                          |
-| No write, no signal                            | A dashboard that can cancel a session or reset statistics is an operator console and needs its own authorization model |
-| No reader on the application pool              | It would let a dashboard starve request handling                                                                       |
-| No fabricated value                            | `0` dead rows and "we could not read dead rows" lead to opposite decisions                                             |
-| No private driver field                        | It breaks silently on a driver upgrade and turns into a fabricated value                                               |
-| No operation text the server did not normalise | Un-normalised text carries the application's data                                                                      |
-| No section that repeats a common read          | Two names for one figure will drift                                                                                    |
-| No raw address or text in a section            | The core masks and caps two known fields; a third place would escape both                                              |
-| No setup performed by the adapter              | Creating an extension or enabling a profiler changes the server, and its cost is the operator's decision               |
-| No environment read, no logger                 | The application supplies configuration and decides the logging stack                                                   |
+| Rule                                                   | Why                                                                                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| No free-form query parameter                           | Any text that reaches a statement is an injection surface, and the admin role can read statistics about every tenant   |
+| No connection string in any output                     | It is a credential. A host alone is reconnaissance                                                                     |
+| No unbounded read                                      | The reads run against production during incidents, which is when an unbounded read hurts most                          |
+| No write, no signal                                    | A dashboard that can cancel a session or reset statistics is an operator console and needs its own authorization model |
+| No reader on the application pool                      | It would let a dashboard starve request handling                                                                       |
+| No fabricated value                                    | `0` dead rows and "we could not read dead rows" lead to opposite decisions                                             |
+| No private driver field                                | It breaks silently on a driver upgrade and turns into a fabricated value                                               |
+| No operation text that is not proved free of constants | A text with a constant carries the application's data, and a server's normalisation is documented as not guaranteed    |
+| No section that repeats a common read                  | Two names for one figure will drift                                                                                    |
+| No raw address or text in a section                    | The core masks and caps two known fields; a third place would escape both                                              |
+| No setup performed by the adapter                      | Creating an extension or enabling a profiler changes the server, and its cost is the operator's decision               |
+| No environment read, no logger                         | The application supplies configuration and decides the logging stack                                                   |
 
 ---
 
@@ -3310,6 +4271,10 @@ ALTER ROLE app_monitor CONNECTION LIMIT 5;
 - The connection limit caps what a misconfigured dashboard can open; keep it at or above
   `admin.maxConnections` times the number of application instances.
 - Pass the role's credentials in `admin` (§7.2).
+- `describeConfig().adminAccess` should then read `{ isSuperuser: false, canWrite: false }`. A
+  `true` in either member means the role holds more than this guide grants; `postgres.server` says
+  which check answered (§11.7). On a database upgraded from version 14 or earlier, revoke `CREATE`
+  on the schema `public` from `PUBLIC`, or `canWrite` is `true` for every role.
 
 ### 17.2 `pg_stat_statements`
 
@@ -3337,13 +4302,13 @@ restart the provider performs; the third is the same statement.
 
 Settings worth knowing (defaults from the documentation):
 
-| Setting                             | Default | Effect                                                                                                                             |
-| ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pg_stat_statements.max`            | `5000`  | Distinct statements tracked; the least-executed are dropped beyond it (counted in `evictions`)                                     |
-| `pg_stat_statements.track`          | `top`   | `top`, `all` or `none`. With `none` the view is empty                                                                              |
-| `pg_stat_statements.track_utility`  | `on`    | Whether utility commands are tracked. Turning it `off` keeps statements such as `ALTER ROLE … PASSWORD` out of the view altogether |
-| `pg_stat_statements.track_planning` | `off`   | Planning time; not used by this library                                                                                            |
-| `pg_stat_statements.save`           | `on`    | Whether statistics survive a restart                                                                                               |
+| Setting                             | Default | Effect                                                                                                                                                                                                                                            |
+| ----------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg_stat_statements.max`            | `5000`  | Distinct statements tracked; the least-executed are dropped beyond it (counted in `evictions`). A high rate of such drops is when the documentation says constants may show in the text: raising it reduces the texts the library has to withhold |
+| `pg_stat_statements.track`          | `top`   | `top`, `all` or `none`. With `none` the view is empty                                                                                                                                                                                             |
+| `pg_stat_statements.track_utility`  | `on`    | Whether utility commands are tracked. On version 15 their text keeps its constants; the library withholds such a text (§11.5). Turning the setting `off` keeps statements such as `ALTER ROLE … PASSWORD` out of the view altogether              |
+| `pg_stat_statements.track_planning` | `off`   | Planning time; not used by this library                                                                                                                                                                                                           |
+| `pg_stat_statements.save`           | `on`    | Whether statistics survive a restart                                                                                                                                                                                                              |
 
 The module uses shared memory "whenever the module is loaded, even if `pg_stat_statements.track` is
 set to `none`".
@@ -3371,21 +4336,21 @@ carries the English text.
 
 ### 18.1 Gates
 
-| Gate                     | Rule                                                                                                                                         |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Coverage                 | 100% statements, branches, functions and lines. No per-directory tier, no exclusion                                                          |
-| Mutation                 | Stryker, `break: 100`, `ignoreStatic: false`. A mutant no test can kill carries an inline reason; none is disabled that a test could kill    |
-| Types                    | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. Zero `any`                                         |
-| Suppressions             | No `@ts-ignore`, `@ts-expect-error`, `eslint-disable` or `istanbul ignore`                                                                   |
-| Documentation            | JSDoc on every exported symbol and on every member of an exported result type                                                                |
-| Comments                 | Timeless: a comment states a constraint that still holds; it never narrates history or names a phase                                         |
-| Dependencies             | `dependencies` is empty                                                                                                                      |
-| `check:core-driver-free` | No file outside `src/postgres/` imports `pg`; `.`, `./admin`, `./observability`, `./testing` and `./shared` load with `pg` absent            |
-| `check:sql-static`       | Every string passed to a driver query call in `src/postgres/` is a module-level constant or the result of the one audited completion (§11.5) |
-| `check:admin-readonly`   | §10.7                                                                                                                                        |
-| `check:exports`          | `attw --pack .` resolves every subpath under every module-resolution mode                                                                    |
-| `size`                   | Every subpath within its budget, in KiB brotli                                                                                               |
-| `check:api`              | The built declarations are compared with the previous release; a difference passes only with an "Apply to a consumer" note in the CHANGELOG  |
+| Gate                     | Rule                                                                                                                                                                                                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coverage                 | 100% statements, branches, functions and lines. No per-directory tier, no exclusion                                                                                                                                                                                                    |
+| Mutation                 | Stryker, `break: 100`, `ignoreStatic: false`. A mutant no test can kill carries an inline reason; none is disabled that a test could kill                                                                                                                                              |
+| Types                    | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`. Zero `any`                                                                                                                                                                                   |
+| Suppressions             | No `@ts-ignore`, `@ts-expect-error`, `eslint-disable` or `istanbul ignore`                                                                                                                                                                                                             |
+| Documentation            | JSDoc on every exported symbol and on every member of an exported result type                                                                                                                                                                                                          |
+| Comments                 | Timeless: a comment states a constraint that still holds; it never narrates history or names a phase                                                                                                                                                                                   |
+| Dependencies             | `dependencies` is empty                                                                                                                                                                                                                                                                |
+| `check:core-driver-free` | No file outside `src/postgres/` imports `pg`; `.`, `./admin`, `./observability`, `./testing` and `./shared` load with `pg` absent; no file outside `src/observability/` imports `@bymax-one/nest-core` or `@prometheus-io/client`; no file outside `src/server/outage/` imports `rxjs` |
+| `check:sql-static`       | Every string passed to a driver query call in `src/postgres/` is a module-level constant or the result of the one audited completion (§11.5)                                                                                                                                           |
+| `check:admin-readonly`   | §10.7                                                                                                                                                                                                                                                                                  |
+| `check:exports`          | `attw --pack .` resolves every subpath under every module-resolution mode                                                                                                                                                                                                              |
+| `size`                   | Every subpath within its budget, in KiB brotli                                                                                                                                                                                                                                         |
+| `check:api`              | The built declarations are compared with the previous release; a difference passes only with an "Apply to a consumer" note in the CHANGELOG                                                                                                                                            |
 
 ### 18.2 Unit Tests
 
@@ -3399,6 +4364,28 @@ carries the English text.
 - Every validation rule has a test on each side of its bound.
 - Masking and the text cap have property-style tables: every IPv4 and IPv6 form of §13.5, a surrogate
   pair straddling the cap, an empty string, a string of exactly the cap.
+- `hasPostgresConstant` has a table with one row per construct of §11.5, each in an accepting and a
+  rejecting form: a plain string, `E'…'`, `U&'…'`, `B'…'`, `X'…'`, an empty `''`, `$$…$$`,
+  `$tag$…$tag$`, a lone `$`; an integer, a decimal, `.5`, an exponent, `0x`, `0o` and `0b` forms, a
+  number with underscores, a negative number; `$1` and `$12` against `$1a`; an identifier ending in
+  digits, an identifier containing `$`, a quoted identifier holding a quote, a digit and a doubled
+  `""`, `U&"…"`; every type key word with a valid modifier and with an invalid one
+  (`numeric(10, x)`, `left(name, 3)`); the list marker exactly, with one character changed, and
+  without a preceding parameter symbol; `--` and `/* */` comments. A second table proves the prefix
+  property: every prefix of every accepted text is accepted, and every text rejected for a
+  construct is rejected when cut one character after that construct begins.
+- Sensitive patterns: each built-in pattern in lower, upper and mixed case; an additional pattern;
+  a text one character short of a pattern; every validation rule of `additionalSensitivePatterns` on
+  each side of its bound, with an assertion that the rejected entry is absent from `details`.
+- Client groups: fewer addresses than `clientAddressLimit` (`hasExactCounts: true`), exactly the
+  limit, one more (`false`, and the extra one is not counted); fewer, exactly and more groups than
+  `clientLimit`; two addresses that mask to one group; the ordering of equal counts.
+- The cache, against a fake clock: each case of §14.12, the eviction order, the frozen value, and
+  an assertion that no timer is left pending.
+- The interceptor, against the fake adapter: each row of the table of §8.5 and each case of
+  §14.13 that needs no server, with an assertion of identity where an error must pass through.
+- `PostgresAdminRole` and `AdminAccess`: every combination of the scan table of §11.7, and the three
+  outcomes of `canWrite` (`true` with one `true` among `null`s, `false`, `null`).
 
 ### 18.3 The Secrets Test
 
@@ -3406,30 +4393,36 @@ One test plants a sentinel in every credential-bearing option (the connection st
 the admin password, a TLS key) and a sentinel host name, exercises every public method through
 success and failure, and asserts that no sentinel appears in any returned value, any thrown
 exception's message, `details` or response body, any event payload field other than the raw `error`,
-any metric line, or any health detail.
+any metric line, any health detail, or any entry of the admin cache. The same test plants a
+sentinel as an additional sensitive pattern and asserts that it appears in no output either.
 
 ### 18.4 End-to-end Proof
 
 Against a real PostgreSQL container, **pinned by digest**, started by the suite (Testcontainers).
 
-| Suite                | Proves                                                                                                                                                                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Conformance          | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                            |
-| Pool lifecycle       | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                       |
-| Outage               | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                           |
-| Admin reads          | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                |
-| Extension absent     | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                   |
-| Extension not loaded | The extension created without the preload: `source_not_loaded`                                                                                                                                                                         |
-| Privilege            | A role without `pg_monitor`: `insufficient_privilege`; sessions counted as `unknown`                                                                                                                                                   |
-| Read-only role       | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                              |
-| Write refusal        | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                            |
-| Time limit           | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                      |
-| Budget               | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                |
-| Injection            | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11 |
-| Pooler               | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                  |
-| Module               | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                        |
-| Observability        | The indicator and the metrics through the real `@bymax-one/nest-core` modules; a scrape shows every series                                                                                                                             |
-| Published artifact   | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                              |
+| Suite                 | Proves                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                           |
+| Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                      |
+| Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                          |
+| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                               |
+| Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                  |
+| Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                        |
+| Privilege             | A role without `pg_monitor`: `insufficient_privilege`; sessions counted as `unknown`                                                                                                                                                                                                                                                                                                                                  |
+| Admin access          | One role per condition of §11.7 (a superuser, `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one table, `UPDATE` on one column) reports that member `true` and `canWrite: true`; the role of §17.1 reports every member `false`; a catalog larger than a lowered scan limit with no grant reports `null` |
+| Operation text        | On 15: a utility statement with a constant is in the view and is returned with `text: null` / `possible_literal`. On 19: a list of constants of varying length is returned with its marker. On both: a statement with a bound parameter is returned, and a statement with an inline constant never shows the constant                                                                                                 |
+| Client addresses      | Sessions from more distinct addresses than a lowered `clientAddressLimit`: `hasExactCounts: false`; from fewer: `true`, and each count equals the sessions opened                                                                                                                                                                                                                                                     |
+| Cache                 | Two identical reads within the lifetime produce one statement in the server's log; a read after it produces a second                                                                                                                                                                                                                                                                                                  |
+| Automatic translation | A real NestJS application with `@bymax-one/nest-core`'s envelope: with the server stopped, a route with no `guard` answers 503 with the code `database.unavailable` inside the envelope, no `details`, and the unexpected-error sink receives the exception with the driver's error on `cause`; a route that throws its own `HttpException` is unchanged                                                              |
+| Read-only role        | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                                                                                                                                                                                                             |
+| Write refusal         | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                                                                                                                                                                                                           |
+| Time limit            | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                                                                                                                                                                                                     |
+| Budget                | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                                                                                                                                                                                               |
+| Injection             | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11                                                                                                                                                                                |
+| Pooler                | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                                                                                                                                                                                                 |
+| Module                | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                                                                                                                                                                                                       |
+| Observability         | The indicator and the metrics through the real `@bymax-one/nest-core` modules and `@prometheus-io/client`; a scrape shows every series                                                                                                                                                                                                                                                                                |
+| Published artifact    | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                                                                                                                                                                                                             |
 
 Mutation testing does not run per pull request; it runs after merge on `main` and in a weekly cold
 run, and before a release.
@@ -3451,29 +4444,31 @@ Zero transitive dependencies; everything is a peer or a `node:` builtin.
 ```json
 {
   "peerDependencies": {
-    "@bymax-one/nest-core": ">=1.6.24 <1.8.0",
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
+    "@bymax-one/nest-core": "^1.8.0",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@prometheus-io/client": "^0.16.1",
     "pg": "^8.23.0",
-    "prom-client": "^15.0.0",
-    "reflect-metadata": "^0.2.0"
+    "reflect-metadata": "^0.2.0",
+    "rxjs": "^7.0.0"
   },
   "peerDependenciesMeta": {
     "@bymax-one/nest-core": { "optional": true },
-    "pg": { "optional": true },
-    "prom-client": { "optional": true }
+    "@prometheus-io/client": { "optional": true },
+    "pg": { "optional": true }
   }
 }
 ```
 
-| Peer                   | Version           | Optional | Needed by                    | Why                                                    |
-| ---------------------- | ----------------- | -------- | ---------------------------- | ------------------------------------------------------ |
-| `@nestjs/common`       | `^11.0.16`        | No       | every subpath but `./shared` | Decorators, `HttpException`, lifecycle hooks           |
-| `@nestjs/core`         | `^11.1.18`        | No       | —                            | NestJS runtime peer; not imported directly             |
-| `reflect-metadata`     | `^0.2.0`          | No       | —                            | NestJS decorators                                      |
-| `pg`                   | `^8.23.0`         | Yes      | `./postgres`                 | The PostgreSQL driver                                  |
-| `@bymax-one/nest-core` | `>=1.6.24 <1.8.0` | Yes      | `./observability`            | The health-indicator and metrics-contributor contracts |
-| `prom-client`          | `^15.0.0`         | Yes      | `./observability`            | The collectors the contributor registers               |
+| Peer                    | Version   | Optional | Needed by                    | Why                                                                 |
+| ----------------------- | --------- | -------- | ---------------------------- | ------------------------------------------------------------------- |
+| `@nestjs/common`        | `^12.6.0` | No       | every subpath but `./shared` | Decorators, `HttpException`, `NestInterceptor`, lifecycle hooks     |
+| `@nestjs/core`          | `^12.6.0` | No       | `.`                          | `APP_INTERCEPTOR`; the NestJS runtime                               |
+| `reflect-metadata`      | `^0.2.0`  | No       | —                            | NestJS decorators                                                   |
+| `rxjs`                  | `^7.0.0`  | No       | `.`                          | `catchError` and `throwError` in `DatabaseOutageInterceptor` (§8.5) |
+| `pg`                    | `^8.23.0` | Yes      | `./postgres`                 | The PostgreSQL driver                                               |
+| `@bymax-one/nest-core`  | `^1.8.0`  | Yes      | `./observability`            | The health-indicator and metrics-contributor contracts              |
+| `@prometheus-io/client` | `^0.16.1` | Yes      | `./observability`            | The collectors the contributor registers                            |
 
 The NestJS peers are **not** optional: package managers do not install optional peers, and a missing
 NestJS peer breaks resolution of the server subpath in a consumer. Each driver **is** optional: that
@@ -3482,39 +4477,55 @@ is the mechanism by which a consumer installs only the driver it uses.
 A missing driver is detected when the adapter opens and reported as `database.driver_missing` with
 the engine in `details`, not as a `MODULE_NOT_FOUND` stack.
 
-The ranges above follow `@bymax-one/nest-cache` as published at the time of writing. Part of the
-family has since moved to NestJS 12, Node.js 26 and a different metrics client; which line this
-library launches on is an owner decision (§25.1, Q1) and must be settled before the package is
-scaffolded.
+**DECISION (D21).** The library launches on the platform line of `@bymax-one/nest-core` 1.8.0 and
+`@bymax-one/nest-config` 1.4.0. Every range above is the one those two packages declare in their
+own `package.json`: `@nestjs/common` and `@nestjs/core` `^12.6.0`, `reflect-metadata` `^0.2.0`,
+`rxjs` `^7.0.0`, `@prometheus-io/client` `^0.16.1`, and `engines.node` `>=26.0.0`. NestJS 11,
+Node.js 24 and `prom-client` are not supported.
+
+- `@bymax-one/nest-core` `^1.8.0` is the first release whose `MetricsRegistry` is the `Registry` of
+  `@prometheus-io/client`. An earlier release hands a `prom-client` registry to the contributor,
+  and a collector of one client registered on the registry of the other is not scraped.
+- The application, this library and `@bymax-one/nest-core` must resolve **one** copy of
+  `@prometheus-io/client`; that is what declaring it a peer, and never a dependency, ensures.
+- `rxjs` is a peer of NestJS itself (`^7.1.0` in `@nestjs/common` 12.6), so it is present in every
+  consumer; the range here is the family's.
+- `@bymax-one/nest-core` 1.8.0 and `@bymax-one/nest-config` 1.4.0 are published as ECMAScript
+  modules only. This library's CommonJS build loads them with `require`, which Node.js 26 supports
+  for a module of that kind. Whether this library also drops its CommonJS build is the one question
+  left to the owner (§25.1, Q18).
 
 `pg` `^8.23.0` is the version the driver facts in this document were read against. Whether an older
 8.x honours every pool option used (`min`, `maxLifetimeSeconds`, `maxUses`) was not established; the
 floor is conservative and can be lowered with proof (§25.3).
 
 `devDependencies` of note: `pg`, `@types/pg`, `testcontainers`, `@bymax-one/nest-core`,
-`prom-client`, `@nestjs/testing`.
+`@prometheus-io/client`, `rxjs`, `@nestjs/testing`, `@nestjs/platform-express`.
 
 ### 19.3 Compatibility Matrix
 
-| Component              | Supported                                      | Proved in CI on                      | Note                                                                     |
-| ---------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| Node.js                | `>= 24.0.0`                                    | 24 and the current release line      | `engines.node`                                                           |
-| NestJS                 | 11 (`^11.0.16`)                                | The floor and the latest 11          |                                                                          |
-| TypeScript (consumers) | 5.x and later                                  | The version the repository builds on | Declarations use no syntax newer than 5.0                                |
-| `pg`                   | `^8.23.0`                                      | The floor and the latest 8           |                                                                          |
-| PostgreSQL             | 15, 16, 17, 18, 19                             | 15 and 19, images pinned by digest   | The versions the PostgreSQL project supports at the time of writing      |
-| PostgreSQL < 15        | Pool: works. Admin reads: unproven             | —                                    | Not refused; not tested                                                  |
-| `pg_stat_statements`   | The version shipped with each supported server | 15 and 19                            | Optional: absent means a typed `not_available`                           |
-| PgBouncer              | Session and transaction pooling                | Transaction pooling                  | §14.8                                                                    |
-| Module formats         | ESM and CommonJS                               | Both, by the dogfood smoke test      | Dual build, `types` per condition                                        |
-| `pg-native`            | Not supported                                  | —                                    | The pure-JavaScript client only; the native binding has a different pool |
+| Component               | Supported                                      | Proved in CI on                      | Note                                                                     |
+| ----------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
+| Node.js                 | `>= 26.0.0`                                    | 26 and the current release line      | `engines.node`                                                           |
+| NestJS                  | 12 (`^12.6.0`)                                 | The floor and the latest 12          | NestJS 11 is not supported                                               |
+| `@bymax-one/nest-core`  | `^1.8.0`                                       | The floor and the latest 1.x         | Optional; needed by `./observability` only                               |
+| `@prometheus-io/client` | `^0.16.1`                                      | The floor and the latest 0.16        | Optional; `prom-client` is not supported                                 |
+| `rxjs`                  | `^7.0.0`                                       | The version NestJS 12 installs       |                                                                          |
+| TypeScript (consumers)  | 5.x and later                                  | The version the repository builds on | Declarations use no syntax newer than 5.0                                |
+| `pg`                    | `^8.23.0`                                      | The floor and the latest 8           |                                                                          |
+| PostgreSQL              | 15, 16, 17, 18, 19                             | 15 and 19, images pinned by digest   | The versions the PostgreSQL project supports at the time of writing      |
+| PostgreSQL < 15         | Pool: works. Admin reads: unproven             | —                                    | Not refused; not tested                                                  |
+| `pg_stat_statements`    | The version shipped with each supported server | 15 and 19                            | Optional: absent means a typed `not_available`                           |
+| PgBouncer               | Session and transaction pooling                | Transaction pooling                  | §14.8                                                                    |
+| Module formats          | ESM and CommonJS                               | Both, by the dogfood smoke test      | Dual build, `types` per condition; see §25.1, Q18                        |
+| `pg-native`             | Not supported                                  | —                                    | The pure-JavaScript client only; the native binding has a different pool |
 
 ### 19.4 `engines` and `packageManager`
 
 ```json
 {
-  "packageManager": "pnpm@11.20.0",
-  "engines": { "node": ">=24.0.0" }
+  "packageManager": "pnpm@12.28.0",
+  "engines": { "node": ">=26.0.0" }
 }
 ```
 
@@ -3522,22 +4533,24 @@ floor is conservative and can be lowered with proof (§25.3).
 
 ## 20. What is NOT in the Package
 
-| Feature                                                       | Why                                                               | Where it lives                                      |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------- |
-| ORM, query builder, repositories                              | The library owns connectivity, not data access                    | The application, on top of the native handle        |
-| Migrations and schema management                              | A deployment concern with its own tooling                         | The application's ORM or migration tool             |
-| Transactions helper, unit of work                             | Tied to the query layer                                           | The application or its ORM                          |
-| Admin HTTP controller and guard                               | Authorization is the application's; the library ships the service | A thin controller in the application (§24.4)        |
-| Operator actions (cancel a session, vacuum, reset statistics) | A write surface needs its own authorization and audit model       | A future, separate subpath                          |
-| Free-form SQL or a query console                              | It is the injection surface this design removes                   | A database client, outside the application          |
-| Time series of any figure                                     | The metrics pipeline already stores them                          | The application's metrics stack                     |
-| Per-statement query metrics or tracing                        | Wrapping every query belongs to the driver's instrumentation      | OpenTelemetry's `pg` instrumentation                |
-| Retry and circuit breaking                                    | Policy varies by operation                                        | The application                                     |
-| Read/write splitting, sharding                                | Routing is a data-access decision                                 | The application, across named connections           |
-| Pools created per tenant at run time                          | Needs eviction and a global budget; a different design            | Not offered                                         |
-| Embedded logger                                               | The library does not choose the logging stack                     | `events.onEvent` (plug in `@bymax-one/nest-logger`) |
-| MongoDB and MySQL adapters                                    | Planned; the contract is validated for them (§15)                 | Reserved subpaths `./mongodb`, `./mysql`            |
-| Creating the extension or the monitoring role                 | Changing the server is the operator's decision                    | The setup guide (§17)                               |
+| Feature                                                       | Why                                                                                       | Where it lives                                      |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| ORM, query builder, repositories                              | The library owns connectivity, not data access                                            | The application, on top of the native handle        |
+| Migrations and schema management                              | A deployment concern with its own tooling                                                 | The application's ORM or migration tool             |
+| Transactions helper, unit of work                             | Tied to the query layer                                                                   | The application or its ORM                          |
+| Admin HTTP controller and guard                               | Authorization is the application's; the library ships the service                         | A thin controller in the application (§24.4)        |
+| Operator actions (cancel a session, vacuum, reset statistics) | A write surface needs its own authorization and audit model                               | A future, separate subpath                          |
+| Free-form SQL or a query console                              | It is the injection surface this design removes                                           | A database client, outside the application          |
+| Time series of any figure                                     | The metrics pipeline already stores them                                                  | The application's metrics stack                     |
+| Per-statement query metrics or tracing                        | Wrapping every query belongs to the driver's instrumentation                              | OpenTelemetry's `pg` instrumentation                |
+| Retry and circuit breaking                                    | Policy varies by operation                                                                | The application                                     |
+| An exception filter                                           | Exactly one filter answers a request, and the family's envelope filter is that one (§8.5) | `@bymax-one/nest-core`, or the application's own    |
+| A shared or persistent admin cache                            | The cache bounds one process's reads; sharing it would need a store and a dependency      | Not offered                                         |
+| Read/write splitting, sharding                                | Routing is a data-access decision                                                         | The application, across named connections           |
+| Pools created per tenant at run time                          | Needs eviction and a global budget; a different design                                    | Not offered                                         |
+| Embedded logger                                               | The library does not choose the logging stack                                             | `events.onEvent` (plug in `@bymax-one/nest-logger`) |
+| MongoDB and MySQL adapters                                    | Planned; the contract is validated for them (§15)                                         | Reserved subpaths `./mongodb`, `./mysql`            |
+| Creating the extension or the monitoring role                 | Changing the server is the operator's decision                                            | The setup guide (§17)                               |
 
 **General rule:** `@bymax-one/nest-database` owns the connection and what can be read about it.
 Queries, policy and authorization stay outside.
@@ -3573,15 +4586,15 @@ Queries, policy and authorization stay outside.
 This section orders the work; the phased plan with its tasks is a separate document, written after
 this specification is approved.
 
-| Step | Delivers                                                                                                        | Exit criterion                                                                    |
-| ---- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 1    | Repository tooling and CI, copied from the sibling and adapted; `./shared`                                      | An empty package builds, lints and publishes a dry run                            |
-| 2    | Core: module, options, validation, `DatabaseService`, `DatabaseException`, the contract types, the fake adapter | The core is at 100% coverage and mutation against the fake adapter                |
-| 3    | PostgreSQL adapter: pools, handle, providers, ping, figures, acquisition timing, classifier                     | A real pool is injected and disposed against a container; the outage suite passes |
-| 4    | `./observability`: indicator and metrics                                                                        | A scrape and a readiness probe through the real `nest-core` modules               |
-| 5    | `./admin` and the PostgreSQL reader, with the build gates                                                       | Every admin end-to-end suite of §18.4 passes                                      |
-| 6    | `./testing`: the conformance kit, run by the PostgreSQL adapter on two server versions                          | Every case passes on PostgreSQL 15 and 19                                         |
-| 7    | README, CHANGELOG, size budgets, the dogfood smoke test, the first release                                      | The acceptance criteria of §26                                                    |
+| Step | Delivers                                                                                                                                                    | Exit criterion                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1    | Repository tooling and CI, copied from the sibling and adapted; `./shared`                                                                                  | An empty package builds, lints and publishes a dry run                            |
+| 2    | Core: module, options, validation, `DatabaseService` with its tally, `DatabaseOutageInterceptor`, `DatabaseException`, the contract types, the fake adapter | The core is at 100% coverage and mutation against the fake adapter                |
+| 3    | PostgreSQL adapter: pools, handle, providers, ping, figures, acquisition timing, classifier                                                                 | A real pool is injected and disposed against a container; the outage suite passes |
+| 4    | `./observability`: indicator and metrics                                                                                                                    | A scrape and a readiness probe through the real `nest-core` modules               |
+| 5    | `./admin` with its cache and sensitive patterns, and the PostgreSQL reader with the constant check and the admin-access read, with the build gates          | Every admin end-to-end suite of §18.4 passes                                      |
+| 6    | `./testing`: the conformance kit, run by the PostgreSQL adapter on two server versions                                                                      | Every case passes on PostgreSQL 15 and 19                                         |
+| 7    | README, CHANGELOG, size budgets, the dogfood smoke test, the first release                                                                                  | The acceptance criteria of §26                                                    |
 
 Steps 4 and 5 are independent of each other and both depend on 3. The conformance kit is written
 alongside steps 3 and 5 and finished in 6; writing it last would let the PostgreSQL adapter define
@@ -3593,18 +4606,22 @@ the contract by accident.
 
 ### 23.1 Risks
 
-| #   | Risk                                                                                                 | Level  | Mitigation                                                                                                                             |
-| --- | ---------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | The neutral model fits PostgreSQL and is wrong for the second engine                                 | HIGH   | The paper validation of §15, which already changed eleven points; the conformance kit; the contract version for what remains           |
-| R2  | The family is split across two platform lines (NestJS 11 / 12), and this library picks the wrong one | MEDIUM | Q1: decided before scaffolding; the design depends on neither                                                                          |
-| R3  | Statement text exposes data despite normalisation                                                    | MEDIUM | Cap, sensitive-pattern withholding, `statementTextMaxLength: 0`, operator-only surface, `track_utility` documented (§13.4)             |
-| R4  | Outage classification relies on driver messages that are not a documented contract                   | MEDIUM | Exact-match constants, each with a test against the real driver in the end-to-end suite, so a driver upgrade that changes one fails CI |
-| R5  | Subclassing `pg.Pool` to time acquisition breaks on a driver change                                  | MEDIUM | The subclass overrides one documented method; an end-to-end test asserts both call forms and `pool.query` are measured                 |
-| R6  | An admin read is slow on a very large catalog and times out every time                               | MEDIUM | The server time limit bounds the cost; the read reports `database.read_timeout`; raising `readTimeoutMs` is the operator's choice      |
-| R7  | An application mounts the admin controller without a guard                                           | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated                            |
-| R8  | A readiness probe on the application pool removes every instance from rotation during saturation     | MEDIUM | Q5; `isRequiredForReadiness` per connection                                                                                            |
-| R9  | Two pools per connection double the sessions a small server sees                                     | LOW    | The admin pool is lazy, keeps no idle connection and is capped at 5                                                                    |
-| R10 | 100% mutation score on SQL constants is costly (string mutants)                                      | LOW    | Each statement is asserted by text in a unit test and by behaviour end-to-end; `ignoreStatic` stays off, as in the family              |
+| #   | Risk                                                                                                     | Level  | Mitigation                                                                                                                                                                                                                                                                                |
+| --- | -------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | The neutral model fits PostgreSQL and is wrong for the second engine                                     | HIGH   | The paper validation of §15, which already changed twelve points; the conformance kit; the contract version for what remains                                                                                                                                                              |
+| R2  | The library launches on NestJS 12 and Node.js 26, and an application still on NestJS 11 cannot adopt it  | MEDIUM | Decided (D21): the library follows the line `nest-core` and `nest-config` publish on; an application migrates the family together. The design depends on neither line                                                                                                                     |
+| R3  | Statement text exposes data despite normalisation                                                        | MEDIUM | Fail-closed: the constant check withholds any text not proved clean (§11.5), then the cap, the sensitive patterns, `statementTextMaxLength: 0` and an operator-only surface (§13.4)                                                                                                       |
+| R4  | Outage classification relies on driver messages that are not a documented contract                       | MEDIUM | Exact-match constants, each with a test against the real driver in the end-to-end suite, so a driver upgrade that changes one fails CI                                                                                                                                                    |
+| R5  | Subclassing `pg.Pool` to time acquisition breaks on a driver change                                      | MEDIUM | The subclass overrides one documented method; an end-to-end test asserts both call forms and `pool.query` are measured                                                                                                                                                                    |
+| R6  | An admin read is slow on a very large catalog and times out every time                                   | MEDIUM | The server time limit bounds the cost; the read reports `database.read_timeout`; raising `readTimeoutMs` is the operator's choice                                                                                                                                                         |
+| R7  | An application mounts the admin controller without a guard                                               | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated                                                                                                                                                                               |
+| R8  | A readiness probe on the application pool removes every instance from rotation during saturation         | MEDIUM | Decided (D25); `isRequiredForReadiness` per connection                                                                                                                                                                                                                                    |
+| R11 | The constant check withholds so many texts that the slow-operation screen is of little use               | MEDIUM | The figures and the identifier are always returned; the check accepts every form a normalised text takes (§11.5); the end-to-end suite measures the share withheld on a realistic workload, and a form found to be common and provably value-free is added to the function with its tests |
+| R12 | The interceptor does not cover database work in a guard or a middleware, and a developer assumes it does | MEDIUM | Stated in §8.5, in the README and in the JSDoc of the class; `guard` covers those places                                                                                                                                                                                                  |
+| R13 | A cached result is read as live during an incident                                                       | LOW    | `isCached` and `readAt` on every result; rejections are never cached; `shouldBypassCache`; five seconds by default                                                                                                                                                                        |
+| R14 | The admin-access scan is cut on a very large catalog and reports `null`                                  | LOW    | `null` is the honest answer; the wide grants (superuser, `pg_write_all_data`, `CREATE` on the database) do not depend on the scan                                                                                                                                                         |
+| R9  | Two pools per connection double the sessions a small server sees                                         | LOW    | The admin pool is lazy, keeps no idle connection and is capped at 5                                                                                                                                                                                                                       |
+| R10 | 100% mutation score on SQL constants is costly (string mutants)                                          | LOW    | Each statement is asserted by text in a unit test and by behaviour end-to-end; `ignoreStatic` stays off, as in the family                                                                                                                                                                 |
 
 ### 23.2 Known Limitations
 
@@ -3619,12 +4636,22 @@ the contract by accident.
    addresses, not the whole cluster.
 6. **L6 — No hot reload.** Changing an option requires a restart.
 7. **L7 — Behind a pooler, sessions are the pooler's.** §14.8.
-8. **L8 — No automatic outage translation.** The application calls `guard` (Q7).
+8. **L8 — Automatic outage translation stops at the interceptor's reach.** Database work in a
+   guard, a middleware, a worker or a job is translated only where the application calls `guard`
+   (§8.5).
 9. **L9 — Partitioned tables and materialized views.** Whether and how they appear in
    `pg_stat_user_tables` was not established from the documentation; the end-to-end suite settles it
    and the README states the result (§25.3).
 10. **L10 — `max_connections` is the server's ceiling**, shared by every database and role; the
     library cannot know the share available to one application.
+11. **L11 — Some harmless texts are withheld.** A statement with a number or a comment the server
+    left in place is returned without its text (§11.5).
+12. **L12 — The cache is per process.** Each instance of an application keeps its own; ten instances
+    behind a load balancer cost the server up to ten reads per lifetime, not one.
+13. **L13 — `canWrite: false` is not a proof.** It means none of the conditions of §11.7 holds; it
+    does not examine functions, sequences or large objects.
+14. **L14 — Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is
+    a lower bound, and the result says so (§13.5).
 
 ---
 
@@ -3660,7 +4687,10 @@ import { postgresAdapter, providePostgresPool } from '@bymax-one/nest-database/p
         ]
       })
     }),
-    BymaxDatabaseAdminModule.forRoot({ maxLimit: 50 })
+    BymaxDatabaseAdminModule.forRoot({
+      maxLimit: 50,
+      additionalSensitivePatterns: ['ssn', 'card_number']
+    })
   ],
   providers: [providePostgresPool(), DatabaseHealthIndicator, DatabasePoolMetrics],
   exports: [providePostgresPool(), BymaxDatabaseAdminModule]
@@ -3685,22 +4715,44 @@ export class OrmClient implements OnModuleInit {
 }
 ```
 
-### 24.3 One Place for Outage Translation
+### 24.3 Outage Translation
+
+A route handler needs nothing. The module registered `DatabaseOutageInterceptor`, so a handler that
+reaches the database while it is down answers 503 `database.unavailable`:
+
+```typescript
+@Controller('orders')
+export class OrdersController {
+  constructor(@Inject(OrdersRepository) private readonly orders: OrdersRepository) {}
+
+  @Get(':id')
+  findOne(@Param('id') id: string): Promise<Order | null> {
+    return this.orders.findById(id) // no try/catch, no guard()
+  }
+}
+```
+
+Code that no interceptor wraps asks for the translation, once, where its data access is funnelled:
 
 ```typescript
 @Injectable()
-export class DataAccess {
-  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+export class SessionGuard implements CanActivate {
+  constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(SessionStore) private readonly sessions: SessionStore
+  ) {}
 
-  /** Every repository runs its work through here, so no repository needs a catch of its own. */
-  run<T>(work: () => Promise<T>): Promise<T> {
-    return this.database.guard(work)
+  /** A guard runs before interceptors, so its database work is wrapped explicitly. */
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const token = readToken(context)
+    return this.database.guard(() => this.sessions.isValid(token))
   }
 }
 ```
 
 An ORM that wraps the driver's error in a class of its own, without keeping it on `cause`, is
-covered by an `outageClassifiers` entry written once in the wiring.
+covered by an `outageClassifiers` entry written once in the wiring; the interceptor and `guard`
+both use it.
 
 ### 24.4 The Admin Controller (the Application's)
 
@@ -3713,6 +4765,12 @@ export class DatabaseAdminController {
   @Get('config')
   config(): Promise<DatabaseAdminConfig> {
     return this.admin.describeConfig()
+  }
+
+  @Get('sessions')
+  sessions(@Query() query: RefreshQueryDto): Promise<AdminReadEnvelope<SessionsByState>> {
+    // `refresh=true` is the dashboard's reload button: read the server now, not the cache.
+    return this.admin.getSessionsByState({ shouldBypassCache: query.refresh })
   }
 
   @Get('datasets')
@@ -3734,8 +4792,9 @@ export class DatabaseAdminController {
 }
 ```
 
-The controller parses and forwards. It holds no rule: the bounds, the validation, the masking and
-the error codes are the library's.
+The controller parses and forwards. It holds no rule: the bounds, the validation, the masking, the
+cache and the error codes are the library's. A rejected read needs no handling here either: it is a
+`DatabaseException`, and the application's exception filter renders it.
 
 ### 24.5 Two Connections
 
@@ -3762,53 +4821,64 @@ BymaxDatabaseModule.forRoot({
 
 ### 25.1 Open Questions, Each With a Recommendation
 
-| #   | Question                                                                                                                                                                                                                             | Recommendation                                                                                                                                                                                                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1  | **Which platform line does the library launch on?** Most siblings declare NestJS `^11.0.16`, Node `>=24`, `prom-client`; the latest `nest-core` and `nest-config` declare NestJS `^12.6.0`, Node `>=26` and `@prometheus-io/client`. | Launch on the line the consuming applications run today (NestJS 11, Node 24, `prom-client`, `nest-core` `^1.6.24` capped below the release that changed the metrics client), and move with the family. Nothing in the design depends on the answer; only §19 does.  |
-| Q2  | **One package with adapter subpaths, or one package per adapter** (`@bymax-one/nest-database-postgres`)?                                                                                                                             | One package. Optional peers already give "install only your driver"; one repository keeps the contract, the kit and the adapters in one review and one release. Split only if an adapter needs a release cadence of its own.                                        |
-| Q3  | **Is 8 the right ceiling for named connections?**                                                                                                                                                                                    | Yes for the first version. It is a constant; raising it is a one-line change with a CHANGELOG note.                                                                                                                                                                 |
-| Q4  | **Default size of the admin pool: 1 or 2?**                                                                                                                                                                                          | 2. A dashboard issues several reads per refresh; with 1 they queue and the slowest one delays the rest. Capped at 5.                                                                                                                                                |
-| Q5  | **Should an exhausted application pool fail readiness?**                                                                                                                                                                             | Yes (§9.1). An application that prefers otherwise sets `isRequiredForReadiness: false` and alerts on the `waiting` gauge.                                                                                                                                           |
-| Q6  | **`./observability` as one subpath, or `./metrics` and `./observability` as in `nest-cache`?**                                                                                                                                       | One. `nest-cache` has two for historical reasons; a new library has no consumer to keep compatible.                                                                                                                                                                 |
-| Q7  | **Should the library ship an interceptor or a filter that applies outage translation to every request automatically?**                                                                                                               | Not in the first version. It needs `rxjs` as a peer and interacts with the error envelope `nest-core` owns. Ship `guard`, measure how applications use it, then decide.                                                                                             |
-| Q8  | **Sensitive-pattern withholding of statement text: on by default, and is the word list right?**                                                                                                                                      | On by default with the list of §13.4, not configurable in the first version. An option to extend the list is cheap to add later; an option to disable it is a decision to make deliberately.                                                                        |
-| Q9  | **Should `describeConfig()` be allowed to report the database name?**                                                                                                                                                                | No. `StoreSize.store` already returns it to an operator who asks for the size; a configuration read should not.                                                                                                                                                     |
-| Q10 | **MongoDB dataset statistics have no single bounded command (§15.4). Bounded scan with `isTruncated`, or `not_supported`?**                                                                                                          | Bounded scan, decided when that adapter is specified. It does not affect the first version.                                                                                                                                                                         |
-| Q11 | **Should the admin service cache a read for a short time** so that several dashboards do not multiply the load?                                                                                                                      | Not in the first version: the admin pool already bounds concurrency. Revisit with measurements.                                                                                                                                                                     |
-| Q12 | **Should the library export a typed `DatabaseHandleMap`** so that `handle()` is typed by connection name without the caller's claim?                                                                                                 | No. The typed route is the adapter's provider (`providePostgresPool`); a global type map would need module augmentation in every application.                                                                                                                       |
-| Q13 | **Should `describeConfig()` report whether the admin role is a superuser or holds a write privilege**, so a dashboard can warn about an over-privileged monitoring role?                                                             | Yes, as a later addition to the PostgreSQL adapter (a field of `postgres.server`), once the exact privilege checks are specified and proved. The first version reports `hasDedicatedAdminCredentials` only.                                                         |
-| Q14 | **Default of `pool.min`: `0`, or a warm floor such as `min(10, max)`?** A consuming application measured that a pool reaped to zero opens its connections cold on the next burst, and that a floor removed the resulting stalls.     | Keep `0` as the default: it is the same for every engine and the least surprising on a small server. Document the warm floor prominently in the README with the reason, and use it in the examples (§4.5, §24.1 do). The owner may prefer the floor as the default. |
-| Q15 | **Operator actions** (reset statement statistics, cancel a session) were considered for this surface. In or out?                                                                                                                     | Out of the first version (N3). They are writes, need an audit sink and a different authorization level, and belong on a separate subpath designed on its own.                                                                                                       |
-| Q16 | **A client-address group counts only the `clientLimit` raw addresses with the most sessions (§13.5), so its count is a floor. Keep that, or have the reader return a larger bounded set of raw addresses and flag a cut?**           | Keep it for the first version: the read stays one bounded statement and still answers which networks hold the most sessions. A dashboard labels the count as a floor.                                                                                               |
-| Q17 | **`DatabasePoolMetrics` reads the core's tally and the admin service counts its reads (§9.2, §10.5), but §3.3 lists no export that carries either. Which core export does?**                                                         | Add to `DatabaseService` a read-only snapshot of the tally and a method that records an admin read, and list both in §3.3. Nothing else in the design depends on their shape.                                                                                       |
+The seventeen questions this design raised are answered by the owner; each answer is in the body
+of the document and in §25.2 (D21 to D37). Two points remain.
+
+| #   | Question                                                                                                                                                                                                                                                                                                                              | Recommendation                                                                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q10 | **The MongoDB dataset read has no single bounded command (§15.4).** Decided in principle (D30): a bounded scan that reports `isTruncated`, not `not_supported`. What remains for the specification of that adapter is the number of collections examined and the order in which they are taken. It does not affect the first version. | Settle both when the MongoDB adapter is specified, with a measurement on a store of several thousand collections.                                                                                                                                                                              |
+| Q18 | **Dual build, or ECMAScript modules only?** The two packages that define the platform line (D21) dropped their CommonJS build in the same release that moved them to NestJS 12 and Node.js 26. This document specifies a dual build (§3.2, §19.3), which works on that line.                                                          | Follow the family and publish ECMAScript modules only: Node.js 26 loads them with `require`, the dual-package hazard of §3.2 disappears, and `check:exports` runs the `esm-only` profile the siblings use. It changes §3.2, §18.4 and §19.3 and nothing else; the owner decides before step 1. |
+
+Q1 to Q9 and Q11 to Q17 keep their numbers in §25.2 so that a reference to one of them still
+resolves.
 
 ### 25.2 Decisions Taken in Place of a Question
 
-Each was a point where the specification process would have stopped to ask. The choice made is
-stated with what it rejected.
+D1 to D20 were points where the specification process would have stopped to ask; the choice made
+is stated with what it rejected. D21 to D37 are **the owner's decisions** on the questions this
+document asked (the question's number is given), and D38 follows from what the documentation of
+the slow-operation source states. All of them are stated in the body of the document as the design.
 
-| #   | Decision                                                                                                      | Rejected alternative, and why                                                                                                                                                                                            |
-| --- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D1  | The document follows the sibling's specification layout and depth, in `docs/technical_specification.md`       | A three-page summary: the implementation needs the exact statements, shapes and bounds, and they have to be reviewable in one place                                                                                      |
-| D2  | Engine-neutral core, adapters on subpaths, drivers as optional peers                                          | A PostgreSQL-only library: a second engine would then need a second library and a second dashboard contract                                                                                                              |
-| D3  | The neutral words are **store**, **dataset**, **operation** and **session**                                   | "table" (wrong for MongoDB), "collection" (wrong for SQL), "container" (collides with the containers the tests run in)                                                                                                   |
-| D4  | Several named connections, at most eight, fixed at registration                                               | A single connection (forces a second module instance with clashing tokens); dynamic pools (a different design)                                                                                                           |
-| D5  | Two pools per connection; admin reads never touch the application pool                                        | A semaphore on the shared pool: it bounds concurrency but still takes the application's connections                                                                                                                      |
-| D6  | "Not supported" and "not available" are result states, not errors                                             | HTTP errors: every dashboard would special-case two codes that are not failures                                                                                                                                          |
-| D7  | Engine-specific data through typed section keys exported by each adapter                                      | A union type in the core (the core would know every engine); module augmentation (fragile across a dual ESM/CommonJS build)                                                                                              |
-| D8  | No cursor on admin lists; `limit` and `isTruncated` instead                                                   | An opaque cursor: a ranking that changes between reads cannot be paged consistently                                                                                                                                      |
-| D9  | Capabilities are static; server state is read by `describeConfig()`                                           | Capabilities that query the server: they would need a connection and could fail                                                                                                                                          |
-| D10 | Admin reads run in a read-only transaction with transaction-local time limits                                 | Session-level `SET`: wrong behind a transaction-mode pooler. A dedicated connection string option only: no protection when it is not set                                                                                 |
-| D11 | Acquisition is timed by a subclass of the driver's pool                                                       | Requiring the application to call the library to obtain a connection: an ORM would bypass it                                                                                                                             |
-| D12 | The readiness probe uses the application pool                                                                 | The admin pool or a reserved connection: readiness would stay green while requests cannot get a connection                                                                                                               |
-| D13 | Authentication and permission failures are not outages                                                        | Folding them into `database.unavailable`: a misconfiguration would look transient                                                                                                                                        |
-| D14 | The slow-statement read is restricted to the connection's own database                                        | All databases the monitoring role can see: an operator of one application would read another's statements                                                                                                                |
-| D15 | Statistics of the same statement under several roles are added into one row                                   | One row per role: it would expose role names and split the ranking                                                                                                                                                       |
-| D16 | The library never creates the extension, the role, or changes a server setting                                | A "setup" helper: a write through a read-only surface, and a restart the library cannot perform anyway                                                                                                                   |
-| D17 | A conformance kit with no test-framework or container dependency                                              | A Jest-specific suite: it would force a framework on an external adapter's author                                                                                                                                        |
-| D18 | The MongoDB and MySQL topics are not added to the repository until those adapters exist                       | Listing them now: a visitor would expect adapters that are not there                                                                                                                                                     |
-| D19 | Without `admin` credentials the admin pool falls back to the connection's own, and `describeConfig()` says so | Refusing every admin read until a dedicated role is configured: safer by default, but it makes the common reads unavailable on the first day; the fallback is still bounded and read-only inside a read-only transaction |
-| D20 | The first version is reads only                                                                               | Shipping reset and cancel actions with it: a write surface with a different threat model would delay the reads and blur the read-only guarantee                                                                          |
+| #   | Decision                                                                                                                                                                                                                                                    | Rejected alternative, and why                                                                                                                                                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | The document follows the sibling's specification layout and depth, in `docs/technical_specification.md`                                                                                                                                                     | A three-page summary: the implementation needs the exact statements, shapes and bounds, and they have to be reviewable in one place                                                                                                                                                            |
+| D2  | Engine-neutral core, adapters on subpaths, drivers as optional peers                                                                                                                                                                                        | A PostgreSQL-only library: a second engine would then need a second library and a second dashboard contract                                                                                                                                                                                    |
+| D3  | The neutral words are **store**, **dataset**, **operation** and **session**                                                                                                                                                                                 | "table" (wrong for MongoDB), "collection" (wrong for SQL), "container" (collides with the containers the tests run in)                                                                                                                                                                         |
+| D4  | Several named connections, at most eight, fixed at registration                                                                                                                                                                                             | A single connection (forces a second module instance with clashing tokens); dynamic pools (a different design)                                                                                                                                                                                 |
+| D5  | Two pools per connection; admin reads never touch the application pool                                                                                                                                                                                      | A semaphore on the shared pool: it bounds concurrency but still takes the application's connections                                                                                                                                                                                            |
+| D6  | "Not supported" and "not available" are result states, not errors                                                                                                                                                                                           | HTTP errors: every dashboard would special-case two codes that are not failures                                                                                                                                                                                                                |
+| D7  | Engine-specific data through typed section keys exported by each adapter                                                                                                                                                                                    | A union type in the core (the core would know every engine); module augmentation (fragile across a dual ESM/CommonJS build)                                                                                                                                                                    |
+| D8  | No cursor on admin lists; `limit` and `isTruncated` instead                                                                                                                                                                                                 | An opaque cursor: a ranking that changes between reads cannot be paged consistently                                                                                                                                                                                                            |
+| D9  | Capabilities are static; server state is read by `describeConfig()`                                                                                                                                                                                         | Capabilities that query the server: they would need a connection and could fail                                                                                                                                                                                                                |
+| D10 | Admin reads run in a read-only transaction with transaction-local time limits                                                                                                                                                                               | Session-level `SET`: wrong behind a transaction-mode pooler. A dedicated connection string option only: no protection when it is not set                                                                                                                                                       |
+| D11 | Acquisition is timed by a subclass of the driver's pool                                                                                                                                                                                                     | Requiring the application to call the library to obtain a connection: an ORM would bypass it                                                                                                                                                                                                   |
+| D12 | The readiness probe uses the application pool                                                                                                                                                                                                               | The admin pool or a reserved connection: readiness would stay green while requests cannot get a connection                                                                                                                                                                                     |
+| D13 | Authentication and permission failures are not outages                                                                                                                                                                                                      | Folding them into `database.unavailable`: a misconfiguration would look transient                                                                                                                                                                                                              |
+| D14 | The slow-statement read is restricted to the connection's own database                                                                                                                                                                                      | All databases the monitoring role can see: an operator of one application would read another's statements                                                                                                                                                                                      |
+| D15 | Statistics of the same statement under several roles are added into one row                                                                                                                                                                                 | One row per role: it would expose role names and split the ranking                                                                                                                                                                                                                             |
+| D16 | The library never creates the extension, the role, or changes a server setting                                                                                                                                                                              | A "setup" helper: a write through a read-only surface, and a restart the library cannot perform anyway                                                                                                                                                                                         |
+| D17 | A conformance kit with no test-framework or container dependency                                                                                                                                                                                            | A Jest-specific suite: it would force a framework on an external adapter's author                                                                                                                                                                                                              |
+| D18 | The MongoDB and MySQL topics are not added to the repository until those adapters exist                                                                                                                                                                     | Listing them now: a visitor would expect adapters that are not there                                                                                                                                                                                                                           |
+| D19 | Without `admin` credentials the admin pool falls back to the connection's own, and `describeConfig()` says so                                                                                                                                               | Refusing every admin read until a dedicated role is configured: safer by default, but it makes the common reads unavailable on the first day; the fallback is still bounded and read-only inside a read-only transaction                                                                       |
+| D20 | The first version is reads only                                                                                                                                                                                                                             | Shipping reset and cancel actions with it: a write surface with a different threat model would delay the reads and blur the read-only guarantee                                                                                                                                                |
+| D21 | **Owner, Q1.** The platform line is NestJS 12 (`^12.6.0`), Node.js `>=26.0.0` and `@prometheus-io/client` `^0.16.1`, with `@bymax-one/nest-core` `^1.8.0` (§19)                                                                                             | NestJS 11, Node.js 24 and `prom-client`, the line most siblings were on: the library would launch on a line the family's foundation packages do not publish on, and need a breaking release to follow them                                                                                     |
+| D22 | **Owner, Q2.** One package with one subpath per adapter                                                                                                                                                                                                     | One package per adapter (`@bymax-one/nest-database-postgres`): optional peers already give "install only your driver", and one repository keeps the contract, the kit and the adapters in one review and one release                                                                           |
+| D23 | **Owner, Q3.** At most 8 named connections, as the constant `MAX_DATABASE_CONNECTIONS` (§2.5)                                                                                                                                                               | A higher ceiling or an option: the number bounds a metric label and the sockets one misconfiguration can open                                                                                                                                                                                  |
+| D24 | **Owner, Q4.** The admin pool opens at most 2 connections by default, and at most 5 (§2.4, §7.2)                                                                                                                                                            | A default of 1: a dashboard issues several reads per refresh, and with one connection the slowest read delays the rest                                                                                                                                                                         |
+| D25 | **Owner, Q5.** An exhausted application pool fails readiness (§9.1)                                                                                                                                                                                         | Probing on a reserved connection: readiness would stay green while requests cannot get a connection                                                                                                                                                                                            |
+| D26 | **Owner, Q6.** One `./observability` subpath for readiness and metrics (§9)                                                                                                                                                                                 | `./metrics` and `./observability` as in `@bymax-one/nest-cache`: that split has a history there and nothing to stay compatible with here                                                                                                                                                       |
+| D27 | **Owner, Q7.** Outage translation is automatic for every route handler: the core registers `DatabaseOutageInterceptor` under `APP_INTERCEPTOR`, on by default, and `rxjs` is a required peer (§8.5)                                                         | Shipping `guard` alone: every application would write the same catch. An exception filter: exactly one filter answers a request, and it would compete with the envelope filter of `@bymax-one/nest-core`. A separate subpath: "automatic" would then begin with a line of wiring               |
+| D28 | **Owner, Q8.** Sensitive-pattern withholding is on by default and cannot be turned off; the application extends the list with `additionalSensitivePatterns` (at most 50 literal strings of 3 to 64 units) and cannot shorten it (§13.4)                     | A fixed list: an application's own sensitive column names would stay visible. Regular expressions: a pattern could backtrack and could not be reviewed at a glance. An option to disable: the default would stop being a guarantee                                                             |
+| D29 | **Owner, Q9.** `describeConfig()` never reports the name of the store (§10.4)                                                                                                                                                                               | Reporting it: `StoreSize.store` already returns it to an operator who asks for the size, and a configuration read is fetched far more often                                                                                                                                                    |
+| D30 | **Owner, Q10.** The planned MongoDB dataset read is a bounded scan that reports `isTruncated` (§15.4)                                                                                                                                                       | `not_supported`: the dashboard's main list would be empty on that engine although a truthful, bounded answer exists                                                                                                                                                                            |
+| D31 | **Owner, Q11.** The admin service caches a result for a short time: in memory, per connection, read and parameters, 5000 ms by default (0 to 60000), at most 128 entries, rejections never stored, every result marked with `isCached` and `readAt` (§10.8) | No cache: the admin pool bounds concurrency, not the number of reads, and several dashboards multiply it. A cache library or a shared store: a dependency, against the first rule of the package                                                                                               |
+| D32 | **Owner, Q12.** No typed `DatabaseHandleMap`; the typed route to a handle is the adapter's provider (§7.4)                                                                                                                                                  | A global type map: it needs module augmentation in every application and is fragile across the two module formats                                                                                                                                                                              |
+| D33 | **Owner, Q13.** `describeConfig()` reports in the first version whether the admin account is a superuser or holds a write privilege (`adminAccess`), and `postgres.server` reports the checks one by one (§10.4, §11.7)                                     | Reporting `hasDedicatedAdminCredentials` only: a dedicated role can still be over-privileged, and the server's catalogs can say so for the price of three bounded reads                                                                                                                        |
+| D34 | **Owner, Q14.** `pool.min` defaults to `0`; the warm floor is documented next to the option and used in every example (§4.1)                                                                                                                                | A floor such as `min(10, max)` by default: it differs between engines and holds connections a small server may not have to spare                                                                                                                                                               |
+| D35 | **Owner, Q15.** Operator actions (reset statistics, cancel a session) are out of the first version (N3, §20)                                                                                                                                                | Shipping them: they are writes, need an audit sink and another authorization level, and belong on a subpath designed on its own                                                                                                                                                                |
+| D36 | **Owner, Q16.** The client-address read takes up to `clientAddressLimit` (1000) distinct raw addresses and flags a cut with `hasExactCounts`, separately from `clientLimit` and `isTruncated` (§13.5)                                                       | Reading only the `clientLimit` busiest addresses: every group's count would be a floor with nothing saying so, and a network of many quiet addresses would be undercounted or absent                                                                                                           |
+| D37 | **Owner, Q17.** `DatabaseService` carries `tallySnapshot()` and `recordAdminRead()`, exported in §3.3; `observeAcquisitions()` is added beside them because the metrics client's histogram takes observations one at a time (§5.3, §9.2)                    | An internal token shared between subpaths: a second, undocumented contract. Buckets in the tally: the client offers no way to publish a histogram from totals                                                                                                                                  |
+| D38 | Operation text is returned only when the adapter's deterministic check finds no constant in it; otherwise it is withheld as `possible_literal` (§11.5, §13.4)                                                                                               | Trusting the server's normalisation: the PostgreSQL documentation states that normalised queries "may be observed with constant values", and version 15 does not normalise utility commands. A sensitive-word filter alone: it does not see an e-mail address in a statement with no such word |
 
 ### 25.3 Facts Not Confirmed in Official Documentation
 
@@ -3828,8 +4898,20 @@ stated with what it rejected.
 | U12 | MongoDB: a "too many connections" condition as a distinct error; the meaning of the driver's error labels; `MaxTimeMSExpired` tied to `maxTimeMS` on the option's own page; the privilege statements of individual command pages (taken from the privilege-actions and built-in-roles pages) | Marked UNVERIFIED in §15                                                                                                                           |
 | U13 | MySQL: `SUM_ROWS_SENT` on the digest summary table's own page; whether the `replication_*` tables need `REPLICATION CLIENT`; the version that introduced `performance_schema.processlist`; the server error reference for 9.x (8.4 was read)                                                 | Marked UNVERIFIED in §15                                                                                                                           |
 
-Every item above that the first version depends on (U1 to U11) has an end-to-end test in §18.4 that
-would fail if the statement were false.
+| U14 | What the privilege inquiry functions return for an OID that no longer exists (a table dropped between the scan and the call) | Not stated on the functions page. Statements B and C aggregate with `bool_or`, which a `NULL` does not affect; if the server raises an error instead, the read fails and `adminAccess` is `null` |
+| U15 | That the privilege inquiry functions count a privilege held through `PUBLIC`, through role membership or through ownership, and answer `true` for a superuser | Not stated on the functions page. `isSuperuser` is read from `rolsuper` and does not depend on it; the end-to-end suite grants through each route and asserts the answer |
+| U16 | The versions that introduced `pg_write_server_files` and `pg_execute_server_program` | Not checked. Statement A looks the roles up by name, so an absent one yields `null` |
+| U17 | NestJS 12: guards run before interceptors and pipes after them; a provider under `APP_INTERCEPTOR` applies to every handler whichever module declares it | The order was read in the source of `@nestjs/core` 12.6.3 (`router-execution-context`); the NestJS documentation pages were not read for version 12. The end-to-end suite asserts both |
+| U18 | `@prometheus-io/client`: a `Histogram` accepts observations only; `collect`, `registers`, `reset` and `inc` with a value exist on the collectors | Read in the typings shipped with 0.16.1, not in its documentation |
+| U19 | Whether `pg_stat_statements` keeps the comments of the original statement in the representative text | Not stated. The constant check withholds a text with any comment other than the list marker, so the answer cannot cause a disclosure |
+| U20 | Whether `pg_stat_statements` replaces `TRUE`, `FALSE` and `NULL` | Not stated; the page says "values of literal constants". The check accepts the three key words either way |
+| U21 | That a version 15 server can show constants in the text of a plannable query | The warning is on the pages of versions 16 to 19 and absent from the version 15 page. The check is applied on every version |
+| U22 | Which constructs a server leaves as numbers in a normalised text (an ordinal in `ORDER BY`, for instance), and how often a text is withheld for one | Not documented. Measured by the end-to-end suite (§23, R11) |
+| U23 | MongoDB: the access `connectionStatus` requires. MySQL: which rows of the three `information_schema` privilege tables an account sees | Marked UNVERIFIED in §15.4 |
+| U24 | `bool_or`, `coalesce`, `count(*)` over a subquery with `ORDER BY … LIMIT`, and the cast `::text` of `current_database()` | Standard PostgreSQL, used from knowledge, like the items of U7. The end-to-end suite exercises each |
+
+Every item above that the first version depends on (U1 to U11 and U14 to U22) has an end-to-end
+test in §18.4 that would fail if the statement were false.
 
 ---
 
@@ -3837,7 +4919,8 @@ would fail if the statement were false.
 
 **Package and surface**
 
-- [ ] `dependencies` is `{}`; `pg`, `@bymax-one/nest-core` and `prom-client` are optional peers
+- [ ] `dependencies` is `{}`; `pg`, `@bymax-one/nest-core` and `@prometheus-io/client` are optional peers; `rxjs` and the NestJS packages are required peers
+- [ ] The peer ranges and `engines.node` are those of §19.2 and §19.4 (NestJS `^12.6.0`, Node.js `>=26.0.0`)
 - [ ] The six subpaths of §3.2 build to ESM, CommonJS and declarations, and `attw --pack .` passes under every resolution mode
 - [ ] `.`, `./admin`, `./observability`, `./testing` and `./shared` load with `pg` not installed (a test proves it)
 - [ ] Every export listed in §3.3 exists, carries JSDoc, and nothing else is exported
@@ -3851,6 +4934,11 @@ would fail if the statement were false.
 - [ ] Pools open at provider construction and close at application shutdown, after the HTTP server, in reverse order, within `shutdownTimeoutMs`
 - [ ] `DatabaseService` implements every method of §5.2 with the stated errors
 - [ ] `guard` rethrows a non-outage error unchanged, by identity
+- [ ] `DatabaseOutageInterceptor` is bound under `APP_INTERCEPTOR` by the core module, with explicit `@Inject` tokens and no request scope; an application that registers nothing gets a 503 `database.unavailable` from a route handler whose query fails with an outage
+- [ ] Every row of the table of §8.5 and every case of §14.13 behaves as stated; a `DatabaseException` and any other `HttpException` pass through by identity
+- [ ] Through the envelope filter of `@bymax-one/nest-core` the response carries the code `database.unavailable` once, and the unexpected-error sink receives the driver's error on `cause`
+- [ ] `isOutageTranslationEnabled: false` makes the global interceptor a pass-through
+- [ ] `tallySnapshot()`, `recordAdminRead()` and `observeAcquisitions()` behave as in §5.3; a value outside a closed set never reaches the tally
 
 **PostgreSQL adapter**
 
@@ -3863,7 +4951,8 @@ would fail if the statement were false.
 **Observability**
 
 - [ ] `DatabaseHealthIndicator` is discovered by `@bymax-one/nest-core`, is `down` when a required connection fails, and its details carry no message
-- [ ] The six metrics of §9.2 appear on a scrape with the stated names, types, labels and buckets, and a sample exists for every label combination from the first scrape
+- [ ] The metrics are registered through `@prometheus-io/client` on the registry `@bymax-one/nest-core` `^1.8.0` hands over, and on no default registry
+- [ ] The seven metrics of §9.2 appear on a scrape with the stated names, types, labels and buckets, and a sample exists for every label combination from the first scrape
 - [ ] A scrape performs no I/O
 
 **Admin**
@@ -3876,15 +4965,24 @@ would fail if the statement were false.
 - [ ] An admin read succeeds while the application pool is fully held
 - [ ] A read is cancelled by the server at `readTimeoutMs`
 - [ ] No text longer than `statementTextMaxLength` is returned; a surrogate pair is never split
-- [ ] A statement matching a sensitive pattern is returned with `text: null` and its figures
+- [ ] A statement matching a built-in or an additional sensitive pattern is returned with `text: null`, `sensitive_pattern` and its figures; no option disables the check or removes a built-in pattern
+- [ ] Every rule of `additionalSensitivePatterns` (§10.2) is refused with `database.invalid_options`, and the refused entry is in no output
+- [ ] No pattern reaches a statement, a bind parameter or the server's log
+- [ ] `hasPostgresConstant` gives the verdict of §11.5 for every construct of its table and satisfies the prefix property; every case of §14.11 behaves as stated
+- [ ] A text with a constant is returned as `text: null` with `possible_literal`, and its row keeps `id` and every figure; on PostgreSQL 15 a recorded utility statement with a constant is withheld
 - [ ] Every client address in a result is masked; masking precedes grouping
+- [ ] The session read takes at most `clientAddressLimit + 1` addresses in one statement; `hasExactCounts` and `isTruncated` are set as in §13.5, and a count is exact whenever `hasExactCounts` is `true`
+- [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries the eight members
+- [ ] `describeConfig()` has no member that carries the store's name, a host or a role name
+- [ ] Every case of §14.12 holds: a repeated read within `cacheTtlMs` sends no statement and is marked `isCached` with the original `readAt`; a rejection is never stored; the cache never exceeds `MAX_ADMIN_CACHE_ENTRIES` and starts no timer
+- [ ] The cache holds finished envelopes only: no raw address and no withheld text is reachable through it
 - [ ] `pnpm check:admin-readonly` and `pnpm check:sql-static` exist and fail on a planted violation
 - [ ] The whole admin API passes under a role that cannot write, and a planted write is refused by the server
 
 **Contract and kit**
 
 - [ ] `IDatabaseAdapter` and `IDatabaseAdminReader` are exported exactly as in §6
-- [ ] `ADAPTER_CONFORMANCE_CASES` contains every case of §16.2 and depends on no test framework
+- [ ] `ADAPTER_CONFORMANCE_CASES` contains every case of §16.2, the inline-constant and admin-access cases included, and depends on no test framework
 - [ ] The PostgreSQL adapter passes every case on PostgreSQL 15 and 19, images pinned by digest
 - [ ] `createFakeAdapter` passes every case that does not need a server
 
@@ -3893,6 +4991,7 @@ would fail if the statement were false.
 - [ ] The secrets test of §18.3 passes
 - [ ] No method of any subpath accepts statement text, a filter, an identifier or a connection string
 - [ ] No metric label is drawn from an open set
+- [ ] Each threat of §13.2, T16 to T19 included, has a test that would fail if its mitigation were removed
 
 **Quality and documentation**
 
@@ -3900,7 +4999,7 @@ would fail if the statement were false.
 - [ ] 100% mutation score
 - [ ] No `any`, no suppression directive
 - [ ] Comments are timeless
-- [ ] The README documents: the status, every subpath, every option with its default, the bounds, the error codes, the metrics, the security model, the setup guide, a controller example behind a guard, "What This Library Does NOT Do" (it does not authenticate, does not write, does not accept a query) and the planned adapters
+- [ ] The README documents: the status, every subpath, every option with its default, the bounds, the error codes, the metrics, the security model, the setup guide, the platform line, the automatic outage translation and what it does not reach, the warm floor of `pool.min` next to the option, the cache and its two markers, the withholding reasons, a controller example behind a guard, "What This Library Does NOT Do" (it does not authenticate, does not write, does not accept a query) and the planned adapters
 - [ ] `CHANGELOG.md` has the first release's entry
 - [ ] §15 of this document is still true of the contract as built
 
@@ -3908,54 +5007,68 @@ would fail if the statement were false.
 
 ## Appendix A — Glossary
 
-| Term                     | Meaning                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| **Adapter**              | The code that implements the contract for one engine and is the only code that imports its driver |
-| **Admin pool**           | The small pool, separate from the application's, on which admin reads run                         |
-| **Application pool**     | The pool the application queries through, by the native handle                                    |
-| **Capability**           | A static statement of what an engine can answer                                                   |
-| **Conformance kit**      | The tests the core ships and every adapter runs against a real server                             |
-| **Connection**           | A named registration: one adapter and its two pools. Not a socket                                 |
-| **Dataset**              | The engine's unit of stored records: a table or a collection                                      |
-| **Engine**               | A database product: PostgreSQL, MongoDB, MySQL                                                    |
-| **Native handle**        | The driver's own pool or client object, handed to the application                                 |
-| **Normalised text**      | Statement text in which the server replaced literal values by placeholders                        |
-| **Operation**            | One unit of work the server ran: a statement or a command                                         |
-| **Outage**               | Any condition in which the database cannot be reached or does not answer                          |
-| **`pg_monitor`**         | A PostgreSQL predefined role for reading monitoring views and functions                           |
-| **`pg_stat_statements`** | The PostgreSQL extension that tracks statistics of executed statements                            |
-| **Section**              | An engine-specific admin read, declared through capabilities                                      |
-| **Session**              | A client connection as the server sees it                                                         |
-| **SQLSTATE**             | The five-character error code of the SQL standard that PostgreSQL attaches to every error         |
-| **Store**                | The database a connection addresses                                                               |
-| **Transaction pooling**  | A pooler mode in which a server connection is assigned to a client for one transaction only       |
+| Term                     | Meaning                                                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Adapter**              | The code that implements the contract for one engine and is the only code that imports its driver                                   |
+| **Admin pool**           | The small pool, separate from the application's, on which admin reads run                                                           |
+| **Application pool**     | The pool the application queries through, by the native handle                                                                      |
+| **Capability**           | A static statement of what an engine can answer                                                                                     |
+| **Conformance kit**      | The tests the core ships and every adapter runs against a real server                                                               |
+| **Connection**           | A named registration: one adapter and its two pools. Not a socket                                                                   |
+| **Dataset**              | The engine's unit of stored records: a table or a collection                                                                        |
+| **Engine**               | A database product: PostgreSQL, MongoDB, MySQL                                                                                      |
+| **Native handle**        | The driver's own pool or client object, handed to the application                                                                   |
+| **Normalised text**      | Statement text in which the server replaced literal values by placeholders. Evidence that a text holds no constant, not proof of it |
+| **Constant check**       | The adapter's deterministic function that establishes whether a returned operation text carries a constant                          |
+| **Admin access**         | What the account of the admin pool may do beyond reading: superuser, and a write privilege                                          |
+| **Admin cache**          | The bounded in-memory store of finished admin results, reused for `cacheTtlMs`                                                      |
+| **Sensitive pattern**    | A literal word whose presence in an operation text withholds that text                                                              |
+| **Tally**                | The core's in-memory counts of pool and admin-read observations, read through `DatabaseService`                                     |
+| **Operation**            | One unit of work the server ran: a statement or a command                                                                           |
+| **Outage**               | Any condition in which the database cannot be reached or does not answer                                                            |
+| **`pg_monitor`**         | A PostgreSQL predefined role for reading monitoring views and functions                                                             |
+| **`pg_stat_statements`** | The PostgreSQL extension that tracks statistics of executed statements                                                              |
+| **Section**              | An engine-specific admin read, declared through capabilities                                                                        |
+| **Session**              | A client connection as the server sees it                                                                                           |
+| **SQLSTATE**             | The five-character error code of the SQL standard that PostgreSQL attaches to every error                                           |
+| **Store**                | The database a connection addresses                                                                                                 |
+| **Transaction pooling**  | A pooler mode in which a server connection is assigned to a client for one transaction only                                         |
 
 ---
 
 ## Appendix B — Architectural Decisions (ADRs)
 
-| ADR | Decision                                                                              | Justification                                                                 |
-| --- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 001 | Engine-neutral core; one adapter per engine on its own subpath                        | A second engine is an adapter, not a second library                           |
-| 002 | The core imports no driver; drivers are optional peers                                | A consumer installs only the driver it uses; the core loads anywhere          |
-| 003 | The adapter is passed as an object, never selected by a string                        | No dynamic `require` of an engine; an unused driver is never loaded           |
-| 004 | The application receives the driver's native handle                                   | ORM-agnostic: anything that runs on the driver runs on the library's pool     |
-| 005 | Two pools per connection                                                              | A dashboard cannot starve request handling                                    |
-| 006 | One outage error with a closed set of reasons                                         | One code for clients; one word for operators; no driver text in a response    |
-| 007 | Authentication and permission errors are not outages                                  | A misconfiguration must not look transient                                    |
-| 008 | The admin surface is a service; no controller, no guard                               | Authorization is the application's                                            |
-| 009 | No statement text, filter or identifier is accepted                                   | It removes the injection surface instead of defending it                      |
-| 010 | Every admin statement is a module-level constant, with one audited completion (§11.5) | Reviewable, greppable, and checkable by a build gate                          |
-| 011 | Read-only transaction and transaction-local time limits per read                      | Enforced by the server; correct behind a transaction-mode pooler              |
-| 012 | "Not supported" and "not available" are result states                                 | A dashboard renders them; they are not failures                               |
-| 013 | Engine internals are sections with typed keys, outside the common model               | Vacuum, a WiredTiger cache and an InnoDB buffer pool have no common shape     |
-| 014 | Capabilities are static                                                               | They need no connection and cannot fail                                       |
-| 015 | The core re-applies the limit, the cap, the masking and the deadline                  | An adapter's defect cannot break a guarantee                                  |
-| 016 | Named connections, at most eight, fixed at registration                               | Bounded label cardinality and socket count                                    |
-| 017 | Pools close at `OnApplicationShutdown`                                                | Requests in flight keep their connection                                      |
-| 018 | The conformance kit is framework-neutral and shipped                                  | An external adapter is held to the same tests                                 |
-| 019 | The library reports setup state and never performs setup                              | The admin surface is read-only, and a restart is not the library's to perform |
-| 020 | Events callback instead of an embedded logger                                         | Zero dependencies; the application plugs in its logger                        |
+| ADR | Decision                                                                              | Justification                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 001 | Engine-neutral core; one adapter per engine on its own subpath                        | A second engine is an adapter, not a second library                                                                             |
+| 002 | The core imports no driver; drivers are optional peers                                | A consumer installs only the driver it uses; the core loads anywhere                                                            |
+| 003 | The adapter is passed as an object, never selected by a string                        | No dynamic `require` of an engine; an unused driver is never loaded                                                             |
+| 004 | The application receives the driver's native handle                                   | ORM-agnostic: anything that runs on the driver runs on the library's pool                                                       |
+| 005 | Two pools per connection                                                              | A dashboard cannot starve request handling                                                                                      |
+| 006 | One outage error with a closed set of reasons                                         | One code for clients; one word for operators; no driver text in a response                                                      |
+| 007 | Authentication and permission errors are not outages                                  | A misconfiguration must not look transient                                                                                      |
+| 008 | The admin surface is a service; no controller, no guard                               | Authorization is the application's                                                                                              |
+| 009 | No statement text, filter or identifier is accepted                                   | It removes the injection surface instead of defending it                                                                        |
+| 010 | Every admin statement is a module-level constant, with one audited completion (§11.5) | Reviewable, greppable, and checkable by a build gate                                                                            |
+| 011 | Read-only transaction and transaction-local time limits per read                      | Enforced by the server; correct behind a transaction-mode pooler                                                                |
+| 012 | "Not supported" and "not available" are result states                                 | A dashboard renders them; they are not failures                                                                                 |
+| 013 | Engine internals are sections with typed keys, outside the common model               | Vacuum, a WiredTiger cache and an InnoDB buffer pool have no common shape                                                       |
+| 014 | Capabilities are static                                                               | They need no connection and cannot fail                                                                                         |
+| 015 | The core re-applies the limit, the cap, the masking and the deadline                  | An adapter's defect cannot break a guarantee                                                                                    |
+| 016 | Named connections, at most eight, fixed at registration                               | Bounded label cardinality and socket count                                                                                      |
+| 017 | Pools close at `OnApplicationShutdown`                                                | Requests in flight keep their connection                                                                                        |
+| 018 | The conformance kit is framework-neutral and shipped                                  | An external adapter is held to the same tests                                                                                   |
+| 019 | The library reports setup state and never performs setup                              | The admin surface is read-only, and a restart is not the library's to perform                                                   |
+| 020 | Events callback instead of an embedded logger                                         | Zero dependencies; the application plugs in its logger                                                                          |
+| 021 | Outage translation is applied by a global interceptor the core registers              | Every route handler is covered with nothing to wire, and the exception filter the application chose still renders the answer    |
+| 022 | No exception filter is shipped                                                        | Exactly one filter answers a request; a second catch-all would compete with the envelope filter                                 |
+| 023 | Operation text is returned only when a deterministic check finds no constant in it    | The server's normalisation is documented as not guaranteed; a wrongly hidden text costs a label, a wrongly shown one costs data |
+| 024 | Sensitive patterns are literal strings, extensible and never removable                | Reviewable at a glance, no backtracking, and the default stays a guarantee                                                      |
+| 025 | The admin service caches finished results in memory, bounded in time and in entries   | Several dashboards cost one read; nothing is cached that a result would not return; no dependency                               |
+| 026 | Rejections are never cached                                                           | A stale outage on the screen built for incidents is worse than a repeated probe                                                 |
+| 027 | The admin account's privileges are read from the server's catalogs and reported       | An over-privileged monitoring role is found by the dashboard, not by an audit                                                   |
+| 028 | Raw client addresses are read up to their own bound, apart from the bound on groups   | A count is exact unless the result says it is a floor                                                                           |
+| 029 | The tally is read and fed through `DatabaseService`                                   | `./observability` and `./admin` need no internal token and no second contract                                                   |
 
 ---
 
@@ -3964,11 +5077,16 @@ would fail if the statement were false.
 **PostgreSQL** (documentation of version 19, the current version at the time of writing; the
 `pg_stat_statements` page of version 15 was read for the oldest supported version)
 
-- `pg_stat_statements` — <https://www.postgresql.org/docs/current/pgstatstatements.html>, <https://www.postgresql.org/docs/15/pgstatstatements.html>
-- Predefined roles (`pg_monitor`, `pg_read_all_stats`) — <https://www.postgresql.org/docs/current/predefined-roles.html>
+- `pg_stat_statements` — <https://www.postgresql.org/docs/current/pgstatstatements.html>, <https://www.postgresql.org/docs/18/pgstatstatements.html>, <https://www.postgresql.org/docs/17/pgstatstatements.html>, <https://www.postgresql.org/docs/16/pgstatstatements.html>, <https://www.postgresql.org/docs/15/pgstatstatements.html>
+- Release notes (what `pg_stat_statements` normalises, by version; `pg_write_all_data`; the `public` schema) — <https://www.postgresql.org/docs/18/release-18.html>, <https://www.postgresql.org/docs/17/release-17.html>, <https://www.postgresql.org/docs/16/release-16.html>, <https://www.postgresql.org/docs/15/release-15.html>, <https://www.postgresql.org/docs/14/release-14.html>
+- Lexical structure (constants, identifiers, parameter symbols, comments) — <https://www.postgresql.org/docs/current/sql-syntax-lexical.html>
+- `pg_roles` and `pg_authid` — <https://www.postgresql.org/docs/current/view-pg-roles.html>, <https://www.postgresql.org/docs/current/catalog-pg-authid.html>
+- `pg_class` (`relkind`) — <https://www.postgresql.org/docs/current/catalog-pg-class.html>
+- Schemas (reserved names, the `public` schema) — <https://www.postgresql.org/docs/current/ddl-schemas.html>
+- Predefined roles (`pg_monitor`, `pg_read_all_stats`, `pg_write_all_data`, `pg_write_server_files`, `pg_execute_server_program`) — <https://www.postgresql.org/docs/current/predefined-roles.html>, <https://www.postgresql.org/docs/15/predefined-roles.html>
 - The cumulative statistics system (`pg_stat_activity`, `pg_stat_database`, `pg_stat_all_tables`) — <https://www.postgresql.org/docs/current/monitoring-stats.html>
 - System administration functions (`pg_database_size`, `pg_total_relation_size`, `set_config`, `current_setting`, `pg_is_in_recovery`) — <https://www.postgresql.org/docs/current/functions-admin.html>
-- System information functions (`pg_has_role`, `current_database`, `pg_postmaster_start_time`) — <https://www.postgresql.org/docs/current/functions-info.html>
+- System information functions (`pg_has_role`, the access privilege inquiry functions, `current_user`, `current_database`, `pg_postmaster_start_time`) — <https://www.postgresql.org/docs/current/functions-info.html>
 - Client connection defaults (`statement_timeout`, `lock_timeout`, `default_transaction_read_only`) — <https://www.postgresql.org/docs/current/runtime-config-client.html>
 - Error codes — <https://www.postgresql.org/docs/current/errcodes-appendix.html>
 - `pg_extension` — <https://www.postgresql.org/docs/current/catalog-pg-extension.html>
@@ -3995,6 +5113,8 @@ would fail if the statement were false.
 - Database profiler — <https://www.mongodb.com/docs/manual/tutorial/manage-the-database-profiler/>, <https://www.mongodb.com/docs/manual/reference/database-profiler/>
 - `$currentOp` — <https://www.mongodb.com/docs/manual/reference/operator/aggregation/currentOp/>
 - `$queryStats` — <https://www.mongodb.com/docs/manual/reference/operator/aggregation/queryStats/>
+- `connectionStatus` — <https://www.mongodb.com/docs/manual/reference/command/connectionStatus/>
+- Privilege actions — <https://www.mongodb.com/docs/manual/reference/privilege-actions/>
 - `serverStatus` — <https://www.mongodb.com/docs/manual/reference/command/serverStatus/>
 - `replSetGetStatus` — <https://www.mongodb.com/docs/manual/reference/command/replSetGetStatus/>
 - Built-in roles — <https://www.mongodb.com/docs/manual/reference/built-in-roles/>
@@ -4009,10 +5129,18 @@ would fail if the statement were false.
 - Server status variables — <https://dev.mysql.com/doc/refman/8.4/en/server-status-variables.html>
 - Optimizer hints (`MAX_EXECUTION_TIME`) — <https://dev.mysql.com/doc/refman/8.4/en/optimizer-hints.html>
 - Privileges — <https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html>
+- `information_schema` privilege tables — <https://dev.mysql.com/doc/refman/8.4/en/information-schema-user-privileges-table.html>, <https://dev.mysql.com/doc/refman/8.4/en/information-schema-schema-privileges-table.html>, <https://dev.mysql.com/doc/refman/8.4/en/information-schema-table-privileges-table.html>
+- `CURRENT_USER()` — <https://dev.mysql.com/doc/refman/8.4/en/information-functions.html>
 - Server error reference — <https://dev.mysql.com/doc/mysql-errors/8.4/en/server-error-reference.html>
 - `mysql2` — <https://sidorares.github.io/node-mysql2/docs>, <https://github.com/sidorares/node-mysql2>
 
 **Family**
 
 - `@bymax-one/nest-cache` — <https://github.com/bymaxone/nest-cache>
-- `@bymax-one/nest-core` (health and metrics contracts) — <https://github.com/bymaxone/nest-core>
+- `@bymax-one/nest-core` (health and metrics contracts, the error envelope; `package.json`, README and CHANGELOG of 1.8.0) — <https://github.com/bymaxone/nest-core>, <https://www.npmjs.com/package/@bymax-one/nest-core>
+- `@bymax-one/nest-config` (`package.json` and CHANGELOG of 1.4.0) — <https://github.com/bymaxone/nest-config>, <https://www.npmjs.com/package/@bymax-one/nest-config>
+
+**Platform**
+
+- NestJS 12 (`@nestjs/common` and `@nestjs/core` 12.6.3: `package.json`, `constants`, `router/router-execution-context`) — <https://github.com/nestjs/nest>
+- `@prometheus-io/client` 0.16.1 (`package.json` and typings) — <https://www.npmjs.com/package/@prometheus-io/client>, <https://github.com/prometheus/client_js>

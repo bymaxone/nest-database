@@ -24,12 +24,13 @@ every Bymax repository.
 ## 1. Project Overview
 
 `@bymax-one/nest-database` owns database connectivity for a NestJS application: validated
-options, the lifecycle of the connection pools, one typed outage error, a readiness indicator,
+options, the lifecycle of the connection pools, one typed outage error applied to every route
+handler, a readiness indicator,
 pool metrics, and a bounded read-only admin service over server statistics. It is ORM-agnostic
 (the application receives the driver's native handle) and engine-neutral (everything that knows
 a driver lives in an adapter). PostgreSQL is the first adapter; MongoDB and MySQL are planned.
 It reads no environment variable; everything comes through DI. Public, MIT,
-zero-runtime-dependency package.
+zero-runtime-dependency package on NestJS 12 and Node.js 26.
 
 ## 2. Architecture
 
@@ -42,8 +43,9 @@ zero-runtime-dependency package.
   `ConfigurableModuleBuilder`, global by default via `setExtras`.
 - **Connections:** one to eight named connections, fixed at registration; each has an
   application pool and a separate, small admin pool.
-- **Core units:** the connection registry and lifecycle, `DatabaseService`, the outage
-  translation, `DatabaseAdminService` (validation, bounds, masking, text cap, deadline).
+- **Core units:** the connection registry and lifecycle, `DatabaseService` with its tally, the
+  outage translation and its global interceptor, `DatabaseAdminService` (validation, bounds,
+  masking, text cap, sensitive patterns, deadline, result cache).
 
 ## 3. Backend Patterns
 
@@ -57,6 +59,9 @@ zero-runtime-dependency package.
 - "Not supported" and "not available" are result states of an admin read, not exceptions.
 - Capabilities are static: describing them needs no connection and cannot fail.
 - No embedded logger: diagnostics go through the `events.onEvent` callback.
+- Outage translation is automatic for route handlers: the core binds
+  `DatabaseOutageInterceptor` under `APP_INTERCEPTOR`. It rethrows and never renders a response;
+  the library ships no exception filter. `guard()` covers code outside interceptors.
 
 ## 4. Security Specification
 
@@ -67,7 +72,11 @@ zero-runtime-dependency package.
   transaction on the server, an end-to-end run under an account that cannot write.
 - **Bounded reads:** row limit, server-side time limit, client deadline, separate pool.
 - **No secret in any output;** a sentinel test proves it.
-- **Normalised, capped statement text;** masked client addresses.
+- **Statement text proved free of constants, capped;** the adapter's deterministic check
+  decides, never the server's normalisation alone. Sensitive patterns are extensible and cannot
+  be disabled. Masked client addresses.
+- **The admin cache** holds finished results only, bounded in time and entries, never a
+  rejection.
 - **Operator-only:** admin reads are platform-wide; the library knows no tenant.
 - Full analysis: specification §13.
 

@@ -11,7 +11,7 @@ reporting process described in [SECURITY.md](./SECURITY.md).
 
 ## Prerequisites
 
-- Node.js >= 24
+- Node.js >= 26
 - A Markdown formatter that honours the family's settings (100 columns, tables aligned);
   `npx prettier --check docs README.md` is enough until the package tooling exists
 
