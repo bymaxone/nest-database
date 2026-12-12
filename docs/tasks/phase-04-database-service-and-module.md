@@ -1,6 +1,6 @@
 # Phase 4 — database-service-and-module
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P4
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -62,7 +62,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 | ID  | Task                                                                   | Status  | Priority | Size | Depends on |
 | --- | ---------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 4.1 | Implement outage classification and translation                        | ✅ Done | P0       | M    | 3.4        |
-| 4.2 | Implement `DatabaseService`                                            | 📋 ToDo | P0       | L    | 4.1        |
+| 4.2 | Implement `DatabaseService`                                            | ✅ Done | P0       | L    | 4.1        |
 | 4.3 | Implement `BymaxDatabaseModule`                                        | 📋 ToDo | P0       | L    | 4.2        |
 | 4.4 | Complete the core entry and integrate the module with the fake adapter | 📋 ToDo | P0       | S    | 4.3        |
 
@@ -237,7 +237,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.2 — Implement `DatabaseService`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 4.1
@@ -250,24 +250,24 @@ signatures, defaults and errors of §5.3, on top of the registry, the tally and 
 
 #### Acceptance criteria
 
-- [ ] Every method of §5.2 exists with the signature, JSDoc and errors of §5.3 (AC-11).
-- [ ] An omitted name resolves to `default`; an unknown name, or an omitted name when no
+- [x] Every method of §5.2 exists with the signature, JSDoc and errors of §5.3 (AC-11).
+- [x] An omitted name resolves to `default`; an unknown name, or an omitted name when no
       connection is named `default`, throws `database.connection_not_found` (§2.5).
-- [ ] `handle()` throws `database.not_ready` with `reason: 'not_open'` before the connection opened
+- [x] `handle()` throws `database.not_ready` with `reason: 'not_open'` before the connection opened
       and `reason: 'closed'` after shutdown began (§6.6, §14.9).
-- [ ] `ping` refuses a `timeoutMs` outside 100 to 60000 with `database.invalid_query`, defaults to
+- [x] `ping` refuses a `timeoutMs` outside 100 to 60000 with `database.invalid_query`, defaults to
       2000, rejects an outage with `database.unavailable` carrying the driver's error on `cause`, and
       clears its deadline timer on every path; `isHealthy` resolves `false` where `ping` rejects and
       still throws on a bad argument.
-- [ ] `guard` calls `work` exactly once, returns what it resolved, translates an outage, and
+- [x] `guard` calls `work` exactly once, returns what it resolved, translates an outage, and
       rethrows any other error unchanged, by identity (AC-12).
-- [ ] `translateOutage` follows §8.2 across connections and never throws.
-- [ ] `tallySnapshot` is frozen, complete from zero and not updated after it is returned;
+- [x] `translateOutage` follows §8.2 across connections and never throws.
+- [x] `tallySnapshot` is frozen, complete from zero and not updated after it is returned;
       `recordAdminRead` refuses a `read` or `outcome` outside its closed set with
       `database.invalid_query` and an unknown connection with `database.connection_not_found`; an
       observation with `isCached: true` adds to `adminCacheHits` only; `observeAcquisitions`
       absorbs a throwing listener and its remover is idempotent (AC-17).
-- [ ] The service has no method that runs a query (§5.1).
+- [x] The service has no method that runs a query (§5.1).
 
 #### Files to create / modify
 
@@ -672,3 +672,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
+- 4.2 ✅ 2026-12-12 — DatabaseService with name resolution, handle, ping with its own deadline, outage methods, tally snapshot, admin-read recording and acquisition listeners.

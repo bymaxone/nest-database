@@ -135,6 +135,13 @@ export default tseslint.config(
     }
   },
 
+  // The specification fixes `handle<THandle = unknown>(name?): THandle`: the type parameter is the
+  // caller's claim about what the adapter's handle is, so it cannot appear twice.
+  {
+    files: ['src/server/services/database.service.ts'],
+    rules: { '@typescript-eslint/no-unnecessary-type-parameters': 'off' }
+  },
+
   // The library reads no environment variable: everything comes through the module options.
   {
     files: ['src/**/*.ts'],
