@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 5 / 19 phases done (26%) · **Tasks done**: 25 / 86
+**Overall progress**: 🔄 5 / 19 phases done (26%) · **Tasks done**: 26 / 86
 
 | ID  | Phase file                                                                                                                             | Status  | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------- | ---- |
@@ -21,7 +21,7 @@ the roadmap (roadmap § "Update protocol").
 | P2  | [phase-02-core-contract-errors-and-fake-adapter.md](./phase-02-core-contract-errors-and-fake-adapter.md)                               | ✅ Done | 6/6      | L    |
 | P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | ✅ Done | 4/4      | M    |
 | P4  | [phase-04-database-service-and-module.md](./phase-04-database-service-and-module.md)                                                   | ✅ Done | 4/4      | L    |
-| P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | 🔄      | 1/3      | M    |
+| P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | 🔄      | 2/3      | M    |
 | P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | 📋 ToDo | 0/5      | L    |
 | P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | 📋 ToDo | 0/6      | L    |
 | P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | 📋 ToDo | 0/4      | M    |

@@ -1,6 +1,6 @@
 # Phase 5 — outage-interceptor
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P5
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -49,7 +49,7 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 | ID  | Task                                                               | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 5.1 | Implement `DatabaseOutageInterceptor`                              | ✅ Done | P0       | M    | 4.4        |
-| 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | 📋 ToDo | P0       | S    | 5.1        |
+| 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | ✅ Done | P0       | S    | 5.1        |
 | 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | 📋 ToDo | P0       | M    | 5.2        |
 
 ---
@@ -190,7 +190,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 5.2 — Bind the interceptor under `APP_INTERCEPTOR` with its pass-through
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 5.1
@@ -205,15 +205,15 @@ interceptor that returns the handler's stream unchanged.
 
 #### Acceptance criteria
 
-- [ ] The module's providers include exactly one `APP_INTERCEPTOR` factory with
+- [x] The module's providers include exactly one `APP_INTERCEPTOR` factory with
       `inject: [DatabaseService, BYMAX_DATABASE_OPTIONS]` and no `scope` (AC-13).
-- [ ] With the option absent or `true` the factory returns a `DatabaseOutageInterceptor`; with
+- [x] With the option absent or `true` the factory returns a `DatabaseOutageInterceptor`; with
       `false` it returns the pass-through, which returns `next.handle()` by identity (AC-16).
-- [ ] With `isOutageTranslationEnabled: false`, `guard` still translates, and an instance bound by
+- [x] With `isOutageTranslationEnabled: false`, `guard` still translates, and an instance bound by
       the application with `@UseInterceptors(DatabaseOutageInterceptor)` still translates (§8.5).
-- [ ] The binding applies to handlers of modules that do not import the database module, with
+- [x] The binding applies to handlers of modules that do not import the database module, with
       `isGlobal: false` as well (§8.5: it does not depend on `isGlobal`).
-- [ ] The pass-through is internal: not exported from any entry.
+- [x] The pass-through is internal: not exported from any entry.
 
 #### Files to create / modify
 
@@ -418,3 +418,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved by identity on fake adapters
+- 5.2 ✅ 2026-12-12 — the module binds the interceptor under APP_INTERCEPTOR through a factory that returns an internal pass-through when isOutageTranslationEnabled is false

@@ -14,6 +14,7 @@ import { validateOptions } from './config/validate-options'
 import { createBootVerification } from './connection/boot-verification'
 import { closeConnections, verifyConnectionsAtBoot } from './connection/connection-lifecycle'
 import { BYMAX_DATABASE_REGISTRY } from './internal-tokens'
+import { OUTAGE_INTERCEPTOR_PROVIDER } from './outage/outage-interceptor.provider'
 import { DatabaseService } from './services/database.service'
 
 import type {
@@ -48,10 +49,12 @@ import type { DynamicModule, OnApplicationShutdown, OnModuleInit } from '@nestjs
  * ```
  *
  * The module is global unless `isGlobal: false` is passed. It exports `DatabaseService`,
- * `BYMAX_DATABASE_OPTIONS` (the options the application gave) and `BYMAX_DATABASE_EVENTS`.
+ * `BYMAX_DATABASE_OPTIONS` (the options the application gave) and `BYMAX_DATABASE_EVENTS`. It also
+ * binds `DatabaseOutageInterceptor` to every route handler of the application, whatever `isGlobal`
+ * says; `isOutageTranslationEnabled: false` makes that binding a pass-through.
  */
 @Module({
-  providers: createCoreProviders(),
+  providers: [...createCoreProviders(), OUTAGE_INTERCEPTOR_PROVIDER],
   exports: [DatabaseService, BYMAX_DATABASE_OPTIONS, BYMAX_DATABASE_EVENTS]
 })
 export class BymaxDatabaseModule

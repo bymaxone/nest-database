@@ -11,6 +11,7 @@ import { BymaxDatabaseModule } from '../../src/server/bymax-database.module'
 import { DatabaseService } from '../../src/server/services/database.service'
 import { DATABASE_OUTAGE_REASONS } from '../../src/shared'
 
+import type { BYMAX_DATABASE_OPTIONS_TYPE } from '../../src/server/bymax-database.module-definition'
 import type { IDatabaseAdapter } from '../../src/server/interfaces/database-adapter.interface'
 import type { BymaxDatabaseModuleOptions } from '../../src/server/interfaces/database-module-options.interface'
 import type { DatabaseEventName, DatabaseOutageReason } from '../../src/shared'
@@ -52,12 +53,12 @@ export interface OutageRig {
  * Compiles `BymaxDatabaseModule.forRoot` on the given adapters, recording events.
  *
  * @param connections - One entry per connection; a name is needed only with more than one.
- * @param extra - Further module options.
+ * @param extra - Further module options, `isGlobal` included.
  * @returns The compiled module, the service and the recorded events.
  */
 export async function buildOutageRig(
   connections: BymaxDatabaseModuleOptions['connections'],
-  extra: Partial<BymaxDatabaseModuleOptions> = {}
+  extra: Partial<typeof BYMAX_DATABASE_OPTIONS_TYPE> = {}
 ): Promise<OutageRig> {
   const events: OutageEvent[] = []
   const moduleRef = await Test.createTestingModule({
