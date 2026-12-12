@@ -57,8 +57,8 @@ Treat these as 🔴 Important even though they look stylistic:
   `database.*` and append-only: renaming or removing one is a breaking change.
 - **Driver access.** A driver's error is matched by code, class, name or whole message, never
   by substring. A driver's private field is never read.
-- **Lifecycle.** No `Scope.REQUEST`. Pools open at `OnModuleInit` and close at
-  `OnApplicationShutdown`.
+- **Lifecycle.** No `Scope.REQUEST`. Pools are built while the module's providers are
+  constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
 - **Language and comments.** Code, comments, JSDoc, identifiers and documents are in English.
   Every public export has JSDoc. A comment states a constraint that still holds, never history,
   a phase or a task number. Nothing is copied from a consuming application: no name, path or

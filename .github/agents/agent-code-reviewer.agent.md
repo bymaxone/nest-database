@@ -33,7 +33,8 @@ At the specification stage a review is of `docs/technical_specification.md`: che
 
 - `package.json → "dependencies"` gained an entry.
 - A file outside an adapter's directory imports a driver, or the core names an engine's catalog, command or error code.
-- A statement or command is assembled at run time instead of being a module-level constant.
+- A statement or command is assembled at run time instead of being a module-level constant (the
+  one audited completion the specification names for an adapter is the exception).
 - A method accepts SQL, a command, a filter, an identifier or a connection string.
 - An admin read lacks a row limit or a server-side time limit, or runs on the application pool.
 - A statement in `./admin` or in a reader writes, signals a session or changes a setting outside its transaction.

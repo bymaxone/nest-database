@@ -34,7 +34,7 @@ applyTo: 'src/**/*.ts'
 - **Injection tokens are `Symbol()`**, never string literals.
 - `forRoot(options)` and `forRootAsync({ useFactory, useClass, useExisting })`, built on `ConfigurableModuleBuilder`.
 - Singletons only — no `Scope.REQUEST`.
-- Pools open at `OnModuleInit` and close at `OnApplicationShutdown`.
+- Pools are built while the module's providers are constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
 - A subpath imports the core by package specifier, never relatively.
 
 ## Engine neutrality
@@ -46,7 +46,8 @@ applyTo: 'src/**/*.ts'
 
 ## Statements
 
-- Every statement or command is a module-level constant.
+- Every statement or command is a module-level constant, except the one audited completion the
+  specification names for an adapter.
 - Caller values are bind parameters. A sort key selects among constants.
 - Every admin read carries a row limit and the server-side time limit, and runs on the admin pool.
 - No statement in `./admin` or in an adapter's reader writes, signals a session or changes a setting outside its own transaction.

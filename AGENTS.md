@@ -49,8 +49,9 @@ zero-runtime-dependency package.
 
 - `Symbol` injection tokens; **explicit `@Inject(TOKEN)`** on every provider and factory
   `inject: []`.
-- Singletons only — no `Scope.REQUEST`. Pools open at `OnModuleInit` and close at
-  `OnApplicationShutdown`, after the HTTP server.
+- Singletons only — no `Scope.REQUEST`. Pools are built while the module's providers are
+  constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`, after the HTTP
+  server.
 - Errors via `DatabaseException` + `DATABASE_ERROR_CODES` (namespaced `database.*`,
   append-only).
 - "Not supported" and "not available" are result states of an admin read, not exceptions.
@@ -60,7 +61,8 @@ zero-runtime-dependency package.
 ## 4. Security Specification
 
 - **No query crosses in.** No SQL, command, filter, identifier or connection string from a
-  caller. Statements are module-level constants.
+  caller. Statements are module-level constants; the one exception is the audited completion
+  the specification names for an adapter.
 - **Read-only admin**, proved three ways: a build gate over every statement, a read-only
   transaction on the server, an end-to-end run under an account that cannot write.
 - **Bounded reads:** row limit, server-side time limit, client deadline, separate pool.
@@ -127,7 +129,9 @@ zero-runtime-dependency package.
 The block above holds across every Bymax repository and is filled by the `agents-sync`
 workflow. What follows is the sharper form some rules take here.
 
-- **A statement outside a module-level constant is a blocker**, whatever its content.
+- **A statement outside a module-level constant is a blocker**, whatever its content. The one
+  exception is the audited completion the specification names for an adapter, where a value that
+  is not a caller's completes a constant.
 - **A parameter typed `string` on an admin method is a blocker** unless it is a connection name
   or a section id, both compared against a closed set and never interpolated.
 - **An engine's word in the core is a blocker** (see Common Pitfalls).

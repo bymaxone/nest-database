@@ -287,16 +287,20 @@ installed is never loaded.
 1. **`forRoot` / `forRootAsync`** — the application passes `BymaxDatabaseModuleOptions`. Options
    are validated when the module is registered (`forRoot`) or when the factory resolves
    (`forRootAsync`), before any socket is opened.
-2. **`OnModuleInit`** — for each connection, in declaration order, the core calls
-   `adapter.open(context)`. The adapter builds its application pool and its admin pool. Unless
-   `isLazy` is set for that connection, the core then calls `adapter.ping()` once; a failure stops
-   the boot with `database.unavailable` naming the connection (never its host).
-3. **Normal operation** — the application queries through the native handle. The adapter reports
+2. **Provider construction** — the core's connection registry is an asynchronous provider: for
+   each connection, in declaration order, it calls `adapter.open(context)`, and the adapter builds
+   its application pool and its admin pool without opening a socket. `DatabaseService` and every
+   provider that resolves a handle depend on the registry, so a handle is available while the
+   application's own providers are constructed.
+3. **`OnModuleInit`** — unless `isLazy` is set for a connection, the core calls `adapter.ping()`
+   once for it; a failure stops the boot with `database.unavailable` naming the connection (never
+   its host).
+4. **Normal operation** — the application queries through the native handle. The adapter reports
    pool events and acquire timings to the core's observer. Admin reads run on the admin pool.
-4. **Idle errors** — the adapter attaches a listener for errors on idle connections so that a
+5. **Idle errors** — the adapter attaches a listener for errors on idle connections so that a
    backend restart never becomes an unhandled `error` event. The error is reported to
    `events.onEvent` and counted; it is not thrown.
-5. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep
+6. **`OnApplicationShutdown`** — runs after the HTTP server has stopped, so requests in flight keep
    their connection. Connections are closed in reverse declaration order with
    `adapter.close({ deadlineMs })`. Past `shutdownTimeoutMs` the adapter destroys what remains and
    the core reports `shutdown_timeout` through `events.onEvent`; shutdown never rejects.
@@ -846,7 +850,7 @@ export class DatabaseService {
    * typed way to obtain a handle is the adapter's own provider (`providePostgresPool`, §7.4).
    *
    * @throws DatabaseException `database.connection_not_found` for an unknown name.
-   * @throws DatabaseException `database.not_ready` before the module has initialised or after
+   * @throws DatabaseException `database.not_ready` before the connection was opened or after
    *   shutdown has begun.
    */
   handle<THandle = unknown>(name?: string): THandle
@@ -1594,9 +1598,11 @@ idle client failed) → `idle_error`.
 
 ### 7.6 Ping
 
-`SELECT 1` through `pool.query`, raced against the context's deadline. On the deadline the adapter
-rejects with a timeout error; the query, if it was already sent, is left to the server's own
-limits. Nothing is read from the result.
+`SELECT 1` on a client checked out with `pool.connect`, raced against the context's deadline and
+its `signal`. On success the client is released. On the deadline or an abort the adapter rejects
+with a timeout error and releases the client with the destroy flag, so an unanswered ping never
+keeps a connection of the application pool; a client that arrives after the deadline is released
+at once. Nothing is read from the result.
 
 ### 7.7 Capabilities
 
@@ -2526,7 +2532,7 @@ The original error is on `cause`, which a logger reads and the serializer does n
 | `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                   |
 | `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                          |
 | `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                |
-| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the module initialised or after shutdown began (`reason: 'not_open'` or `'closed'`)                |
+| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the connection was opened or after shutdown began (`reason: 'not_open'` or `'closed'`)             |
 | `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause` |
 | `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support) and for `ping`'s `timeoutMs`   |
 | `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                     |

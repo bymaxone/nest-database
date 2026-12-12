@@ -490,17 +490,17 @@ When integrating `@bymax-one/nest-database` in production, verify each of the fo
 
 ## 🛡️ Security Table
 
-| Layer               | Implementation                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| Query surface       | None: every statement is a module-level constant; caller values are bind parameters                       |
-| Read-only guarantee | Build gate over every statement, `READ ONLY` transaction, end-to-end proof under a role that cannot write |
-| Time limit          | `statement_timeout` set per read inside its transaction, plus a client deadline                           |
-| Connection budget   | A separate admin pool, 2 connections by default, 5 at most                                                |
-| Statement text      | Normalised by the server, capped at 1000 characters, withheld on a sensitive pattern                      |
-| Client addresses    | Masked (`203.0.113.x`), masked before grouping                                                            |
-| Credentials         | Never in a result, an error, an event field or a metric; proved by a sentinel test                        |
-| Error responses     | A code, a connection name and a reason from a closed set; the original error stays on `cause`             |
-| Metric labels       | Closed sets only                                                                                          |
+| Layer               | Implementation                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Query surface       | None: every statement is a module-level constant (one audited completion per adapter aside); caller values are bind parameters |
+| Read-only guarantee | Build gate over every statement, `READ ONLY` transaction, end-to-end proof under a role that cannot write                      |
+| Time limit          | `statement_timeout` set per read inside its transaction, plus a client deadline                                                |
+| Connection budget   | A separate admin pool, 2 connections by default, 5 at most                                                                     |
+| Statement text      | Normalised by the server, capped at 1000 characters, withheld on a sensitive pattern                                           |
+| Client addresses    | Masked (`203.0.113.x`), masked before grouping                                                                                 |
+| Credentials         | Never in a result, an error, an event field or a metric; proved by a sentinel test                                             |
+| Error responses     | A code, a connection name and a reason from a closed set; the original error stays on `cause`                                  |
+| Metric labels       | Closed sets only                                                                                                               |
 
 ---
 
@@ -592,7 +592,7 @@ Every failure the library raises answers with the same body:
 | `database.adapter_incompatible` | 500  | An adapter was built for another contract version                        |
 | `database.driver_missing`       | 500  | The driver of the chosen adapter is not installed                        |
 | `database.connection_not_found` | 404  | No connection is registered under the given name                         |
-| `database.not_ready`            | 503  | Used before the module initialised or after shutdown began               |
+| `database.not_ready`            | 503  | Used before the connection was opened or after shutdown began            |
 | `database.unavailable`          | 503  | The database could not be reached or did not answer                      |
 | `database.invalid_query`        | 400  | An admin parameter failed validation                                     |
 | `database.limit_exceeded`       | 400  | `limit` is above `maxLimit`                                              |

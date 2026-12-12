@@ -36,7 +36,7 @@
 
 **5. Security — Non-Negotiable**
 
-- **No free-form query.** No method accepts SQL, a command, a filter, an identifier or a connection string. Every statement is a module-level constant; caller values are bind parameters; sort keys select among constants.
+- **No free-form query.** No method accepts SQL, a command, a filter, an identifier or a connection string. Every statement is a module-level constant; caller values are bind parameters; sort keys select among constants. The one exception is the audited completion the specification names for an adapter, where a value that is not a caller's completes a constant.
 - **`./admin` is read-only.** No statement that writes, signals a session or changes a setting. Every read runs on the admin pool, never the application pool, with a row limit and a server-side time limit.
 - **No secret in any output.** A connection string, password, user name, host or TLS key never appears in a result, an error `details`, an event field other than the raw `error`, a metric label or a health detail.
 - **Statement text** is returned only when the server normalised it, capped, and withheld on a sensitive pattern. **Client addresses** are masked before grouping.
@@ -47,7 +47,7 @@
 - Injection tokens: `Symbol()` — never strings (`BYMAX_DATABASE_*`).
 - `@Inject(TOKEN)` must be explicit on every provider (the build strips decorator metadata — implicit DI breaks in the published package).
 - Dynamic module via `ConfigurableModuleBuilder` — `forRoot()` and `forRootAsync()`. Global by default through `setExtras`.
-- No `Scope.REQUEST`. Pools open at `OnModuleInit` and close at `OnApplicationShutdown`.
+- No `Scope.REQUEST`. Pools are built while the module's providers are constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
 - A subpath imports the core by **package specifier** (`@bymax-one/nest-database`), never relatively, so the published bundles share one copy of the classes and tokens.
 
 **7. Code Style**
