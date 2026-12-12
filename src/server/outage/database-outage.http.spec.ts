@@ -4,8 +4,8 @@
  * Layer: integration.
  * Goal: every case of the automatic-translation table that needs no server, through real requests
  * to a NestJS application on the Express platform whose only database wiring is
- * `BymaxDatabaseModule` on fake adapters: the application registers no interceptor and no
- * exception filter, so what answers is what the library throws and the framework's own filter.
+ * `BymaxDatabaseModule` on fake adapters: the application registers no exception filter, so what
+ * answers is what the library throws and the framework's own filter.
  * Mocks: fake adapters and one local HTTP listener per test, closed afterwards; no database socket.
  */
 import 'reflect-metadata'

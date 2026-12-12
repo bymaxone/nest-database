@@ -3,7 +3,7 @@
  *
  * Layer: outage. It acts on the error path of the handler's stream only, asks the service to apply
  * the outage rule across every registered connection, and rethrows. It never renders a response:
- * the application's exception filter answers. `rxjs` is imported here and nowhere else in the core.
+ * the application's exception filter answers.
  */
 import { HttpException, Inject, Injectable } from '@nestjs/common'
 import { catchError, defer, throwError } from 'rxjs'
