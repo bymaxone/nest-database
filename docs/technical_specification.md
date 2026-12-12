@@ -715,9 +715,8 @@ export interface BymaxDatabaseModuleOptions {
   /** Lifecycle and pool event hook (logger plug-in). */
   events?: IDatabaseEvents
   /**
-   * Whether the global `DatabaseOutageInterceptor` translates outages for every route handler
-   * (§8.5). Default: true. With `false` the interceptor stays registered and passes every error
-   * through untouched.
+   * Whether the module's global interceptor translates outages for every route handler (§8.5).
+   * Default: true. With `false` the global interceptor passes every error through untouched.
    */
   isOutageTranslationEnabled?: boolean
   /**
@@ -1542,8 +1541,8 @@ export interface SessionClientGroups {
   /** True when more masked groups existed than `clientLimit` and the smallest were left out. */
   isTruncated: boolean
   /**
-   * True when the server held at most `clientAddressLimit` distinct addresses, so every address
-   * was read and each `count` is that group's exact number of sessions at the time of the read.
+   * True when the server showed at most `clientAddressLimit` distinct addresses, so every address
+   * was read and each `count` is exact for the sessions whose address the admin account can see.
    * False when the address set was cut: the addresses with the fewest sessions were not read, each
    * `count` is a floor, and a group made only of such addresses is absent.
    */
@@ -1974,10 +1973,7 @@ match would classify an application error whose message happens to quote one.
 ```typescript
 @Injectable()
 export class DatabaseOutageInterceptor implements NestInterceptor {
-  constructor(
-    @Inject(DatabaseService) database: DatabaseService,
-    @Inject(BYMAX_DATABASE_OPTIONS) options: BymaxDatabaseModuleOptions
-  )
+  constructor(@Inject(DatabaseService) database: DatabaseService)
 
   /**
    * @param context - The execution context; not inspected.
@@ -1989,10 +1985,12 @@ export class DatabaseOutageInterceptor implements NestInterceptor {
 }
 ```
 
-**Registration.** `BymaxDatabaseModule` lists
-`{ provide: APP_INTERCEPTOR, useClass: DatabaseOutageInterceptor }` among its own providers. The
-application registers nothing. The interceptor is a singleton: it has no `Scope.REQUEST`, both
-dependencies are injected by explicit token, and it keeps no state between calls. A provider bound
+**Registration.** `BymaxDatabaseModule` lists a factory provider under `APP_INTERCEPTOR` among its
+own providers, with `DatabaseService` and `BYMAX_DATABASE_OPTIONS` injected by explicit token. The
+factory returns a `DatabaseOutageInterceptor` when `isOutageTranslationEnabled` is not `false`, and
+otherwise an interceptor that returns the handler's stream unchanged. The class itself reads no
+option and always translates. The application registers nothing. The interceptor is a singleton: it
+has no `Scope.REQUEST` and keeps no state between calls. A provider bound
 under `APP_INTERCEPTOR` applies to every handler of the application whichever module declares it,
 so the translation does not depend on `isGlobal`.
 
@@ -2060,8 +2058,8 @@ interceptor passes a `DatabaseException` through.
 
 An application that wants the translation on some controllers only sets
 `isOutageTranslationEnabled: false` and binds `DatabaseOutageInterceptor` itself with
-`@UseInterceptors`. A bound instance translates whatever the option says: the option governs the
-global registration only.
+`@UseInterceptors`. A bound instance translates whatever the option says: the class reads no
+option, and the option selects only what the module registers globally.
 
 ---
 
@@ -2184,7 +2182,8 @@ export type DatabaseEventName = (typeof DATABASE_EVENT_NAMES)[number]
 export interface IDatabaseEvents {
   /**
    * @param event - The event name.
-   * @param data - `connection` and `engine` always; `pool` for pool events; `reason` for
+   * @param data - `connection` and `engine`, absent only from an `unavailable` the interceptor
+   *   raised for an error several connections recognised (§8.2); `pool` for pool events; `reason` for
    *   `unavailable`; `error` (the original value) for `idle_error` and `unavailable`;
    *   `destroyedConnections` for `shutdown_timeout`.
    */
@@ -2451,7 +2450,8 @@ export interface DatabaseAdminConfig {
   serverVersion: string | null
   /**
    * What the account of the admin pool may do beyond reading (§6.5). `null` when the server is
-   * unreachable or the engine does not answer the read (`commonReads.admin_access` is `false`).
+   * unreachable, the read was rejected, or the engine does not answer it
+   * (`commonReads.admin_access` is `false`).
    */
   adminAccess: AdminAccess | null
   /** When the server was last asked for the live members above, ISO 8601. */
@@ -2574,20 +2574,20 @@ that:
 open on the same screen, or one dashboard that refreshes faster than the figures change, cost the
 server one read. The cache is part of the service: in memory, in the process, with no dependency.
 
-| Aspect              | Rule                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live |
-| Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it       |
-| Value               | The finished envelope exactly as it is returned: after truncation, the text cap, both withholding rules and address masking. Deeply frozen, so the one object can be handed to every caller                   |
-| Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                               |
-| Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                 |
-| Stored              | `ok` and `not_available` results                                                                                                                                                                              |
-| Never stored        | A rejection of any kind (`database.unavailable`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed`, an abort), and a `describeConfig()` result with `isReachable: false`           |
-| Not stored          | `not_supported`: it is answered from the capabilities and never reaches a server                                                                                                                              |
-| Concurrent reads    | Identical reads in flight share one server read. The callers that joined it receive the same result with `isCached: true`                                                                                     |
-| `shouldBypassCache` | Skips the lookup, reads the server (or joins an identical read already in flight) and replaces the entry                                                                                                      |
-| Off                 | `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read                                                                                                                          |
-| Shutdown            | The cache is emptied at `OnApplicationShutdown`                                                                                                                                                               |
+| Aspect              | Rule                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live                               |
+| Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it                                     |
+| Value               | The finished result and its `readAt`: after truncation, the text cap, both withholding rules and address masking. Deeply frozen and shared; each caller receives an envelope of its own carrying its `isCached`                             |
+| Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                                                             |
+| Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                                               |
+| Stored              | `ok` and `not_available` results                                                                                                                                                                                                            |
+| Never stored        | A rejection of any kind (`database.unavailable`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed`, an abort), and a `describeConfig()` result with `isReachable: false` or whose admin-access read was rejected |
+| Not stored          | `not_supported`: it is answered from the capabilities and never reaches a server                                                                                                                                                            |
+| Concurrent reads    | Identical reads in flight share one server read. The callers that joined it receive the same result with `isCached: true`                                                                                                                   |
+| `shouldBypassCache` | Skips the lookup, reads the server (or joins an identical read already in flight) and replaces the entry                                                                                                                                    |
+| Off                 | `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read                                                                                                                                                        |
+| Shutdown            | The cache is emptied at `OnApplicationShutdown`                                                                                                                                                                                             |
 
 **Why errors are never stored.** A rejection is a statement about one moment. Replaying
 `database.unavailable` for five seconds after the database came back would tell an operator, during
@@ -2935,11 +2935,12 @@ Each is a number or a text the function cannot tell from a datum, and the cost o
 row without its text. **The check errs toward withholding**, and that direction is not configurable.
 
 **Truncation.** The check runs on the text the adapter returns, which the server already cut at
-`statementTextMaxLength + 1`, and that is sufficient because it is prefix-closed: every "Constant"
-verdict is reached at the first character of the construct (a quote, a digit, a `$`, a comment
-opener), so a constant cut in half still shows its first character, and a text cut inside an
-accepted construct (a quoted identifier, a type modifier, the list marker) ends inside something
-that was accepted up to there. The part of the statement past the cut is not returned and so cannot
+`statementTextMaxLength + 1`, and that is sufficient: every "Constant" verdict is
+reached within the first two characters of the construct (a quote, a digit, a `$`, `.` and a digit,
+a comment opener), so a constant cut after that point is still rejected, and one cut before it
+shows no part of its value. A text cut inside an accepted construct (a quoted identifier, a type
+modifier, the list marker) ends inside something that was accepted up to there, and a text cut
+between the `$` and the digits of a parameter symbol is withheld. The part of the statement past the cut is not returned and so cannot
 disclose anything. The service's own cap (§10.5) shortens the text further and never adds to it, so
 a text the adapter accepted stays accepted. `isTextTruncated` is reported as before.
 
@@ -3515,10 +3516,10 @@ The service proceeds in a fixed order:
 
 What a count is, in each case:
 
-| `hasExactCounts` | A group's `count`                                                                                           | The list                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `true`           | Exact: every address of the group was read, so it is the group's number of sessions at the time of the read | The true largest groups, in the true order                 |
-| `false`          | A floor: addresses of the group may be among those not read. The true number is at least `count`            | May miss a group made only of addresses that were not read |
+| `hasExactCounts` | A group's `count`                                                                                   | The list                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `true`           | Exact for the sessions whose address the admin account can see (§11.4): every such address was read | The true largest groups, in the true order                 |
+| `false`          | A floor: addresses of the group may be among those not read. The true number is at least `count`    | May miss a group made only of addresses that were not read |
 
 `isTruncated` says nothing about the counts: a list cut to `clientLimit` groups with
 `hasExactCounts: true` still shows exact counts for the groups it shows.
@@ -4370,9 +4371,9 @@ carries the English text.
   digits, an identifier containing `$`, a quoted identifier holding a quote, a digit and a doubled
   `""`, `U&"…"`; every type key word with a valid modifier and with an invalid one
   (`numeric(10, x)`, `left(name, 3)`); the list marker exactly, with one character changed, and
-  without a preceding parameter symbol; `--` and `/* */` comments. A second table proves the prefix
-  property: every prefix of every accepted text is accepted, and every text rejected for a
-  construct is rejected when cut one character after that construct begins.
+  without a preceding parameter symbol; `--` and `/* */` comments. A second table proves the cut
+  property: every text rejected for a construct is rejected when cut two or more characters after
+  that construct begins, and a prefix of an accepted text is rejected only when it ends in `$`.
 - Sensitive patterns: each built-in pattern in lower, upper and mixed case; an additional pattern;
   a text one character short of a pattern; every validation rule of `additionalSensitivePatterns` on
   each side of its bound, with an assertion that the rejected entry is absent from `details`.
@@ -4399,29 +4400,29 @@ sentinel as an additional sensitive pattern and asserts that it appears in no ou
 
 Against a real PostgreSQL container, **pinned by digest**, started by the suite (Testcontainers).
 
-| Suite                 | Proves                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                           |
-| Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                      |
-| Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                          |
-| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                               |
-| Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                  |
-| Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                        |
-| Privilege             | A role without `pg_monitor`: `insufficient_privilege`; sessions counted as `unknown`                                                                                                                                                                                                                                                                                                                                  |
-| Admin access          | One role per condition of §11.7 (a superuser, `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one table, `UPDATE` on one column) reports that member `true` and `canWrite: true`; the role of §17.1 reports every member `false`; a catalog larger than a lowered scan limit with no grant reports `null` |
-| Operation text        | On 15: a utility statement with a constant is in the view and is returned with `text: null` / `possible_literal`. On 19: a list of constants of varying length is returned with its marker. On both: a statement with a bound parameter is returned, and a statement with an inline constant never shows the constant. The suite reports the share of texts withheld on its workload                                  |
-| Client addresses      | Sessions from more distinct addresses than a lowered `clientAddressLimit`: `hasExactCounts: false`; from fewer: `true`, and each count equals the sessions opened                                                                                                                                                                                                                                                     |
-| Cache                 | Two identical reads within the lifetime produce one statement in the server's log; a read after it produces a second                                                                                                                                                                                                                                                                                                  |
-| Automatic translation | A real NestJS application with `@bymax-one/nest-core`'s envelope: with the server stopped, a route with no `guard` answers 503 with the code `database.unavailable` inside the envelope, no `details`, and the unexpected-error sink receives the exception with the driver's error on `cause`; a route that throws its own `HttpException` is unchanged                                                              |
-| Read-only role        | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                                                                                                                                                                                                             |
-| Write refusal         | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                                                                                                                                                                                                           |
-| Time limit            | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                                                                                                                                                                                                     |
-| Budget                | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                                                                                                                                                                                               |
-| Injection             | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11                                                                                                                                                                                |
-| Pooler                | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                                                                                                                                                                                                 |
-| Module                | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                                                                                                                                                                                                       |
-| Observability         | The indicator and the metrics through the real `@bymax-one/nest-core` modules and `@prometheus-io/client`; a scrape shows every series                                                                                                                                                                                                                                                                                |
-| Published artifact    | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                                                                                                                                                                                                             |
+| Suite                 | Proves                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                                                |
+| Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                                           |
+| Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                                               |
+| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                                                    |
+| Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                                       |
+| Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                                             |
+| Privilege             | A role without `pg_monitor`: `insufficient_privilege`; sessions counted as `unknown`                                                                                                                                                                                                                                                                                                                                                       |
+| Admin access          | One role per condition of §11.7 (a superuser, `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one table, `UPDATE` on one column) reports that member `true` and `canWrite: true`; the role of §17.1 reports every member `false`; a catalog the suite fills past the scan limit with empty schemas and no grant reports `null` |
+| Operation text        | On 15: a utility statement with a constant is in the view and is returned with `text: null` / `possible_literal`. On 19: a list of constants of varying length is returned with its marker. On both: a statement with a bound parameter is returned, and a statement with an inline constant never shows the constant. The suite reports the share of texts withheld on its workload                                                       |
+| Client addresses      | Sessions from more distinct addresses than a lowered `clientAddressLimit`: `hasExactCounts: false`; from fewer: `true`, and each count equals the sessions opened                                                                                                                                                                                                                                                                          |
+| Cache                 | Two identical reads within the lifetime produce one statement in the server's log; a read after it produces a second                                                                                                                                                                                                                                                                                                                       |
+| Automatic translation | A real NestJS application with `@bymax-one/nest-core`'s envelope: with the server stopped, a route with no `guard` answers 503 with the code `database.unavailable` inside the envelope, no `details`, and the unexpected-error sink receives the exception with the driver's error on `cause`; a route that throws its own `HttpException` is unchanged                                                                                   |
+| Read-only role        | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                                                                                                                                                                                                                                  |
+| Write refusal         | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                                                                                                                                                                                                                                |
+| Time limit            | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                                                                                                                                                                                                                          |
+| Budget                | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                                                                                                                                                                                                                    |
+| Injection             | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11                                                                                                                                                                                                     |
+| Pooler                | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                                                                                                                                                                                                                      |
+| Module                | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                                                                                                                                                                                                                            |
+| Observability         | The indicator and the metrics through the real `@bymax-one/nest-core` modules and `@prometheus-io/client`; a scrape shows every series                                                                                                                                                                                                                                                                                                     |
+| Published artifact    | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                                                                                                                                                                                                                                  |
 
 Mutation testing does not run per pull request; it runs after merge on `main` and in a weekly cold
 run, and before a release.
@@ -4966,10 +4967,10 @@ test in §18.4 that would fail if the statement were false.
 - [ ] A statement matching a built-in or an additional sensitive pattern is returned with `text: null`, `sensitive_pattern` and its figures; no option disables the check or removes a built-in pattern
 - [ ] Every rule of `additionalSensitivePatterns` (§10.2) is refused with `database.invalid_options`, and the refused entry is in no output
 - [ ] No pattern reaches a statement, a bind parameter or the server's log
-- [ ] `hasPostgresConstant` gives the verdict of §11.5 for every construct of its table and satisfies the prefix property; every case of §14.11 behaves as stated
+- [ ] `hasPostgresConstant` gives the verdict of §11.5 for every construct of its table and satisfies the cut property; every case of §14.11 behaves as stated
 - [ ] A text with a constant is returned as `text: null` with `possible_literal`, and its row keeps `id` and every figure; on PostgreSQL 15 a recorded utility statement with a constant is withheld
 - [ ] Every client address in a result is masked; masking precedes grouping
-- [ ] The session read takes at most `clientAddressLimit + 1` addresses in one statement; `hasExactCounts` and `isTruncated` are set as in §13.5, and a count is exact whenever `hasExactCounts` is `true`
+- [ ] The session read takes at most `clientAddressLimit + 1` addresses in one statement; `hasExactCounts` and `isTruncated` are set as in §13.5, and with `hasExactCounts: true` a count is exact for the sessions whose address the admin account can see
 - [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries the eight members
 - [ ] `describeConfig()` has no member that carries the store's name, a host or a role name
 - [ ] Every case of §14.12 holds: a repeated read within `cacheTtlMs` sends no statement and is marked `isCached` with the original `readAt`; a rejection is never stored; the cache never exceeds `MAX_ADMIN_CACHE_ENTRIES` and starts no timer
@@ -5065,7 +5066,7 @@ test in §18.4 that would fail if the statement were false.
 | 025 | The admin service caches finished results in memory, bounded in time and in entries   | Several dashboards cost one read; nothing is cached that a result would not return; no dependency                               |
 | 026 | Rejections are never cached                                                           | A stale outage on the screen built for incidents is worse than a repeated probe                                                 |
 | 027 | The admin account's privileges are read from the server's catalogs and reported       | An over-privileged monitoring role is found by the dashboard, not by an audit                                                   |
-| 028 | Raw client addresses are read up to their own bound, apart from the bound on groups   | A count is exact unless the result says it is a floor                                                                           |
+| 028 | Raw client addresses are read up to their own bound, apart from the bound on groups   | A count of visible sessions is exact unless the result says it is a floor                                                       |
 | 029 | The tally is read and fed through `DatabaseService`                                   | `./observability` and `./admin` need no internal token and no second contract                                                   |
 
 ---
