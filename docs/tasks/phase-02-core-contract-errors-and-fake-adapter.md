@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ the module arrive in phases 3 and 4.
 | 2.3 | Define the adapter contract interfaces                              | ✅ Done | P0       | S    | 2.2        |
 | 2.4 | Implement `validatePoolOptions`                                     | ✅ Done | P0       | M    | 2.2        |
 | 2.5 | Implement `createFakeAdapter`                                       | ✅ Done | P0       | L    | 2.3, 2.4   |
-| 2.6 | Publish the core and `./testing` entry export lists                 | 📋 ToDo | P0       | S    | 2.5        |
+| 2.6 | Publish the core and `./testing` entry export lists                 | ✅ Done | P0       | S    | 2.5        |
 
 > **Compile unit.** `DatabaseConnectionOptions.adapter` (task 2.2) is typed by `IDatabaseAdapter`
 > (task 2.3), so the option file does not compile before the contract file exists. Tasks 2.2 and
@@ -759,7 +759,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.6 — Publish the core and `./testing` entry export lists
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.5
@@ -773,20 +773,20 @@ runtime export lists and type export lists with tests.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts` exports, as §3.3 writes them: `DatabaseException`,
+- [x] `src/server/index.ts` exports, as §3.3 writes them: `DatabaseException`,
       `DATABASE_ERROR_CODES`, `DATABASE_ERROR_MESSAGES`, `type DatabaseErrorCode`, the five constants,
       `validatePoolOptions`, the five option types, `type IDatabaseEvents`, the nine contract types,
       `type DatabaseOutageClassifier`, the seven `./shared` constants and the 24 `./shared` types of
       the core list (AC-05).
-- [ ] `src/server/index.spec.ts` asserts the sorted runtime export list equals the 16 runtime names
+- [x] `src/server/index.spec.ts` asserts the sorted runtime export list equals the 16 runtime names
       now present (AC-05); the module, service and interceptor are added by the tasks that build
       them.
-- [ ] `src/testing/index.ts` exports `createFakeAdapter` and `type FakeAdapterOptions`;
+- [x] `src/testing/index.ts` exports `createFakeAdapter` and `type FakeAdapterOptions`;
       `src/testing/index.spec.ts` asserts the runtime list `['createFakeAdapter']` (AC-05).
-- [ ] Type tests import every type name of both entries by package specifier.
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
+- [x] Type tests import every type name of both entries by package specifier.
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
       built `./testing` bundle imports the core as an external specifier.
-- [ ] `pnpm mutation` on the phase's files reports a 100% score.
+- [x] `pnpm mutation` on the phase's files reports a 100% score.
 
 #### Files to create / modify
 
@@ -905,5 +905,7 @@ Completion Protocol (after the agent reports done):
 - 2.4 ✅ 2026-12-12 — validatePoolOptions: defaults, bounds, min against max and unsupported options, never printing a value
 
 - 2.5 ✅ 2026-12-12 — createFakeAdapter: scriptable in-memory adapter with the lifecycle, bounds and capability gate of the contract
+
+- 2.6 ✅ 2026-12-12 — Core and testing export lists pinned by runtime and type tests; the testing bundle keeps the core external
 
 <!-- entries will be added as tasks complete -->
