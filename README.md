@@ -435,7 +435,7 @@ scrape. `pool` is `application` or `admin`.
 | `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | The most connections the pool may open                                 |
 | `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | Time to obtain a connection. `outcome`: `acquired`, `timeout`, `error` |
 | `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | `connection_opened`, `connection_closed`, `idle_error`                 |
-| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads that reached the server, by outcome                        |
+| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads not answered from the cache, by outcome                    |
 | `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | Admin reads answered from the cache                                    |
 
 ### Readiness
@@ -682,7 +682,7 @@ omits `details`, and the exception with its `cause` goes to your unexpected-erro
 | Modules                 | ESM and CommonJS             | Dual build with types for both                                        |
 
 The platform line is the one `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on. Whether
-the package also keeps a CommonJS build is the one point still open; see the
+the package also keeps a CommonJS build is still open; see the
 [open questions](./docs/technical_specification.md#25-open-questions-and-decisions-for-the-owner).
 
 ---
