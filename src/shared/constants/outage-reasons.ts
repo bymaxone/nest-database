@@ -1,0 +1,28 @@
+/**
+ * The closed set of reasons an error is translated into an outage.
+ *
+ * Layer: shared constants. Imports nothing.
+ */
+
+/**
+ * The closed set `classifyError` returns a member of.
+ *
+ * Authentication failure, a missing database and a permission error are not outage reasons. They
+ * are defects of configuration, and reporting them as "try again later" would hide them.
+ *
+ * The array is frozen: a reason is also a `details.reason` value and a metric label, so no caller
+ * can add a member at run time.
+ */
+export const DATABASE_OUTAGE_REASONS = Object.freeze([
+  'unreachable', // refused, no route, name not resolved
+  'timeout', // connecting or answering took too long
+  'pool_exhausted', // no connection became free within acquireTimeoutMs
+  'connection_lost', // an established connection was cut
+  'server_unavailable', // the server said it is starting up, shutting down or recovering
+  'too_many_connections', // the server refused a new connection for lack of slots
+  'read_only', // a write reached a server that accepts reads only (a failover in progress)
+  'closed' // the pool was used after shutdown began
+] as const)
+
+/** One reason an error is translated into an outage: a member of {@link DATABASE_OUTAGE_REASONS}. */
+export type DatabaseOutageReason = (typeof DATABASE_OUTAGE_REASONS)[number]

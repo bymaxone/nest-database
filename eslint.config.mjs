@@ -168,6 +168,13 @@ export default tseslint.config(
     rules: { 'security/detect-non-literal-fs-filename': 'off' }
   },
 
+  // Type tests compare types with the standard identity helper, whose type parameter appears once
+  // by construction.
+  {
+    files: ['test/types/**/*.ts'],
+    rules: { '@typescript-eslint/no-unnecessary-type-parameters': 'off' }
+  },
+
   // Gate scripts walk the tree they are given, so their file paths are computed by design.
   {
     files: ['scripts/**/*.ts'],

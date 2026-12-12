@@ -1,6 +1,6 @@
 # Phase 1 — shared-types-and-constants
 
-> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P1
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 
 | ID  | Task                                                                            | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 1.1 | Define the closed sets and their union types                                    | 📋 ToDo | P0       | S    | 0.6        |
+| 1.1 | Define the closed sets and their union types                                    | ✅ Done | P0       | S    | 0.6        |
 | 1.2 | Define the error-code catalog                                                   | 📋 ToDo | P0       | XS   | 1.1        |
 | 1.3 | Define the pool, tally, read-model and result types                             | 📋 ToDo | P0       | M    | 1.1        |
 | 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | 📋 ToDo | P0       | S    | 1.2, 1.3   |
@@ -66,7 +66,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 
 ### Task 1.1 — Define the closed sets and their union types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 0.6
@@ -80,17 +80,17 @@ type, plus the two name types `DatabasePoolName` and `DatabaseConnectionName`, u
 
 #### Acceptance criteria
 
-- [ ] The ten arrays hold exactly the members of the specification, in its order:
+- [x] The ten arrays hold exactly the members of the specification, in its order:
       `DATABASE_ENGINES` (§6.2), `DATABASE_OUTAGE_REASONS` (§6.2), `DATABASE_EVENT_NAMES` (§9.3),
       `DATABASE_ACQUIRE_OUTCOMES`, `DATABASE_POOL_EVENT_NAMES`, `DATABASE_ADMIN_READ_NAMES`,
       `DATABASE_ADMIN_READ_OUTCOMES` (§5.4), `SESSION_STATES`, `DATASET_KINDS`,
       `OPERATION_TEXT_WITHHELD_REASONS` (§6.5).
-- [ ] Each array is frozen at run time (`Object.isFrozen` is `true`) and typed as a readonly tuple.
-- [ ] Each union type is derived from its array (`(typeof X)[number]`); `DatabaseEngine` keeps the
+- [x] Each array is frozen at run time (`Object.isFrozen` is `true`) and typed as a readonly tuple.
+- [x] Each union type is derived from its array (`(typeof X)[number]`); `DatabaseEngine` keeps the
       open form of §6.2 (`… | (string & {})`).
-- [ ] `DatabasePoolName` is `'application' | 'admin'`; `DatabaseConnectionName` is a `string` alias
+- [x] `DatabasePoolName` is `'application' | 'admin'`; `DatabaseConnectionName` is a `string` alias
       whose JSDoc states the pattern `^[a-z][a-z0-9_]{0,31}$` of §2.5 (roadmap G9).
-- [ ] Every export and every array member carries JSDoc or the explanatory comment the
+- [x] Every export and every array member carries JSDoc or the explanatory comment the
       specification gives it.
 
 #### Files to create / modify
@@ -593,4 +593,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 1.1 ✅ 2026-12-12 — the ten closed sets, their union types and the two name types, frozen and pinned by tests
