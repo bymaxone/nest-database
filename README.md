@@ -685,8 +685,7 @@ omits `details`, and the exception with its `cause` goes to your unexpected-erro
 | Modules                 | ESM only                     | Types ship as `.d.ts`; Node.js 26 `require()` loads it                |
 
 The platform line is the one `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on. Like
-them, the package is published as ECMAScript modules only; a CommonJS application loads it with
-`require()`, which Node.js 26 supports for an ECMAScript module.
+them, the package is published as ECMAScript modules only.
 
 ---
 
