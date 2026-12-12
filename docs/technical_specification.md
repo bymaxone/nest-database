@@ -150,7 +150,7 @@ writing an adapter, not of redesigning the core.
    library reads no environment variable.
 4. **One pool per budget.** The application's pool and the admin reads never share connections, so
    a dashboard cannot starve request handling.
-5. **Correct lifecycle.** Pools open at module initialisation and close at application shutdown,
+5. **Correct lifecycle.** Pools open at provider construction and close at application shutdown,
    after the HTTP server has stopped, with a time limit.
 6. **One outage error.** Every way a database can be unreachable becomes `database.unavailable`
    (HTTP 503) with a reason from a closed set and the driver's error on `cause`.
@@ -363,7 +363,7 @@ misconfiguration can open. It is a constant (`MAX_DATABASE_CONNECTIONS`), not an
 │   ├── check-size.mjs
 │   ├── check-admin-readonly.mjs            # no writing statement in any admin reader
 │   ├── check-core-driver-free.mjs          # no driver import outside its adapter subpath
-│   └── check-sql-static.mjs                # every statement text is a module-level constant
+│   └── check-sql-static.mjs                # every statement text is static (§10.7)
 ├── src/
 │   ├── server/                             # Subpath '.'  (core)
 │   │   ├── index.ts
@@ -3157,7 +3157,7 @@ and the tests are the same.
    figure it does not report is `false` in `datasetFigures`; a state it cannot tell apart is absent
    from `sessionStates`.
 9. **Implement `IDatabaseAdminReader`** on the admin pool: a row limit and the server-side time
-   limit on every read, the `signal` honoured, every statement or command a module-level constant.
+   limit on every read, the `signal` honoured, every statement or command static (§10.7).
 10. **Return operation text only if the server normalised it** (§15.4). Otherwise return a derived
     shape with no value in it, or `null`.
 11. **Declare engine-specific sections** with ids prefixed by the engine name, export a typed key
@@ -3848,7 +3848,7 @@ would fail if the statement were false.
 - [ ] `forRoot` and `forRootAsync` (factory, class, existing) register one to eight named connections
 - [ ] Every rule of §4.6 is refused with the stated code, and no option value appears in `details`
 - [ ] An adapter with another `contractVersion` is refused with `database.adapter_incompatible`
-- [ ] Pools open at module initialisation and close at application shutdown, after the HTTP server, in reverse order, within `shutdownTimeoutMs`
+- [ ] Pools open at provider construction and close at application shutdown, after the HTTP server, in reverse order, within `shutdownTimeoutMs`
 - [ ] `DatabaseService` implements every method of §5.2 with the stated errors
 - [ ] `guard` rethrows a non-outage error unchanged, by identity
 

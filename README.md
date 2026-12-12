@@ -72,7 +72,7 @@ pnpm add @bymax-one/nest-database   # planned: the package is not published yet
 ### 🏊 Pools and Lifecycle
 
 - 🟡 **Validated options** — A malformed option stops the boot with one typed error that names the option and never echoes its value
-- 🟡 **Managed lifecycle** — Pools open at module initialisation and close at application shutdown, after the HTTP server, within a time limit
+- 🟡 **Managed lifecycle** — Pools open at provider construction and close at application shutdown, after the HTTP server, within a time limit
 - 🟡 **Native handle** — The application injects the driver's own object (a `pg.Pool` for PostgreSQL); nothing is wrapped
 - 🟡 **Two pools per connection** — The admin reads have a small pool of their own and can never take a connection from request handling
 - 🟡 **Named connections** — Up to eight per application, each with its own adapter, addressed by name everywhere
