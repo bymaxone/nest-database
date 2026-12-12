@@ -406,7 +406,7 @@ DELIVERABLES
      envelope run `SLOW_OPERATION_SOURCE`. No row → `{ source: 'pg_stat_statements', state:
      'source_not_installed', version: null, remedy: 'postgres.create_extension' }`. A row → complete
      the probe with the row's `quoted_schema` and run it: success → `state: 'available'`, `version`
-     = `extversion`, `remedy: null`; SQLSTATE `55000` → `source_not_loaded`, remedy
+     = the row's `version` (the statement selects `e.extversion AS version`), `remedy: null`; SQLSTATE `55000` → `source_not_loaded`, remedy
      `postgres.preload_library`; SQLSTATE `42501` → `insufficient_privilege`, remedy
      `postgres.grant_pg_monitor`; keep the version from step 1 in both. Any other error propagates
      unchanged (the service translates it). Errors raised inside the transaction abort it: map them
@@ -452,9 +452,9 @@ DELIVERABLES
      is `null`, and `textWithheldReason` is `null` whenever `text` is set.
    - Rows withheld as `possible_literal` stay `ok` (§14.11); withholding a text never removes a row
      from the ranking.
-   - `since` = `stats_reset` as ISO 8601 (the driver parses `timestamptz` to a `Date`; confirm in
+   - `since` = the row's `since` (`i.stats_reset AS since`) as ISO 8601 (the driver parses `timestamptz` to a `Date`; confirm in
      the installed `pg-types` source and convert with `toISOString()`), or `null`; `evictions` =
-     `dealloc` exact, or `null` when absent.
+     the row's `evictions` (`i.dealloc::text AS evictions`) exact, or `null` when absent.
 
 4. `src/postgres/reads/slow-operation-source.read.spec.ts` and
    `src/postgres/reads/slow-operations.read.spec.ts` — on the `pg` double: every row of the failure

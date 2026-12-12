@@ -613,7 +613,10 @@ DELIVERABLES
    - `queryAdminRole(client: PoolClient): Promise<PostgresAdminRole>` — runs, on a client already
      inside an envelope, statement A (no value), statement B and statement C (each with
      `[POSTGRES_PRIVILEGE_SCAN_LIMIT + 1]`), and folds: from A, `isSuperuser`, `canCreateRole`,
-     `canCreateDatabase`, `canWriteAllData`, `canWriteServerFiles`, `canCreateInDatabase` (a
+     `canCreateDatabase`, `canWriteAllData`, `canWriteServerFiles`, `canCreateInDatabase`, read from the
+     row's fields as statement A aliases them (`is_superuser`, `can_create_role`,
+     `can_create_database`, `can_write_all_data`, `can_write_server_files`,
+     `can_create_in_database`), never from a catalog column name such as `rolsuper` (a
      missing row or a non-boolean value → `null`; a missing predefined role yields `NULL` from the
      server and therefore `null`, U16); from B, `canCreateInSchema` = `foldScan(examined,
      can_create)`; from C, `canWriteTable` = `foldScan(examined, can_write)`, with `examined`
