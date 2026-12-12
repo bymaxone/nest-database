@@ -2577,7 +2577,8 @@ that:
 1. **`pnpm check:admin-readonly`** — every statement text of a reader is a module-level constant,
    or the one audited completion of such a constant (§11.5), checked with its placeholder in place
    (`pnpm check:sql-static` proves there is no other kind), and each constant must begin with
-   `SELECT`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK` and contain none of a denylist of
+   `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK` (a `WITH` statement is
+   checked whole, so a data-modifying common table expression fails) and contain none of a denylist of
    writing or signalling keywords and functions (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `VACUUM`,
    `ANALYZE`, `REINDEX`, `ALTER`, `CREATE`, `DROP`, `GRANT`, `REVOKE`, `COPY`, `CALL`, `DO`,
    `pg_stat_statements_reset`, `pg_stat_reset`, `pg_cancel_backend`, `pg_terminate_backend`,
@@ -2620,8 +2621,8 @@ ask again: it holds no connection.
 
 **Why `not_available` is stored.** It is a fact about the server's setup (an extension that is not
 installed, a privilege that is not granted), it costs the same statements to establish every time,
-and it changes only when an operator changes the server. After such a change the screen is right
-within `cacheTtlMs`, or at once with `shouldBypassCache`.
+and it seldom changes between two reads. After a change the screen is right within `cacheTtlMs`,
+or at once with `shouldBypassCache`.
 
 **How a result says where it came from.** `isCached` is `true` and `readAt` and `durationMs` are
 those of the server read that produced it (§10.4). A dashboard shows the age as the difference
