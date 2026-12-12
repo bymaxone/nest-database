@@ -539,7 +539,7 @@ When integrating `@bymax-one/nest-database` in production, verify each of the fo
 | Time limit          | `statement_timeout` set per read inside its transaction, plus a client deadline                                                                        |
 | Connection budget   | A separate admin pool, 2 connections by default, 5 at most                                                                                             |
 | Statement text      | Returned only when a deterministic check finds no constant in it; capped at 1000 characters; withheld on a built-in or an additional sensitive pattern |
-| Client addresses    | Masked (`203.0.113.x`), masked before grouping; a count is exact unless the result says it is a floor                                                  |
+| Client addresses    | Masked (`203.0.113.x`), masked before grouping; a count of visible sessions is exact unless the result says it is a floor                              |
 | Result cache        | In memory, 5 seconds by default, 128 entries at most; holds finished results only, never a failure                                                     |
 | Over-privilege      | `describeConfig()` reports whether the admin role is a superuser or holds a write privilege                                                            |
 | Credentials         | Never in a result, an error, an event field or a metric; proved by a sentinel test                                                                     |

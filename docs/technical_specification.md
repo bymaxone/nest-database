@@ -792,7 +792,7 @@ export const DATABASE_ADAPTER_CONTRACT_VERSION = 1
 obtained through `getPostgresPoolToken(name?)` (§7.4). Every token is a `Symbol`; every provider
 uses an explicit `@Inject(TOKEN)`, because the build emits no decorator metadata. The one token the
 library does not own is NestJS's `APP_INTERCEPTOR`, under which the core module binds
-`DatabaseOutageInterceptor` (§8.5).
+its global interceptor (§8.5).
 
 ### 4.5 Registration Example
 
@@ -2003,7 +2003,7 @@ succeeds costs one operator in the stream.
 | Any other `HttpException`                                       | Rethrows it, by identity, without inspecting its `cause`: it is a chosen answer |
 | Anything else in which `translateOutage` finds an outage (§8.2) | Throws the `database.unavailable` exception, the original error on `cause`      |
 | Anything else                                                   | Rethrows it, by identity. A defect stays a 500                                  |
-| Any error, with `isOutageTranslationEnabled: false`             | Rethrows it, by identity                                                        |
+| Any error, globally with `isOutageTranslationEnabled: false`    | Rethrows it, by identity                                                        |
 
 A raw driver error, an ORM error that keeps the driver's on `cause`, and an ORM error covered by an
 `outageClassifiers` entry are all "anything else in which an outage is found". The `unavailable`
@@ -2503,7 +2503,7 @@ engine are applied once:
    `database.admin_busy`) passes through; an outage becomes `database.unavailable`; the server's
    time limit becomes `database.read_timeout`; anything else becomes `database.admin_read_failed`
    with the original on `cause` and nothing of it in the response.
-8. **Reuse.** The finished envelope is kept for `cacheTtlMs`, and an identical read in that time is
+8. **Reuse.** The finished result is kept for `cacheTtlMs`, and an identical read in that time is
    answered from it (§10.8). What is kept is the result of steps 3 to 6, never what the adapter
    returned.
 9. **Counting.** Every read ends in one call of `DatabaseService.recordAdminRead` (§5.3) with the
@@ -2578,7 +2578,7 @@ server one read. The cache is part of the service: in memory, in the process, wi
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live                               |
 | Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it                                     |
-| Value               | The finished result and its `readAt`: after truncation, the text cap, both withholding rules and address masking. Deeply frozen and shared; each caller receives an envelope of its own carrying its `isCached`                             |
+| Value               | The finished result with its `readAt` and `durationMs`: after truncation, the text cap, both withholding rules and address masking. Deeply frozen and shared; each caller receives an envelope of its own carrying its `isCached`           |
 | Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                                                             |
 | Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                                               |
 | Stored              | `ok` and `not_available` results                                                                                                                                                                                                            |
@@ -2881,7 +2881,8 @@ behaviour differs.) Utility commands add a second case that depends on the serve
 in the view with its constant.
 
 The adapter therefore does not ask which case it is in. It applies one pure function,
-`hasPostgresConstant(text)`, to the text it is about to return, and returns the text only when the
+`hasPostgresConstant(text, isCut)`, to the text it is about to return and whether the server cut
+it, and returns the text only when the
 function answers `false`. There is no version switch and no special case for utility commands: a
 text is judged by what it contains.
 
@@ -2909,12 +2910,12 @@ Two constructs that contain digits or a comment are accepted, each recognised ex
   `bpchar`, `nchar`, `numeric`, `decimal`, `dec`, `float`, `bit`, `varbit`, `time`, `timetz`,
   `timestamp`, `timestamptz` and `interval` (compared without regard to case), optional white
   space, and `(`, a list made only of unsigned decimal integers, commas and white space, up to the
-  closing `)` or the end of the text, is a length or a precision: `varchar(255)`, `numeric(10, 2)`,
+  closing `)`, is a length or a precision: `varchar(255)`, `numeric(10, 2)`,
   `timestamp(3)`. It describes a column type and holds no row value. Anything else inside the
   parentheses makes the first digit a constant.
 - **The list marker.** Versions 18 and 19 show a list of constants of varying length as one
   parameter symbol followed by "a commented-out list indicator", for example `IN ($1 /*, ... */)`.
-  The exact character sequence `/*, ... */` (or, at the end of a cut text, a prefix of it),
+  The exact character sequence `/*, ... */`,
   preceded by a parameter symbol and optional white space, is accepted. Every other comment is a
   constant: a comment can hold anything an application wrote into it, and whether the extension
   keeps the comments of the original statement in the representative text is not documented
@@ -2935,14 +2936,14 @@ Each is a number or a text the function cannot tell from a datum, and the cost o
 row without its text. **The check errs toward withholding**, and that direction is not configurable.
 
 **Truncation.** The check runs on the text the adapter returns, which the server already cut at
-`statementTextMaxLength + 1`, and that is sufficient: every "Constant" verdict is
-reached within the first two characters of the construct (a quote, a digit, a `$`, `.` and a digit,
-a comment opener), so a constant cut after that point is still rejected, and one cut before it
-shows no part of its value. A text cut inside an accepted construct (a quoted identifier, a type
-modifier, the list marker) ends inside something that was accepted up to there, and a text cut
-between the `$` and the digits of a parameter symbol is withheld. The part of the statement past the cut is not returned and so cannot
-disclose anything. The service's own cap (§10.5) shortens the text further and never adds to it, so
-a text the adapter accepted stays accepted. `isTextTruncated` is reported as before.
+`statementTextMaxLength + 1`, so its last construct may be incomplete. A cut text (`isTextTruncated`) is a Constant when it ends in a `$`, in a parameter
+symbol, inside a type modifier, or inside the list marker: the check cannot
+tell how that construct ends. Every other "Constant" verdict is reached within the first two
+characters of its construct (a quote, a digit, `.` and a digit, a comment opener), so a constant
+cut after that point is still rejected and one cut before it shows no part of its value. A text
+cut inside a quoted identifier ends inside a name. The part of the statement past the cut is not
+returned and so cannot disclose anything. The service's own cap (§10.5) shortens the text further
+and never adds to it, so it shows only what the adapter accepted. `isTextTruncated` is reported as before.
 
 **Step 3 — since when.** (Columns present in every supported version.)
 
@@ -3380,7 +3381,7 @@ default English messages, none of which interpolates a value.
 | T13 | **Metric cardinality explosion**                                                                      | Connection names are validated and at most eight; every other label is a closed set (§9.2)                                                                                                                                                                                                                      |
 | T14 | **A tenant sees platform-wide statistics**                                                            | The reads are platform-wide by nature and documented as operator-only (§13.6)                                                                                                                                                                                                                                   |
 | T15 | **A third-party adapter breaks a guarantee**                                                          | The core re-applies the row limit, the text cap, the sensitive patterns, the masking and the deadline to whatever an adapter returns (§10.5); the conformance kit checks the rest, the constant check included (§16.2)                                                                                          |
-| T16 | **The cache serves a result to someone who should not see it, or keeps what a result would not show** | The cache holds finished envelopes only, after masking and withholding; the surface is operator-only and no result varies by caller (§10.8); it is bounded in entries and in time and lives in the process                                                                                                      |
+| T16 | **The cache serves a result to someone who should not see it, or keeps what a result would not show** | The cache holds finished results only, after masking and withholding; the surface is operator-only and no result varies by caller (§10.8); it is bounded in entries and in time and lives in the process                                                                                                        |
 | T17 | **A stale result hides an incident**                                                                  | A rejection is never cached; every result carries `readAt` and `isCached`; the lifetime is at most 60 seconds and 5 by default; `shouldBypassCache` reads now (§10.8)                                                                                                                                           |
 | T18 | **An application-supplied pattern becomes an injection or a denial of service**                       | A pattern is a literal substring compared in the process against text already returned; it is never sent to a server, never compiled as a regular expression, and is bounded in count and length (§13.4)                                                                                                        |
 | T19 | **The monitoring role is over-privileged and nobody notices**                                         | `describeConfig().adminAccess` and `postgres.server.adminRole` report it from the server's own catalogs (§11.7); the read grants and changes nothing                                                                                                                                                            |
@@ -3432,7 +3433,7 @@ the function finds no constant. The function for PostgreSQL, what it accepts and
 a cut text needs no special treatment, are specified in §11.5. Its properties are part of the
 contract for every adapter (§6.7, rule 11):
 
-- it is a pure function of the returned text: no server round trip, no state, no configuration;
+- it is a pure function of the returned text and of whether it was cut: no server round trip, no state, no configuration;
 - it runs in time linear in the length of the text, which the cap bounds;
 - it errs toward withholding: a construct it cannot classify is a constant;
 - it has no switch. No option disables it, and a server version does not exempt a text from it.
@@ -3518,7 +3519,7 @@ What a count is, in each case:
 
 | `hasExactCounts` | A group's `count`                                                                                   | The list                                                   |
 | ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `true`           | Exact for the sessions whose address the admin account can see (§11.4): every such address was read | The true largest groups, in the true order                 |
+| `true`           | Exact for the sessions whose address the admin account can see (§11.4): every such address was read | The largest visible groups, in true order                  |
 | `false`          | A floor: addresses of the group may be among those not read. The true number is at least `count`    | May miss a group made only of addresses that were not read |
 
 `isTruncated` says nothing about the counts: a list cut to `clientLimit` groups with
@@ -3738,7 +3739,7 @@ option because it needs none.
 | `shouldBypassCache: true`                                                  | A server read; the entry is replaced                                                        |
 | `cacheTtlMs: 0`                                                            | Every call is a server read; `isCached` is always `false`                                   |
 | The 129th distinct read                                                    | The entry with the oldest `readAt` is dropped                                               |
-| A caller mutates a returned envelope                                       | It cannot: a cached envelope is deeply frozen                                               |
+| A caller mutates a returned result                                         | It cannot: a cached result is deeply frozen                                                 |
 | `describeConfig()` while the server is down                                | `isReachable: false`, not stored                                                            |
 | The application shuts down                                                 | The cache is emptied; a read after that rejects with `database.not_ready`                   |
 
@@ -3754,7 +3755,7 @@ option because it needs none.
 | An authentication guard's session lookup fails with `ECONNREFUSED`                 | Not translated by the interceptor (a guard runs before it); translated if it used `guard` |
 | Two connections on one engine, and a handler's query on the second one fails       | 503 `database.unavailable`; `details.connection` is absent                                |
 | One connection                                                                     | `details.connection` names it                                                             |
-| `isOutageTranslationEnabled: false`                                                | The interceptor passes every error through; `guard` still translates                      |
+| `isOutageTranslationEnabled: false`                                                | The global interceptor passes every error through; `guard` still translates               |
 | A handler returns an `Observable` that errors with an outage                       | Translated the same way                                                                   |
 | The handler succeeds                                                               | The result is passed through, unchanged                                                   |
 
@@ -4372,8 +4373,9 @@ carries the English text.
   `""`, `U&"…"`; every type key word with a valid modifier and with an invalid one
   (`numeric(10, x)`, `left(name, 3)`); the list marker exactly, with one character changed, and
   without a preceding parameter symbol; `--` and `/* */` comments. A second table proves the cut
-  property: every text rejected for a construct is rejected when cut two or more characters after
-  that construct begins, and a prefix of an accepted text is rejected only when it ends in `$`.
+  property on texts marked as cut: one ending in a `$`, in a parameter symbol, inside a type
+  modifier, or inside the list marker is rejected, and every text rejected for
+  another construct is rejected when cut two or more characters after that construct begins.
 - Sensitive patterns: each built-in pattern in lower, upper and mixed case; an additional pattern;
   a text one character short of a pattern; every validation rule of `additionalSensitivePatterns` on
   each side of its bound, with an assertion that the rejected entry is absent from `details`.
@@ -4867,7 +4869,7 @@ the slow-operation source states. All of them are stated in the body of the docu
 | D24 | **Owner, Q4.** The admin pool opens at most 2 connections by default, and at most 5 (§2.4, §7.2)                                                                                                                                                            | A default of 1: a dashboard issues several reads per refresh, and with one connection the slowest read delays the rest                                                                                                                                                                         |
 | D25 | **Owner, Q5.** An exhausted application pool fails readiness (§9.1)                                                                                                                                                                                         | Probing on a reserved connection: readiness would stay green while requests cannot get a connection                                                                                                                                                                                            |
 | D26 | **Owner, Q6.** One `./observability` subpath for readiness and metrics (§9)                                                                                                                                                                                 | `./metrics` and `./observability` as in `@bymax-one/nest-cache`: that split has a history there and nothing to stay compatible with here                                                                                                                                                       |
-| D27 | **Owner, Q7.** Outage translation is automatic for every route handler: the core registers `DatabaseOutageInterceptor` under `APP_INTERCEPTOR`, on by default, and `rxjs` is a required peer (§8.5)                                                         | Shipping `guard` alone: every application would write the same catch. An exception filter: exactly one filter answers a request, and it would compete with the envelope filter of `@bymax-one/nest-core`. A separate subpath: "automatic" would then begin with a line of wiring               |
+| D27 | **Owner, Q7.** Outage translation is automatic for every route handler: the core registers its interceptor under `APP_INTERCEPTOR`, on by default, and `rxjs` is a required peer (§8.5)                                                                     | Shipping `guard` alone: every application would write the same catch. An exception filter: exactly one filter answers a request, and it would compete with the envelope filter of `@bymax-one/nest-core`. A separate subpath: "automatic" would then begin with a line of wiring               |
 | D28 | **Owner, Q8.** Sensitive-pattern withholding is on by default and cannot be turned off; the application extends the list with `additionalSensitivePatterns` (at most 50 literal strings of 3 to 64 units) and cannot shorten it (§13.4)                     | A fixed list: an application's own sensitive column names would stay visible. Regular expressions: a pattern could backtrack and could not be reviewed at a glance. An option to disable: the default would stop being a guarantee                                                             |
 | D29 | **Owner, Q9.** `describeConfig()` never reports the name of the store (§10.4)                                                                                                                                                                               | Reporting it: `StoreSize.store` already returns it to an operator who asks for the size, and a configuration read is fetched far more often                                                                                                                                                    |
 | D30 | **Owner, Q10.** The planned MongoDB dataset read is a bounded scan that reports `isTruncated` (§15.4)                                                                                                                                                       | `not_supported`: the dashboard's main list would be empty on that engine although a truthful, bounded answer exists                                                                                                                                                                            |
@@ -4933,7 +4935,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] Pools open at provider construction and close at application shutdown, after the HTTP server, in reverse order, within `shutdownTimeoutMs`
 - [ ] `DatabaseService` implements every method of §5.2 with the stated errors
 - [ ] `guard` rethrows a non-outage error unchanged, by identity
-- [ ] `DatabaseOutageInterceptor` is bound under `APP_INTERCEPTOR` by the core module, with explicit `@Inject` tokens and no request scope; an application that registers nothing gets a 503 `database.unavailable` from a route handler whose query fails with an outage
+- [ ] The core module binds a factory under `APP_INTERCEPTOR`, with explicit `@Inject` tokens and no request scope, that returns `DatabaseOutageInterceptor` unless translation is disabled; an application that registers nothing gets a 503 `database.unavailable` from a route handler whose query fails with an outage
 - [ ] Every row of the table of §8.5 and every case of §14.13 behaves as stated; a `DatabaseException` and any other `HttpException` pass through by identity
 - [ ] Through the envelope filter of `@bymax-one/nest-core` the response carries the code `database.unavailable` once, and the unexpected-error sink receives the driver's error on `cause`
 - [ ] `isOutageTranslationEnabled: false` makes the global interceptor a pass-through
@@ -4974,7 +4976,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries the eight members
 - [ ] `describeConfig()` has no member that carries the store's name, a host or a role name
 - [ ] Every case of §14.12 holds: a repeated read within `cacheTtlMs` sends no statement and is marked `isCached` with the original `readAt`; a rejection is never stored; the cache never exceeds `MAX_ADMIN_CACHE_ENTRIES` and starts no timer
-- [ ] The cache holds finished envelopes only: no raw address and no withheld text is reachable through it
+- [ ] The cache holds finished results only: no raw address and no withheld text is reachable through it
 - [ ] `pnpm check:admin-readonly` and `pnpm check:sql-static` exist and fail on a planted violation
 - [ ] The whole admin API passes under a role that cannot write, and a planted write is refused by the server
 

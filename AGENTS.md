@@ -60,7 +60,7 @@ zero-runtime-dependency package on NestJS 12 and Node.js 26.
 - Capabilities are static: describing them needs no connection and cannot fail.
 - No embedded logger: diagnostics go through the `events.onEvent` callback.
 - Outage translation is automatic for route handlers: the core binds
-  `DatabaseOutageInterceptor` under `APP_INTERCEPTOR`. It rethrows and never renders a response;
+  its interceptor under `APP_INTERCEPTOR`. It rethrows and never renders a response;
   the library ships no exception filter. `guard()` covers code outside interceptors.
 
 ## 4. Security Specification
