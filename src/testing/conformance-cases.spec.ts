@@ -26,7 +26,14 @@ const CATALOGUE_IDS: readonly string[] = [
   'pool.limit-respected',
   'pool.exhausted-classified',
   'pool.acquire-observed',
-  'pool.unsupported-option-refused'
+  'pool.unsupported-option-refused',
+  'outage.classify-never-throws',
+  'outage.unreachable-ping',
+  'outage.server-stopped-held-connection',
+  'outage.server-stopped-idle-connections',
+  'outage.server-error-not-outage',
+  'outage.recovers-after-restart',
+  'capabilities.static-and-prefixed'
 ]
 
 /** What an id looks like: a group, a dot and a kebab-case name. */

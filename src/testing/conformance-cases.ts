@@ -12,7 +12,9 @@
  * }
  * ```
  */
+import { CAPABILITIES_CASES } from './cases/capabilities-cases'
 import { LIFECYCLE_CASES } from './cases/lifecycle-cases'
+import { OUTAGE_CASES } from './cases/outage-cases'
 import { POOL_CASES } from './cases/pool-cases'
 
 import type { AdapterConformanceCase } from './conformance-types'
@@ -28,5 +30,7 @@ export type { AdapterConformanceCase, AdapterConformanceHarness } from './confor
  */
 export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Object.freeze([
   ...LIFECYCLE_CASES,
-  ...POOL_CASES
+  ...POOL_CASES,
+  ...OUTAGE_CASES,
+  ...CAPABILITIES_CASES
 ])

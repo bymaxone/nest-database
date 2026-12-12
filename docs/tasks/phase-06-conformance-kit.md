@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ against real containers in phase 15.
 | --- | ------------------------------------------------------------------------ | ------- | -------- | ---- | ------------- |
 | 6.1 | Define the harness, the case shape and the case registry                 | ✅ Done | P0       | S    | 2.6           |
 | 6.2 | Write the lifecycle and pool cases                                       | ✅ Done | P0       | M    | 6.1           |
-| 6.3 | Write the outage and capabilities cases                                  | 📋 ToDo | P0       | M    | 6.1           |
+| 6.3 | Write the outage and capabilities cases                                  | ✅ Done | P0       | M    | 6.1           |
 | 6.4 | Write the admin budget, admin read and read-only cases                   | 📋 ToDo | P0       | L    | 6.1           |
 | 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | 📋 ToDo | P0       | M    | 6.2, 6.3, 6.4 |
 
@@ -399,7 +399,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.3 — Write the outage and capabilities cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.1
@@ -413,19 +413,19 @@ an outage, recovery after a restart, and static, engine-prefixed capabilities.
 
 #### Acceptance criteria
 
-- [ ] Cases 12 to 18 of the case catalogue exist with their ids, in order, in
+- [x] Cases 12 to 18 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES` (AC-54).
-- [ ] `outage.classify-never-throws` covers `null`, `undefined`, a string, a number, `{}`, a frozen
+- [x] `outage.classify-never-throws` covers `null`, `undefined`, a string, a number, `{}`, a frozen
       object, an object with a throwing getter and a Proxy that throws on every trap, before `open`
       and after.
-- [ ] `outage.server-stopped-idle-connections` fails when an `uncaughtException` or
+- [x] `outage.server-stopped-idle-connections` fails when an `uncaughtException` or
       `unhandledRejection` fires during the case, and restores the process listeners afterwards.
-- [ ] `outage.server-error-not-outage` runs a read whose capability is `true` with a 1 ms time
+- [x] `outage.server-error-not-outage` runs a read whose capability is `true` with a 1 ms time
       limit and asserts that a rejection classifies as `null` (roadmap G37); with no such read, or
       when the read resolves, it passes without a verdict. It never pings, because a ping timeout
       classifies as `timeout` (roadmap G49).
-- [ ] Every case that stops the server starts it again in `finally`.
-- [ ] Each case passes on the conformant scripted harness and fails on a scripted adapter that
+- [x] Every case that stops the server starts it again in `finally`.
+- [x] Each case passes on the conformant scripted harness and fails on a scripted adapter that
       breaks its rule.
 
 #### Files to create / modify
@@ -834,3 +834,4 @@ Completion Protocol (after the agent reports done):
 
 - 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
 - 6.2 ✅ 2026-12-12 — added the six lifecycle cases and the five pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
+- 6.3 ✅ 2026-12-12 — added the six outage cases and the capabilities case, with every server a case stops started again in finally and every wait bounded
