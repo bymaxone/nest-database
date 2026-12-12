@@ -12,15 +12,15 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 3 / 19 phases done (16%) · **Tasks done**: 20 / 86
+**Overall progress**: 🔄 4 / 19 phases done (21%) · **Tasks done**: 24 / 86
 
 | ID  | Phase file                                                                                                                             | Status    | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- |
 | P0  | [phase-00-scaffold-and-gates.md](./phase-00-scaffold-and-gates.md)                                                                     | ✅ Done   | 6/6      | L    |
 | P1  | [phase-01-shared-types-and-constants.md](./phase-01-shared-types-and-constants.md)                                                     | ✅ Done   | 4/4      | S    |
 | P2  | [phase-02-core-contract-errors-and-fake-adapter.md](./phase-02-core-contract-errors-and-fake-adapter.md)                               | ✅ Done   | 6/6      | L    |
-| P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | 👀 Review | 4/4      | M    |
-| P4  | [phase-04-database-service-and-module.md](./phase-04-database-service-and-module.md)                                                   | 📋 ToDo   | 0/4      | L    |
+| P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | ✅ Done   | 4/4      | M    |
+| P4  | [phase-04-database-service-and-module.md](./phase-04-database-service-and-module.md)                                                   | 👀 Review | 4/4      | L    |
 | P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | 📋 ToDo   | 0/3      | M    |
 | P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | 📋 ToDo   | 0/5      | L    |
 | P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | 📋 ToDo   | 0/6      | L    |

@@ -15,7 +15,9 @@ const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: '.',
-  roots: ['<rootDir>/src', '<rootDir>/scripts/__tests__'],
+  // `test/support` holds the helpers the specs import. It is a root so that the mutation runner,
+  // which selects the specs related to a mutated file, follows an import through a helper.
+  roots: ['<rootDir>/src', '<rootDir>/scripts/__tests__', '<rootDir>/test/support'],
   testMatch: ['**/*.spec.ts'],
   moduleFileExtensions: ['ts', 'mjs', 'js', 'json'],
   // The package specifiers resolve to the sources, so a spec imports the library the way a

@@ -1,6 +1,6 @@
 # Phase 4 — database-service-and-module
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P4
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -61,10 +61,10 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 
 | ID  | Task                                                                   | Status  | Priority | Size | Depends on |
 | --- | ---------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 4.1 | Implement outage classification and translation                        | 📋 ToDo | P0       | M    | 3.4        |
-| 4.2 | Implement `DatabaseService`                                            | 📋 ToDo | P0       | L    | 4.1        |
-| 4.3 | Implement `BymaxDatabaseModule`                                        | 📋 ToDo | P0       | L    | 4.2        |
-| 4.4 | Complete the core entry and integrate the module with the fake adapter | 📋 ToDo | P0       | S    | 4.3        |
+| 4.1 | Implement outage classification and translation                        | ✅ Done | P0       | M    | 3.4        |
+| 4.2 | Implement `DatabaseService`                                            | ✅ Done | P0       | L    | 4.1        |
+| 4.3 | Implement `BymaxDatabaseModule`                                        | ✅ Done | P0       | L    | 4.2        |
+| 4.4 | Complete the core entry and integrate the module with the fake adapter | ✅ Done | P0       | S    | 4.3        |
 
 ---
 
@@ -72,7 +72,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 
 ### Task 4.1 — Implement outage classification and translation
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 3.4
@@ -88,25 +88,25 @@ exception is built.
 
 #### Acceptance criteria
 
-- [ ] A `DatabaseException` with the code `database.unavailable` is returned as is, by identity;
+- [x] A `DatabaseException` with the code `database.unavailable` is returned as is, by identity;
       any other `DatabaseException` yields `null` (§8.2 step 1).
-- [ ] The walk visits `error`, then `error.cause`, at most 8 links in total, and stops at a value
+- [x] The walk visits `error`, then `error.cause`, at most 8 links in total, and stops at a value
       already visited; a cycle of two objects terminates (§8.2 step 2).
-- [ ] For each link the connection's classifiers are asked in order, then the adapter's
+- [x] For each link the connection's classifiers are asked in order, then the adapter's
       `classifyError`; a classifier that throws is treated as answering "no" (§8.2 step 3). A
       classifier that returns a value outside `DATABASE_OUTAGE_REASONS` is also treated as "no",
       so that `details.reason` and the event's `reason` stay members of the closed set (§6.2,
       §12.1); this second rule is the phase-local reading R4-a, not a step of §8.2.
-- [ ] The built exception is
+- [x] The built exception is
       `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection, reason }, undefined, { cause: error })`
       and its `cause` is the original value by identity (§8.2 step 4).
-- [ ] Across connections, one recognising connection is named in `details.connection`; with
+- [x] Across connections, one recognising connection is named in `details.connection`; with
       several, the reason is the first found in declaration order and `details.connection` is
       absent (§8.2).
-- [ ] Building a new outage exception emits `unavailable` exactly once with `connection` and
+- [x] Building a new outage exception emits `unavailable` exactly once with `connection` and
       `engine` (absent when unattributed), `reason` and `error`; returning an existing exception
       emits nothing; deciding without building emits nothing (§8.5, §9.3).
-- [ ] The boot ping of the registry uses this rule: a boot failure that classifies stops the boot
+- [x] The boot ping of the registry uses this rule: a boot failure that classifies stops the boot
       with `database.unavailable` naming the connection; any other failure is rethrown unchanged
       (roadmap reading G14).
 
@@ -237,7 +237,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.2 — Implement `DatabaseService`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 4.1
@@ -250,24 +250,24 @@ signatures, defaults and errors of §5.3, on top of the registry, the tally and 
 
 #### Acceptance criteria
 
-- [ ] Every method of §5.2 exists with the signature, JSDoc and errors of §5.3 (AC-11).
-- [ ] An omitted name resolves to `default`; an unknown name, or an omitted name when no
+- [x] Every method of §5.2 exists with the signature, JSDoc and errors of §5.3 (AC-11).
+- [x] An omitted name resolves to `default`; an unknown name, or an omitted name when no
       connection is named `default`, throws `database.connection_not_found` (§2.5).
-- [ ] `handle()` throws `database.not_ready` with `reason: 'not_open'` before the connection opened
+- [x] `handle()` throws `database.not_ready` with `reason: 'not_open'` before the connection opened
       and `reason: 'closed'` after shutdown began (§6.6, §14.9).
-- [ ] `ping` refuses a `timeoutMs` outside 100 to 60000 with `database.invalid_query`, defaults to
+- [x] `ping` refuses a `timeoutMs` outside 100 to 60000 with `database.invalid_query`, defaults to
       2000, rejects an outage with `database.unavailable` carrying the driver's error on `cause`, and
       clears its deadline timer on every path; `isHealthy` resolves `false` where `ping` rejects and
       still throws on a bad argument.
-- [ ] `guard` calls `work` exactly once, returns what it resolved, translates an outage, and
+- [x] `guard` calls `work` exactly once, returns what it resolved, translates an outage, and
       rethrows any other error unchanged, by identity (AC-12).
-- [ ] `translateOutage` follows §8.2 across connections and never throws.
-- [ ] `tallySnapshot` is frozen, complete from zero and not updated after it is returned;
+- [x] `translateOutage` follows §8.2 across connections and never throws.
+- [x] `tallySnapshot` is frozen, complete from zero and not updated after it is returned;
       `recordAdminRead` refuses a `read` or `outcome` outside its closed set with
       `database.invalid_query` and an unknown connection with `database.connection_not_found`; an
       observation with `isCached: true` adds to `adminCacheHits` only; `observeAcquisitions`
       absorbs a throwing listener and its remover is idempotent (AC-17).
-- [ ] The service has no method that runs a query (§5.1).
+- [x] The service has no method that runs a query (§5.1).
 
 #### Files to create / modify
 
@@ -410,7 +410,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.3 — Implement `BymaxDatabaseModule`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 4.2
@@ -425,19 +425,19 @@ registration, the providers of the registry, `DatabaseService` and the two token
 
 #### Acceptance criteria
 
-- [ ] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register
+- [x] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register
       one and eight connections on the fake adapter; nine are refused with
       `database.invalid_options` (AC-07).
-- [ ] `forRoot` validates when it is called, before any provider exists; `forRootAsync` validates
+- [x] `forRoot` validates when it is called, before any provider exists; `forRootAsync` validates
       when the factory resolves, before any adapter's `open` runs (§2.3 step 1).
-- [ ] The module is global by default; `isGlobal: false` makes `DatabaseService` invisible to a
+- [x] The module is global by default; `isGlobal: false` makes `DatabaseService` invisible to a
       module that does not import it; for `forRootAsync` the flag is read at the call site (§4.1,
       §4.2).
-- [ ] Pools open while providers are constructed, in declaration order; the boot ping runs at
+- [x] Pools open while providers are constructed, in declaration order; the boot ping runs at
       `OnModuleInit` for every connection without `isLazy`; pools close at
       `OnApplicationShutdown`, after the HTTP server has stopped, in reverse order, within
       `shutdownTimeoutMs` (AC-10).
-- [ ] `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are exported by the
+- [x] `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are exported by the
       module; every provider uses explicit tokens and none is request-scoped.
 
 #### Files to create / modify
@@ -555,7 +555,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.4 — Complete the core entry and integrate the module with the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 4.3
@@ -569,16 +569,16 @@ specifier only, the fake adapter, the usage of §5.5.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts` exports everything §3.3 lists for the core except
+- [x] `src/server/index.ts` exports everything §3.3 lists for the core except
       `DatabaseOutageInterceptor`, which task 5.1 adds, and nothing else (AC-05).
-- [ ] `src/server/index.spec.ts` asserts the exact runtime export list, sorted, and that every
+- [x] `src/server/index.spec.ts` asserts the exact runtime export list, sorted, and that every
       exported symbol, value or type, has a JSDoc comment on its declaration.
-- [ ] A consumer-style test imports only `@bymax-one/nest-database` and
+- [x] A consumer-style test imports only `@bymax-one/nest-database` and
       `@bymax-one/nest-database/testing`, registers two connections, injects `DatabaseService`,
       reads a handle, pings, translates an outage with `guard`, and shuts down cleanly.
-- [ ] `pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free` pass with the
+- [x] `pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free` pass with the
       new exports.
-- [ ] `pnpm mutation` reports 100% on the files of this phase.
+- [x] `pnpm mutation` reports 100% on the files of this phase.
 
 #### Files to create / modify
 
@@ -671,4 +671,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
+- 4.2 ✅ 2026-12-12 — DatabaseService with name resolution, handle, ping with its own deadline, outage methods, tally snapshot, admin-read recording and acquisition listeners.
+- 4.3 ✅ 2026-12-12 — BymaxDatabaseModule on ConfigurableModuleBuilder: forRoot and forRootAsync (factory, class, existing), isGlobal through setExtras, option validation before any adapter opens, boot ping at OnModuleInit and reverse close at OnApplicationShutdown.
+- 4.4 ✅ 2026-12-12 — Core entry exports the module and the service; export surface and JSDoc asserted; consumer-style integration test on the fake adapter.

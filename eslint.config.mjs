@@ -96,6 +96,8 @@ export default tseslint.config(
         }
       ],
       '@typescript-eslint/no-non-null-assertion': 'error',
+      // A NestJS module is an empty class carrying its metadata in a decorator.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/consistent-type-imports': [
@@ -133,6 +135,13 @@ export default tseslint.config(
       'import-x/no-cycle': 'error',
       'import-x/no-self-import': 'error'
     }
+  },
+
+  // The specification fixes `handle<THandle = unknown>(name?): THandle`: the type parameter is the
+  // caller's claim about what the adapter's handle is, so it cannot appear twice.
+  {
+    files: ['src/server/services/database.service.ts'],
+    rules: { '@typescript-eslint/no-unnecessary-type-parameters': 'off' }
   },
 
   // The library reads no environment variable: everything comes through the module options.
