@@ -1678,7 +1678,7 @@ can be checked mechanically; the rest are review rules (§16.4).
     documented events, or it is `null`.
 11. **No operation text that is not proved free of constants.** A source that normalises is not
     taken on trust: the adapter checks the text it is about to return with a deterministic function
-    over that text, written for the engine's own syntax, and returns it only when the check finds no
+    over that text and whether it was cut, written for the engine's own syntax, and returns it only when the check finds no
     constant. A text that fails, or that the engine never normalised, is returned as `null` with
     `textWithheldReason: 'possible_literal'` (or as a shape the adapter derives with no value in
     it). The check errs toward withholding (§13.4).
@@ -2884,7 +2884,7 @@ The adapter therefore does not ask which case it is in. It applies one pure func
 `hasPostgresConstant(text, isCut)`, to the text it is about to return and whether the server cut
 it, and returns the text only when the
 function answers `false`. There is no version switch and no special case for utility commands: a
-text is judged by what it contains.
+text is judged by what it contains and by whether it was cut.
 
 The function is a single left-to-right pass over the text, in time linear in its length, with no
 backtracking and no regular expression. At each position:
@@ -2902,7 +2902,7 @@ backtracking and no regular expression. At each position:
 | Any other character (an operator, a parenthesis, a comma, a semicolon, a colon)                | Punctuation                                                              | Accepted |
 
 The function answers `true` at the first position marked "Constant" and `false` when it reaches the
-end of the text.
+end of the text, except for the endings of a cut text named under "Truncation" below.
 
 Two constructs that contain digits or a comment are accepted, each recognised exactly:
 
@@ -2939,7 +2939,7 @@ row without its text. **The check errs toward withholding**, and that direction 
 `statementTextMaxLength + 1`, so its last construct may be incomplete. A cut text (`isTextTruncated`) is a Constant when it ends in a `$`, in a parameter
 symbol, inside a type modifier, or inside the list marker: the check cannot
 tell how that construct ends. Every other "Constant" verdict is reached within the first two
-characters of its construct (a quote, a digit, `.` and a digit, a comment opener), so a constant
+characters of its construct (a quote, a digit, `.` and a digit, a `$` that opens a dollar-quoted string, a comment opener), so a constant
 cut after that point is still rejected and one cut before it shows no part of its value. A text
 cut inside a quoted identifier ends inside a name. The part of the statement past the cut is not
 returned and so cannot disclose anything. The service's own cap (§10.5) shortens the text further
@@ -3429,8 +3429,8 @@ on trust. For PostgreSQL the documentation says in so many words that a text on 
 can be applied "may be observed with constant values", and before version 16 a utility command's
 constants were not replaced at all (§11.5). So the adapter checks the text it is about to return
 with a deterministic, pure function written for its engine's syntax, and returns the text only when
-the function finds no constant. The function for PostgreSQL, what it accepts and rejects, and why
-a cut text needs no special treatment, are specified in §11.5. Its properties are part of the
+the function finds no constant. The function for PostgreSQL, what it accepts and rejects, and how
+it treats a cut text, are specified in §11.5. Its properties are part of the
 contract for every adapter (§6.7, rule 11):
 
 - it is a pure function of the returned text and of whether it was cut: no server round trip, no state, no configuration;
@@ -3704,24 +3704,24 @@ option because it needs none.
 
 ### 14.11 Operation Text
 
-| Case                                                                          | Behaviour                                                                          |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                           |
-| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                             |
-| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | Returned: type modifiers                                                           |
-| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                             |
-| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                   |
-| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                   |
-| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                   |
-| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                   |
-| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                    |
-| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                  |
-| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                  |
-| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`                                  |
-| A text whose only constant lies beyond the cap                                | Returned, cut at the cap: what is returned holds no constant                       |
-| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character is before the cut |
-| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`             |
-| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                    |
+| Case                                                                          | Behaviour                                                                               |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                                |
+| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                                  |
+| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | Returned: type modifiers                                                                |
+| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                                  |
+| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                        |
+| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                        |
+| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                        |
+| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                        |
+| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                         |
+| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                       |
+| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                       |
+| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`, unless its cut ends as §11.5 rejects |
+| A text whose only constant lies beyond the cap                                | Returned, cut at the cap: what is returned holds no constant                            |
+| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character is before the cut      |
+| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`                  |
+| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                         |
 
 ### 14.12 The Result Cache
 
@@ -4110,7 +4110,7 @@ and the tests are the same.
    client addresses raw and at most `clientAddressLimit + 1` of them; answer `readAdminAccess` from
    the engine's own catalogs, or declare `commonReads.admin_access` `false`.
 10. **Return operation text only when you have proved it free of constants** (§13.4, §15.4). Write
-    the check as a pure, linear function over the returned text for the engine's syntax; treat what
+    the check as a pure, linear function over the returned text and whether it was cut, for the engine's syntax; treat what
     it cannot classify as a constant; withhold with `possible_literal`. Where the engine does not
     normalise at all, return a derived shape with no value in it, or `null`.
 11. **Declare engine-specific sections** with ids prefixed by the engine name, export a typed key
@@ -4935,7 +4935,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] Pools open at provider construction and close at application shutdown, after the HTTP server, in reverse order, within `shutdownTimeoutMs`
 - [ ] `DatabaseService` implements every method of §5.2 with the stated errors
 - [ ] `guard` rethrows a non-outage error unchanged, by identity
-- [ ] The core module binds a factory under `APP_INTERCEPTOR`, with explicit `@Inject` tokens and no request scope, that returns `DatabaseOutageInterceptor` unless translation is disabled; an application that registers nothing gets a 503 `database.unavailable` from a route handler whose query fails with an outage
+- [ ] The core module binds a factory under `APP_INTERCEPTOR`, with explicit tokens and no request scope, that returns `DatabaseOutageInterceptor` unless translation is disabled; an application that registers nothing gets a 503 `database.unavailable` from a route handler whose query fails with an outage
 - [ ] Every row of the table of §8.5 and every case of §14.13 behaves as stated; a `DatabaseException` and any other `HttpException` pass through by identity
 - [ ] Through the envelope filter of `@bymax-one/nest-core` the response carries the code `database.unavailable` once, and the unexpected-error sink receives the driver's error on `cause`
 - [ ] `isOutageTranslationEnabled: false` makes the global interceptor a pass-through
