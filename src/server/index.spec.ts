@@ -22,6 +22,20 @@ interface Documentation {
 }
 
 /**
+ * Finds the repository root. The mutation runner copies the sources into a sandbox under
+ * `.stryker-tmp` and instruments them, which moves the leading comments of each file's first
+ * statement onto the instrumentation header; the documentation is read from the original sources.
+ *
+ * @returns The absolute path of the repository root.
+ */
+function repositoryRoot(): string {
+  const marker = `${path.sep}.stryker-tmp${path.sep}`
+  const here = path.resolve(__dirname, '../..')
+  const index = here.indexOf(marker)
+  return index === -1 ? here : here.slice(0, index)
+}
+
+/**
  * Reads an entry file with the TypeScript compiler API and checks the declaration behind each of
  * its exports for a documentation comment. A re-export is followed to the declaration it names.
  *
@@ -29,7 +43,7 @@ interface Documentation {
  * @returns What the entry exports and which of those names are undocumented.
  */
 function documentationOf(entryFile: string): Documentation {
-  const root = path.resolve(__dirname, '../..')
+  const root = repositoryRoot()
   const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), (file) =>
     ts.sys.readFile(file)
   )
