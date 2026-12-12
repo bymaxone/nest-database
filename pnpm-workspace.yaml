@@ -2,3 +2,9 @@
 # (`pg`) and the optional observability peers must be absent from a tree that has not asked for
 # them, because the engine-neutral core is proved to load without a driver.
 autoInstallPeers: false
+
+# Build scripts are denied by default: an unlisted package counts as unreviewed. esbuild (the
+# bundler under tsup) fetches its platform binary in an install script, so it is the one entry
+# that must run.
+allowBuilds:
+  esbuild: true

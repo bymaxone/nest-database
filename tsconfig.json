@@ -35,6 +35,14 @@
       "@bymax-one/nest-database/shared": ["./src/shared/index.ts"]
     }
   },
-  "include": ["src", "test", "scripts", "*.config.ts", "*.config.mjs", "*.config.cjs"],
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "jest.config.ts",
+    "jest.e2e.config.ts",
+    "*.config.mjs",
+    "*.config.cjs"
+  ],
   "exclude": ["node_modules", "dist", "coverage", "reports", "scripts/__fixtures__"]
 }

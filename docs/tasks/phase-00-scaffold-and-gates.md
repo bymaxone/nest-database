@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ exist. Nothing is published.
 | --- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 0.1 | Verify the platform line and write `package.json`                                | ✅ Done | P0       | M    | —          |
 | 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | ✅ Done | P0       | M    | 0.1        |
-| 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | 📋 ToDo | P0       | M    | 0.2        |
+| 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | ✅ Done | P0       | M    | 0.2        |
 | 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | 📋 ToDo | P0       | M    | 0.3        |
 | 0.5 | Write the `check:core-driver-free` gate with planted violations                  | 📋 ToDo | P0       | M    | 0.4        |
 | 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | 📋 ToDo | P0       | M    | 0.5        |
@@ -321,7 +321,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.3 — Build the six subpath entries as ECMAScript modules with `attw` and size budgets
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.2
@@ -337,19 +337,19 @@ file.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts`, `src/admin/index.ts`, `src/observability/index.ts`,
+- [x] `src/server/index.ts`, `src/admin/index.ts`, `src/observability/index.ts`,
       `src/postgres/index.ts`, `src/testing/index.ts` and `src/shared/index.ts` exist, each with a
       file-header JSDoc and no export yet.
-- [ ] `pnpm build` emits `index.mjs` and `index.d.ts` under
+- [x] `pnpm build` emits `index.mjs` and `index.d.ts` under
       `dist/<server|admin|observability|postgres|testing|shared>/`, 12 files in all and no
       `.cjs` or `.d.cts` file (AC-03).
-- [ ] Every entry other than `.` and `./shared` treats `@bymax-one/nest-database` and every peer as
+- [x] Every entry other than `.` and `./shared` treats `@bymax-one/nest-database` and every peer as
       external; no bundle contains a copy of another entry's code.
-- [ ] `pnpm check:exports` (`attw --pack . --profile esm-only`) passes (AC-03); the `strict`
+- [x] `pnpm check:exports` (`attw --pack . --profile esm-only`) passes (AC-03); the `strict`
       profile fails a package with no CommonJS entry.
-- [ ] `pnpm size` reports each subpath in KiB brotli against a provisional budget and fails when a
+- [x] `pnpm size` reports each subpath in KiB brotli against a provisional budget and fails when a
       budget is exceeded; reserved subpaths `./mongodb` and `./mysql` produce no output (AC-06).
-- [ ] The tsup configuration carries a comment stating that the package is ECMAScript modules
+- [x] The tsup configuration carries a comment stating that the package is ECMAScript modules
       only (owner's answer to Q18, §25.1): `format: ['esm']`, `.mjs` output, no CommonJS file.
 
 #### Files to create / modify
@@ -851,5 +851,6 @@ Completion Protocol (after the agent reports done):
 
 - 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
 - 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
+- 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build (12 files), attw esm-only check and brotli size budgets
 
 <!-- entries will be added as tasks complete -->

@@ -1,0 +1,69 @@
+/**
+ * Build configuration: one bundle per subpath.
+ *
+ * The package is ECMAScript modules only (the owner's answer to Q18 of the specification,
+ * section 25.1): the format is `esm`, the JavaScript extension is `.mjs` and no CommonJS file is
+ * emitted. On Node.js 26 a CommonJS consumer loads the same `.mjs` file with `require()`.
+ *
+ * Each entry has its own configuration so that it declares its own externals: every entry other
+ * than `.` and `./shared` imports the core by package specifier, because bundling the core into
+ * them would give each bundle its own copy of the classes and the injection tokens.
+ */
+import { defineConfig } from 'tsup'
+import type { Options } from 'tsup'
+
+const CORE_SPECIFIER = '@bymax-one/nest-database'
+
+/** Every peer of the package and every `node:` builtin stays outside every bundle. */
+const PEER_EXTERNALS: (string | RegExp)[] = [
+  /^node:/,
+  /^@nestjs\//,
+  '@bymax-one/nest-core',
+  '@prometheus-io/client',
+  'pg',
+  'reflect-metadata',
+  'rxjs'
+]
+
+/** The core, its subpaths and the peers: what a non-core entry must not bundle. */
+const NON_CORE_EXTERNALS: (string | RegExp)[] = [
+  ...PEER_EXTERNALS,
+  CORE_SPECIFIER,
+  new RegExp(`^${CORE_SPECIFIER}/`)
+]
+
+/**
+ * Builds the configuration of one subpath.
+ *
+ * @param directory - Directory under `src/` and under `dist/` that holds the subpath.
+ * @param external - Specifiers the bundle must leave to the consumer's resolution.
+ * @returns The tsup options of the subpath.
+ */
+function entryOptions(directory: string, external: (string | RegExp)[]): Options {
+  return {
+    entry: { index: `src/${directory}/index.ts` },
+    outDir: `dist/${directory}`,
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outExtension: () => ({ js: '.mjs' }),
+    external,
+    target: 'node26',
+    platform: 'node',
+    sourcemap: false,
+    treeshake: true,
+    minify: false,
+    splitting: false,
+    // `pnpm clean` empties `dist` before the build; tsup must not clear sibling entries.
+    clean: false
+  }
+}
+
+export default defineConfig([
+  entryOptions('server', PEER_EXTERNALS),
+  entryOptions('shared', PEER_EXTERNALS),
+  entryOptions('admin', NON_CORE_EXTERNALS),
+  entryOptions('observability', NON_CORE_EXTERNALS),
+  entryOptions('postgres', NON_CORE_EXTERNALS),
+  entryOptions('testing', NON_CORE_EXTERNALS)
+])
