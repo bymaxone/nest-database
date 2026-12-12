@@ -255,10 +255,12 @@ DELIVERABLES
    `{ promise: Promise<TResult>; controller: AbortController; waiters: number }`.
    - `join(key)` returns the entry and increments `waiters`, or `undefined`.
    - `start(key, run: (signal: AbortSignal) => Promise<TResult>)` registers an entry with
-     `waiters: 1` and a fresh `AbortController` whose signal is passed to `run`; the entry is
-     removed when the promise settles.
+     `waiters: 1` and a fresh `AbortController` whose signal is passed to `run`; when the promise
+     settles the entry is removed only if the map still holds that same entry for the key.
    - `leave(key, entry)` decrements `waiters` and, when it reaches `0` before the read settled,
-     aborts `controller` so the server read is cancelled (§10.8, the paragraph on signals).
+     removes the entry from the map at once (if the map still holds that same entry) and aborts
+     `controller` so the server read is cancelled (§10.8, the paragraph on signals). A cancelled
+     read is therefore never joined: the next caller of the key starts a fresh one.
 2. `src/admin/cache/cached-read.ts` — `cachedRead<TResult>(request, deps)` where `request` carries
    `key`, `callerSignal`, `shouldBypassCache`, `isStorable(result): boolean` and
    `serverRead(sharedSignal): Promise<{ result: TResult; readAtMs: number; durationMs: number }>`,
@@ -299,6 +301,9 @@ DELIVERABLES
    - the joiner aborts → it rejects with its reason, the initiator still resolves, the result is
      stored, the shared signal was never aborted;
    - every waiter aborts → the shared signal is aborted and nothing is stored;
+   - every waiter aborts and the same key is requested again before the cancelled read settles →
+     a second `serverRead` starts with a signal that is not aborted, the new caller resolves with
+     its result, and the late settlement of the first read removes nothing;
    - `record` called once per caller with the stated `isCached`;
    - `jest.getTimerCount()` is `0` after each test.
 

@@ -565,11 +565,12 @@ DELIVERABLES
      further connection. Phase 4 passes `DatabaseService.ping` and `DatabaseService.toUnavailable`;
      the outage exception names the connection and never its host (§2.3 step 3, roadmap G14).
    - `closeConnections(registry)`: memoised (a second call returns the first promise); never
-     rejects. Sets the state to `closing`, computes one deadline `now + shutdownTimeoutMs`, then for
-     each entry in reverse order: emit `closing` with `{ connection, engine }`; call
+     rejects. Sets the state to `closing`, computes one deadline `now + shutdownTimeoutMs` and one
+     hard limit, that deadline plus a fixed grace constant (1000 ms, a named module constant), then
+     for each entry in reverse order: emit `closing` with `{ connection, engine }`; call
      `adapter.close({ deadlineMs: remaining })` with `remaining = max(0, deadline - now)`; wait for
-     it no longer than `remaining` plus a fixed grace constant (1000 ms, a named module constant),
-     treating a rejection or a timeout as "not settled"; when the result has `isGraceful: false`
+     it no longer than `max(0, hardLimit - now)`, so the grace is spent once for the whole shutdown
+     and never once per connection, treating a rejection or a timeout as "not settled"; when the result has `isGraceful: false`
      emit `shutdown_timeout` with `{ connection, engine, destroyedConnections }`; when the close did
      not settle, emit `shutdown_timeout` with `destroyedConnections: null`; then emit `closed` with
      `{ connection, engine }`. Every timer it starts is cleared. The state ends `closed`.
@@ -584,7 +585,9 @@ DELIVERABLES
    - close: reverse order; `remaining` shrinks across connections; a fake close returning
      `{ isGraceful: false, destroyedConnections: 3 }` yields `shutdown_timeout` with `3`; a close
      that rejects and one that never settles each yield `destroyedConnections: null` and the overall
-     promise resolves within `shutdownTimeoutMs + 1000`; a second `closeConnections` returns the
+     promise resolves within `shutdownTimeoutMs + 1000`; three connections whose closes never
+     settle still resolve within `shutdownTimeoutMs + 1000`, each reported with
+     `destroyedConnections: null`; a second `closeConnections` returns the
      same promise; no pending timer at the end (`jest.getTimerCount() === 0`);
    - registry: `resolve()` with one unnamed connection returns `default`; unknown name throws
      `database.connection_not_found` without `details`; state transitions.
