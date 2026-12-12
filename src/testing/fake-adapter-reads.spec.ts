@@ -287,6 +287,36 @@ describe('createFakeAdapter admin reader', () => {
       expect(script).not.toHaveBeenCalled()
     }
   )
+
+  /**
+   * The default slow operations honour the text cap.
+   *
+   * A cap shorter than a fixed text cuts it at the cap and marks it truncated; a text within the
+   * cap is returned whole and unmarked.
+   */
+  it('cuts the default operation texts at the requested cap', async () => {
+    // Arrange
+    const reader = (await openAdapter()).admin()
+    const params = { limit: 10, sortBy: 'calls' as const, minCalls: 0 }
+
+    // Act
+    const capped = await reader.readSlowOperations({ ...params, textMaxLength: 5 }, readContext())
+    const whole = await reader.readSlowOperations({ ...params, textMaxLength: 25 }, readContext())
+
+    // Assert
+    expect(
+      capped.status === 'ok' && capped.data.items.map((item) => [item.text, item.isTextTruncated])
+    ).toEqual([
+      ['selec', true],
+      ['selec', true]
+    ])
+    expect(
+      whole.status === 'ok' && whole.data.items.map((item) => [item.text, item.isTextTruncated])
+    ).toEqual([
+      ['select name from alpha wh', true],
+      ['select count(*) from beta', false]
+    ])
+  })
 })
 
 describe('createFakeAdapter datasets bound', () => {

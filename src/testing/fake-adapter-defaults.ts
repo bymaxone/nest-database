@@ -13,6 +13,7 @@ import type {
   IDatabaseAdminReader,
   SlowOperationSourceState
 } from '@bymax-one/nest-database'
+import type { RawSlowOperations } from '@bymax-one/nest-database/shared'
 
 /** Capabilities a test may override: everything except what identifies the adapter. */
 export type FakeCapabilities = Partial<Omit<DatabaseCapabilities, 'engine' | 'contractVersion'>>
@@ -88,6 +89,50 @@ export function createDefaultCapabilities(engine: DatabaseEngine): Required<Fake
   }
 }
 
+/** A fixed operation of the fake: its text is always present. */
+type FixedOperation = RawSlowOperations['items'][number] & { text: string }
+
+/** The operations the unscripted fake reports, before the text cap of the read is applied. */
+const SLOW_OPERATIONS: readonly FixedOperation[] = [
+  {
+    id: 'fake-operation-1',
+    text: 'select name from alpha where id = $1',
+    isTextTruncated: false,
+    textWithheldReason: null,
+    calls: 10,
+    totalTimeMs: 50,
+    meanTimeMs: 5,
+    records: 10,
+    target: 'alpha'
+  },
+  {
+    id: 'fake-operation-2',
+    text: 'select count(*) from beta',
+    isTextTruncated: false,
+    textWithheldReason: null,
+    calls: 4,
+    totalTimeMs: 8,
+    meanTimeMs: 2,
+    records: 4,
+    target: 'beta'
+  }
+]
+
+/**
+ * Cuts an item's text at the cap of the read, as a conforming adapter returns it: never longer than
+ * the cap, and marked as truncated when it was cut. The fixed texts are ASCII, so a cut never splits
+ * a surrogate pair.
+ *
+ * @param item - A fixed operation of the fake.
+ * @param textMaxLength - The cap, in UTF-16 units.
+ * @returns A copy of the item, its text cut when it is longer than the cap.
+ */
+function capText(item: FixedOperation, textMaxLength: number): RawSlowOperations['items'][number] {
+  return item.text.length <= textMaxLength
+    ? { ...item }
+    : { ...item, text: item.text.slice(0, textMaxLength), isTextTruncated: true }
+}
+
 /**
  * Builds the reads every unscripted fake resolves, each with small fixed data of the declared
  * shape.
@@ -141,32 +186,9 @@ export function createDefaultReads(capabilities: DatabaseCapabilities): FakeRead
     adminAccess: () => ok({ isSuperuser: false, canWrite: false }),
     slowOperationSource: () => Promise.resolve(source),
     serverVersion: () => Promise.resolve('fake-1.0.0'),
-    slowOperations: () =>
+    slowOperations: (params) =>
       ok({
-        items: [
-          {
-            id: 'fake-operation-1',
-            text: 'select name from alpha where id = $1',
-            isTextTruncated: false,
-            textWithheldReason: null,
-            calls: 10,
-            totalTimeMs: 50,
-            meanTimeMs: 5,
-            records: 10,
-            target: 'alpha'
-          },
-          {
-            id: 'fake-operation-2',
-            text: 'select count(*) from beta',
-            isTextTruncated: false,
-            textWithheldReason: null,
-            calls: 4,
-            totalTimeMs: 8,
-            meanTimeMs: 2,
-            records: 4,
-            target: 'beta'
-          }
-        ],
+        items: SLOW_OPERATIONS.map((item) => capText(item, params.textMaxLength)),
         since: null,
         evictions: null,
         hasHiddenOperations: false

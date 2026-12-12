@@ -398,6 +398,47 @@ describe('createFakeAdapter capabilities', () => {
     })
     expect(version).toBe('fake-1.0.0')
   })
+
+  /**
+   * Capabilities are the adapter's own.
+   *
+   * Editing the objects passed as capabilities after creation changes neither what
+   * `describeCapabilities()` reports nor which reads and sections the adapter answers.
+   */
+  it('keeps its capabilities when the caller edits the objects it passed', async () => {
+    // Arrange
+    const commonReads = {
+      store_size: true,
+      datasets: true,
+      sessions: true,
+      slow_operations: false,
+      admin_access: true
+    }
+    const sections = [{ id: 'fake.items', title: 'Items', description: 'Items.', isList: true }]
+    const adapter = await openAdapter({ capabilities: { commonReads, sections } })
+    const before = structuredClone(adapter.describeCapabilities())
+
+    // Act
+    commonReads.slow_operations = true
+    sections.push({ id: 'fake.extra', title: 'Extra', description: 'Extra.', isList: false })
+    const operations = await adapter
+      .admin()
+      .readSlowOperations(
+        { limit: 10, sortBy: 'calls', minCalls: 0, textMaxLength: 100 },
+        readContext()
+      )
+    const extra = await adapter
+      .admin()
+      .readSection('fake.extra', { limit: 10 }, readContext())
+      .catch((error: unknown) => error)
+
+    // Assert
+    expect(adapter.describeCapabilities()).toEqual(before)
+    expect(Object.isFrozen(adapter.describeCapabilities().commonReads)).toBe(true)
+    expect(Object.isFrozen(adapter.describeCapabilities().sections)).toBe(true)
+    expect(operations).toEqual({ status: 'not_supported' })
+    expect(extra).toMatchObject({ code: DATABASE_ERROR_CODES.UNKNOWN_SECTION })
+  })
 })
 
 describe('createFakeAdapter pool snapshot', () => {

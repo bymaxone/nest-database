@@ -145,6 +145,23 @@ function notReady(state: FakeState): DatabaseException {
 }
 
 /**
+ * Freezes a value and everything it holds, so the capabilities stay what they were when the
+ * adapter was created whatever the caller later does to the objects it passed.
+ *
+ * @param value - A copy owned by the adapter.
+ * @returns The same value, frozen at every depth.
+ */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const member of Object.values(value)) {
+      deepFreeze(member)
+    }
+    Object.freeze(value)
+  }
+  return value
+}
+
+/**
  * Resolves the options once.
  *
  * @param options - The scripts and values of the test.
@@ -153,12 +170,14 @@ function notReady(state: FakeState): DatabaseException {
 function resolveConfig(options: FakeAdapterOptions): FakeConfig {
   const engine = options.engine ?? 'fake'
   const contractVersion = options.contractVersion ?? DATABASE_ADAPTER_CONTRACT_VERSION
-  const capabilities: DatabaseCapabilities = Object.freeze({
-    ...createDefaultCapabilities(engine),
-    ...options.capabilities,
-    engine,
-    contractVersion
-  })
+  const capabilities: DatabaseCapabilities = deepFreeze(
+    structuredClone({
+      ...createDefaultCapabilities(engine),
+      ...options.capabilities,
+      engine,
+      contractVersion
+    })
+  )
   return {
     engine,
     contractVersion,
