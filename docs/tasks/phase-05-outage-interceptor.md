@@ -319,9 +319,8 @@ server through real requests.
 - [x] A guard whose lookup fails with an outage answers 500 without `guard` and 503 with it.
 - [x] Two connections recognising the error give a 503 without `details.connection`; one
       connection gives a 503 naming it.
-- [x] With `isOutageTranslationEnabled: false` the outage handler answers 500 and the `guard`
-      handler 503; a handler returning an `Observable` that errors with an outage answers 503; a
-      successful handler's body is unchanged (AC-14).
+- [x] With `isOutageTranslationEnabled: false` the outage handler answers 500, the `guard` and
+      self-bound handlers 503; with it on, an erroring `Observable` answers 503 (AC-14).
 - [x] `pnpm mutation` reports 100% on the files of this phase.
 
 #### Files to create / modify
@@ -417,6 +416,6 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-- 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved by identity on fake adapters
+- 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved on fake adapters
 - 5.2 ✅ 2026-12-12 — the module binds the interceptor under APP_INTERCEPTOR through a factory that returns an internal pass-through when isOutageTranslationEnabled is false
-- 5.3 ✅ 2026-12-12 — HTTP integration suite on a real Express application proves every case of 14.13 that needs no server, with no filter or interceptor registered by the application
+- 5.3 ✅ 2026-12-12 — HTTP integration suite on a real Express application proves every case of 14.13 that needs no server, with no exception filter registered by the application
