@@ -246,9 +246,10 @@ describe('DatabaseOutageInterceptor', () => {
     })
 
     /** Row 4: an object whose type cannot be read is rethrown, not replaced by the reading error. */
-    it('rethrows by identity a value whose prototype cannot be read', async () => {
+    it('rethrows by identity a value whose prototype cannot be read after asking the service', async () => {
       // Arrange
-      const { interceptor } = await singleConnection()
+      const { interceptor, rig } = await singleConnection()
+      const translate = jest.spyOn(rig.service, 'translateOutage')
       const hostile = new Proxy(
         {},
         {
@@ -263,6 +264,8 @@ describe('DatabaseOutageInterceptor', () => {
 
       // Assert
       expect(failure).toBe(hostile)
+      expect(translate).toHaveBeenCalledTimes(1)
+      expect(translate.mock.calls[0]?.[0]).toBe(hostile)
     })
 
     /** One event per translated error, with the original on the event. */

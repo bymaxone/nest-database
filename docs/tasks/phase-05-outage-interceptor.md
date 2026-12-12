@@ -1,6 +1,6 @@
 # Phase 5 — outage-interceptor
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 3 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P5
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -50,7 +50,7 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 | --- | ------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 5.1 | Implement `DatabaseOutageInterceptor`                              | ✅ Done | P0       | M    | 4.4        |
 | 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | ✅ Done | P0       | S    | 5.1        |
-| 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | 📋 ToDo | P0       | M    | 5.2        |
+| 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | ✅ Done | P0       | M    | 5.2        |
 
 ---
 
@@ -296,7 +296,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 5.3 — Prove the §14.13 cases over HTTP on the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 5.2
@@ -310,19 +310,19 @@ server through real requests.
 
 #### Acceptance criteria
 
-- [ ] A handler whose work fails with a scripted outage answers 503 with
+- [x] A handler whose work fails with a scripted outage answers 503 with
       `{ error: { code: 'database.unavailable', message, details } }`, and no host or driver message
       appears in the body (AC-13, AC-14).
-- [ ] The same work wrapped in `guard` answers the same, with one `unavailable` event, not two.
-- [ ] `NotFoundException`, an `HttpException` whose `cause` is an outage, and a scripted non-outage
+- [x] The same work wrapped in `guard` answers the same, with one `unavailable` event, not two.
+- [x] `NotFoundException`, an `HttpException` whose `cause` is an outage, and a scripted non-outage
       server error each answer as without the library (404, the chosen status, 500).
-- [ ] A guard whose lookup fails with an outage answers 500 without `guard` and 503 with it.
-- [ ] Two connections recognising the error give a 503 without `details.connection`; one
+- [x] A guard whose lookup fails with an outage answers 500 without `guard` and 503 with it.
+- [x] Two connections recognising the error give a 503 without `details.connection`; one
       connection gives a 503 naming it.
-- [ ] With `isOutageTranslationEnabled: false` the outage handler answers 500 and the `guard`
+- [x] With `isOutageTranslationEnabled: false` the outage handler answers 500 and the `guard`
       handler 503; a handler returning an `Observable` that errors with an outage answers 503; a
       successful handler's body is unchanged (AC-14).
-- [ ] `pnpm mutation` reports 100% on the files of this phase.
+- [x] `pnpm mutation` reports 100% on the files of this phase.
 
 #### Files to create / modify
 
@@ -419,3 +419,4 @@ Completion Protocol (after the agent reports done):
 
 - 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved by identity on fake adapters
 - 5.2 ✅ 2026-12-12 — the module binds the interceptor under APP_INTERCEPTOR through a factory that returns an internal pass-through when isOutageTranslationEnabled is false
+- 5.3 ✅ 2026-12-12 — HTTP integration suite on a real Express application proves every case of 14.13 that needs no server, with no filter or interceptor registered by the application
