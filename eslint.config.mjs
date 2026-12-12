@@ -138,7 +138,6 @@ export default tseslint.config(
   // The library reads no environment variable: everything comes through the module options.
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/**/*.spec.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

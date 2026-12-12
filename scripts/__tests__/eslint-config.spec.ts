@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
-  mkdirSync,
+  cpSync,
   mkdtempSync,
   realpathSync,
   rmSync,
@@ -18,47 +18,12 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { join, relative } from 'node:path'
 
 const ROOT = join(__dirname, '..', '..')
 
-const PLANTED_FILES: Record<string, string> = {
-  'src/server/index.ts': 'export {}\n',
-  'src/server/clean.ts': [
-    "import { join } from 'node:path'",
-    '',
-    'import type { ParsedPath } from "node:path"',
-    '',
-    '/** Joins two segments. */',
-    'export function joinTwo(left: string, right: string): string {',
-    '  return join(left, right)',
-    '}',
-    '',
-    '/** Reports whether a parsed path has a name. */',
-    'export function hasName(parsed: ParsedPath): boolean {',
-    "  return parsed.name !== ''",
-    '}',
-    ''
-  ].join('\n'),
-  'src/server/any.ts': 'export function f(value: any): number {\n  return value\n}\n',
-  'src/server/inline-disable.ts':
-    '/* eslint-disable no-console */\nexport function f(): void {\n  console.log(1)\n}\n',
-  'src/server/ts-ignore.ts': '// @ts-ignore\nexport const a: number = "x"\n',
-  'src/server/ts-expect-error.ts': '// @ts-expect-error\nexport const b: number = "y"\n',
-  'src/server/process-env.ts': 'export const home = process.env.HOME\n',
-  'src/server/import-order.ts': [
-    "import { join } from 'node:path'",
-    "import { z } from 'zod'",
-    '',
-    'export const joined = join("a", "b")',
-    'export const schema = z',
-    ''
-  ].join('\n'),
-  'src/server/boolean-name.ts':
-    'export function f(enabled: boolean): boolean {\n  return enabled\n}\n',
-  'src/admin/relative-core.ts':
-    "import { joinTwo } from '../server/clean'\n\nexport const j = joinTwo\n"
-}
+/** A throwaway project whose files each break one rule, except `clean.ts`. */
+const PLANTED_PROJECT = join(ROOT, 'scripts', '__fixtures__', 'eslint')
 
 /** The rule each planted file must violate. */
 const EXPECTED_RULES: Record<string, string> = {
@@ -89,10 +54,7 @@ function lintPlantedProject(directory: string): Map<string, LintMessage[]> {
   copyFileSync(join(ROOT, 'tsconfig.json'), join(directory, 'tsconfig.json'))
   writeFileSync(join(directory, 'package.json'), '{ "type": "module" }\n')
   symlinkSync(join(ROOT, 'node_modules'), join(directory, 'node_modules'))
-  for (const [file, content] of Object.entries(PLANTED_FILES)) {
-    mkdirSync(dirname(join(directory, file)), { recursive: true })
-    writeFileSync(join(directory, file), content)
-  }
+  cpSync(join(PLANTED_PROJECT, 'src'), join(directory, 'src'), { recursive: true })
   const run = spawnSync(
     process.execPath,
     [join(ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js'), 'src', '--format', 'json'],
@@ -150,7 +112,7 @@ describe('eslint.config.mjs', () => {
   /**
    * Inline configuration.
    *
-   * With `noInlineConfig` an `eslint-disable` comment is reported, as a warning that `--max-warnings 0`
+   * With `noInlineConfig` an inline disable comment is reported, as a warning that `--max-warnings 0`
    * turns into a failure; the disabled rule still fires.
    */
   it('reports an inline disable comment and still enforces the rule it names', () => {

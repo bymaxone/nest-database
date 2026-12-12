@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -58,7 +58,7 @@ exist. Nothing is published.
 | 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | ✅ Done | P0       | M    | 0.2        |
 | 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | ✅ Done | P0       | M    | 0.3        |
 | 0.5 | Write the `check:core-driver-free` gate with planted violations                  | ✅ Done | P0       | M    | 0.4        |
-| 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | 📋 ToDo | P0       | M    | 0.5        |
+| 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | ✅ Done | P0       | M    | 0.5        |
 
 ---
 
@@ -720,7 +720,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.6 — Wire CI, the `pnpm verify` aggregate and the repository verification section
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.5
@@ -735,20 +735,20 @@ replace the specification-stage verification section of `CLAUDE.md`.
 
 #### Acceptance criteria
 
-- [ ] `pnpm verify` runs, in order: `format:check`, `lint`, `typecheck`, `check:hygiene`,
+- [x] `pnpm verify` runs, in order: `format:check`, `lint`, `typecheck`, `check:hygiene`,
       `check:mutants`, `test:cov`, `test:types`, `build`, `check:exports`, `size`,
       `check:core-driver-free`; it passes on the repository.
-- [ ] `pnpm check:hygiene` fails on a planted `@ts-ignore`, `@ts-expect-error`, `eslint-disable`,
+- [x] `pnpm check:hygiene` fails on a planted `@ts-ignore`, `@ts-expect-error`, `eslint-disable`,
       `istanbul ignore`, `process.env` under `src/`, `.gitkeep`, `Scope.REQUEST`, and a source
       comment that names a phase or a task number (AC-63, AC-64).
-- [ ] `.github/workflows/ci.yml` runs `pnpm verify` on pull requests and pushes to `main` and ends
+- [x] `.github/workflows/ci.yml` runs `pnpm verify` on pull requests and pushes to `main` and ends
       in one job named `CI passed` that fails when any dependency failed or was cancelled.
-- [ ] No workflow step starts Jest except through the `pnpm test*` scripts or with the
+- [x] No workflow step starts Jest except through the `pnpm test*` scripts or with the
       `--experimental-vm-modules --disable-warning=ExperimentalWarning` invocation of task 0.4,
       and none starts Stryker except through `pnpm mutation*`, which carry `testRunnerNodeArgs`.
-- [ ] Mutation runs on push to `main` (incremental) and on a weekly schedule (cold), never on a
+- [x] Mutation runs on push to `main` (incremental) and on a weekly schedule (cold), never on a
       pull request, and fails below a score of 100 (§18.4) (AC-62).
-- [ ] `CLAUDE.md` § Verification lists the real commands, and its platform line is confirmed to say
+- [x] `CLAUDE.md` § Verification lists the real commands, and its platform line is confirmed to say
       Node.js 26, NestJS 12 and `@prometheus-io/client` (roadmap G16).
 
 #### Files to create / modify
@@ -854,5 +854,6 @@ Completion Protocol (after the agent reports done):
 - 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build (12 files), attw esm-only check and brotli size budgets
 - 0.4 ✅ 2026-12-12 — Jest unit and e2e configs, 100% coverage thresholds, Stryker break 100, mutation-directive gate, entry, manifest, size and lint planted-violation tests
 - 0.5 ✅ 2026-12-12 — check:core-driver-free gate: static import scan by directory plus import and require load proof with pg made unresolvable, each proved by planted fixtures
+- 0.6 ✅ 2026-12-12 — pnpm verify aggregate, source-hygiene gate with planted violations, CI with the CI passed aggregate, mutation workflow on main and weekly, CLAUDE.md verification section
 
 <!-- entries will be added as tasks complete -->

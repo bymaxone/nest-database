@@ -83,14 +83,28 @@ Reserved, not exported yet: `./mongodb`, `./mysql`.
 
 ## Verification — Run Before Completing Any Task
 
-At the specification stage the only check is the formatter over the Markdown:
-
 ```bash
-npx prettier --check README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md docs
+pnpm verify
 ```
 
-Once the package is scaffolded, the command line of the family applies (type check, lint, the
-read-only and static-statement gates, coverage, build, size, exports) and replaces this section.
+`pnpm verify` is the single local gate and CI runs the same command. In order, it runs:
+`format:check`, `lint`, `typecheck`, `check:hygiene` (suppression directives, `process.env`,
+`Scope.REQUEST`, `.gitkeep`, phase or task narration in comments), `check:mutants` (every
+`Stryker disable` names its mutator and a reason), `test:cov` (100% on statements, branches,
+functions and lines), `test:types`, `build`, `check:exports` (`attw --pack . --profile esm-only`),
+`size` (brotli budget per subpath) and `check:core-driver-free` (no driver import outside
+`src/postgres/`, and the core entries load with `pg` unresolvable).
+
+Also, outside `verify`:
+
+```bash
+pnpm test:e2e     # needs Docker; active once end-to-end suites exist
+pnpm mutation     # Stryker, incremental; the score must be 100 (CI runs it on main, never on a PR)
+```
+
+Jest runs through `node --experimental-vm-modules --disable-warning=ExperimentalWarning
+node_modules/jest/bin/jest.js` (the `pnpm test*` scripts do this), because NestJS 12 ships
+ECMAScript modules only. Never start Jest or Stryker another way.
 
 ---
 

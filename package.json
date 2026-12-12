@@ -80,7 +80,9 @@
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
-    "check:core-driver-free": "node scripts/check-core-driver-free.mjs"
+    "check:core-driver-free": "node scripts/check-core-driver-free.mjs",
+    "check:hygiene": "node scripts/check-source-hygiene.mjs",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free"
   },
   "dependencies": {},
   "peerDependencies": {
