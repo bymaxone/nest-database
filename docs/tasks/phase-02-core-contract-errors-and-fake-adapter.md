@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -50,8 +50,8 @@ the module arrive in phases 3 and 4.
 | ID  | Task                                                                | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 2.1 | Implement `DatabaseException`, its messages and its statuses        | ✅ Done | P0       | M    | 1.4        |
-| 2.2 | Define the tokens, the limits and the module option and event types | 📋 ToDo | P0       | S    | 2.1        |
-| 2.3 | Define the adapter contract interfaces                              | 📋 ToDo | P0       | S    | 2.2        |
+| 2.2 | Define the tokens, the limits and the module option and event types | ✅ Done | P0       | S    | 2.1        |
+| 2.3 | Define the adapter contract interfaces                              | ✅ Done | P0       | S    | 2.2        |
 | 2.4 | Implement `validatePoolOptions`                                     | 📋 ToDo | P0       | M    | 2.2        |
 | 2.5 | Implement `createFakeAdapter`                                       | 📋 ToDo | P0       | L    | 2.3, 2.4   |
 | 2.6 | Publish the core and `./testing` entry export lists                 | 📋 ToDo | P0       | S    | 2.5        |
@@ -211,7 +211,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.2 — Define the tokens, the limits and the module option and event types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.1
@@ -226,18 +226,18 @@ behaviour.
 
 #### Acceptance criteria
 
-- [ ] `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are `Symbol`s with the descriptions of
+- [x] `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are `Symbol`s with the descriptions of
       §4.4; `DEFAULT_DATABASE_CONNECTION === 'default'`, `MAX_DATABASE_CONNECTIONS === 8`,
       `DATABASE_ADAPTER_CONTRACT_VERSION === 1`.
-- [ ] `DatabaseConnectionOptions` and `BymaxDatabaseModuleOptions` equal §4.1, their JSDoc
+- [x] `DatabaseConnectionOptions` and `BymaxDatabaseModuleOptions` equal §4.1, their JSDoc
       included (bounds and defaults in each member's JSDoc).
-- [ ] The option interface file re-exports `DatabasePoolOptions` and `ResolvedDatabasePoolOptions`
+- [x] The option interface file re-exports `DatabasePoolOptions` and `ResolvedDatabasePoolOptions`
       as types from `./shared`, where task 1.3 defined them; no type is defined twice (roadmap
       G8).
-- [ ] `BymaxDatabaseModuleAsyncOptions` has the members of §4.2, and a type test proves the factory
+- [x] `BymaxDatabaseModuleAsyncOptions` has the members of §4.2, and a type test proves the factory
       of the §4.5 example (`(config: ConfigService) => ({ … })`) is assignable to it.
-- [ ] `IDatabaseEvents` equals §9.3; `DatabaseOutageClassifier` equals §8.2.
-- [ ] The interface file and the adapter-interface file of task 2.3 compile together (see the
+- [x] `IDatabaseEvents` equals §9.3; `DatabaseOutageClassifier` equals §8.2.
+- [x] The interface file and the adapter-interface file of task 2.3 compile together (see the
       compile-unit note above the task list).
 
 #### Files to create / modify
@@ -347,7 +347,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.3 — Define the adapter contract interfaces
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.2
@@ -362,17 +362,17 @@ type tests.
 
 #### Acceptance criteria
 
-- [ ] `IDatabaseAdapter<THandle = unknown>` has exactly the eleven members of §6.1 with their
+- [x] `IDatabaseAdapter<THandle = unknown>` has exactly the eleven members of §6.1 with their
       signatures and JSDoc (AC-53).
-- [ ] `IDatabaseAdminReader` has exactly the eight methods of §6.4 with their parameter objects and
+- [x] `IDatabaseAdminReader` has exactly the eight methods of §6.4 with their parameter objects and
       JSDoc, `readDatasets` resolving `AdminReadOutcome<RawDatasets>` and `readServerVersion`
       resolving `string | null` (AC-53).
-- [ ] `DatabaseAdapterContext`, `IDatabaseAdapterObserver`, `DatabaseReadContext` and
+- [x] `DatabaseAdapterContext`, `IDatabaseAdapterObserver`, `DatabaseReadContext` and
       `DatabaseCloseResult` equal §6.2.
-- [ ] The file re-exports `DatabaseAdapterDescription`, `DatabaseCapabilities` and
+- [x] The file re-exports `DatabaseAdapterDescription`, `DatabaseCapabilities` and
       `DatabaseEngineSectionDescriptor` as types from `./shared` (roadmap G8); no type is defined
       twice.
-- [ ] Type tests pin every member and parameter type (listed in the prompt).
+- [x] Type tests pin every member and parameter type (listed in the prompt).
 
 #### Files to create / modify
 
@@ -897,5 +897,9 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 2.1 ✅ 2026-12-12 — DatabaseException, its fixed messages and statuses, and the details allowlist
+
+- 2.2 ✅ 2026-12-12 — Tokens, limits, module option, event and classifier types, with a type test of the async factory
+
+- 2.3 ✅ 2026-12-12 — The adapter contract of the specification, its supporting types and a type test pinning every member
 
 <!-- entries will be added as tasks complete -->
