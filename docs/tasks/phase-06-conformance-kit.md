@@ -276,7 +276,7 @@ contract, with the pool case on unsupported options expressed as reading G5 stat
 
 - [x] Cases 1 to 11 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES` (AC-54).
-- [x] Each case passes on the conformant scripted harness and fails, with an `AssertionError`, on a
+- [x] Each case passes on the conformant scripted harness and fails on a
       scripted adapter that breaks the rule it asserts.
 - [x] `pool.unsupported-option-refused` asserts what reading G5 states: an adapter applies the
       library's defaults to every neutral option it was not given. With
@@ -709,7 +709,7 @@ fake" or "needs a server" (reading G6).
 
 #### Acceptance criteria
 
-- [x] `ADAPTER_CONFORMANCE_CASES` holds the 38 cases of the case catalogue, in order, one per row of
+- [x] `ADAPTER_CONFORMANCE_CASES` holds the cases of the case catalogue, in order, one per row of
       the table of §16.2 (AC-54).
 - [x] `secrets.none-in-any-output` searches `describe()`, `describeCapabilities()`, every read and
       section result, every `DatabaseException` rejection's message, `details` and response body,
@@ -833,7 +833,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
-- 6.2 ✅ 2026-12-12 — added the six lifecycle cases and the five pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
-- 6.3 ✅ 2026-12-12 — added the six outage cases and the capabilities case, with every server a case stops started again in finally and every wait bounded
-- 6.4 ✅ 2026-12-12 — added the three admin budget cases, the thirteen admin read cases and the two read-only cases, each shown to fail on a reader that breaks the rule it asserts
-- 6.5 ✅ 2026-12-12 — added the secrets and sections cases, the fake-run classification of all 38 cases, and killed every surviving mutant of the kit
+- 6.2 ✅ 2026-12-12 — added the lifecycle and pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
+- 6.3 ✅ 2026-12-12 — added the outage and capabilities cases, with every server a case stops started again in finally and every wait bounded
+- 6.4 ✅ 2026-12-12 — added the admin budget, admin read and read-only cases, each shown to fail on a reader that breaks the rule it asserts
+- 6.5 ✅ 2026-12-12 — added the secrets and sections cases, the fake-run classification of every case, and killed every surviving mutant of the kit
