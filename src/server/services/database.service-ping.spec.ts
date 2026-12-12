@@ -287,6 +287,7 @@ describe('ping', () => {
     const cause = (error as DatabaseException).cause as DOMException
     expect(cause).toBeInstanceOf(DOMException)
     expect(cause.name).toBe('TimeoutError')
+    expect(cause.message).toBe('The database did not answer within 5000 ms.')
     expect(contexts[0]?.signal.aborted).toBe(true)
     expect(contexts[0]?.signal.reason).toBe(cause)
     expect(events.filter(([event]) => event === 'unavailable')).toStrictEqual([

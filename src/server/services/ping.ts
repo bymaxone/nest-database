@@ -24,33 +24,6 @@ export interface PingRequest {
 }
 
 /**
- * Decides what a failed ping means.
- *
- * @param error - What the wait ended with.
- * @param stops - The two things that stop the wait: the core's own deadline and the caller's
- *   signal.
- * @param target - The connection.
- * @param emit - The event hook wrapper.
- * @returns The deadline as `database.unavailable` with reason `timeout`; the caller's abort reason
- *   as it is, never asked of a classifier; any other outage as the exception the rule builds;
- *   everything else as the value it already was, by identity.
- */
-function failureOf(
-  error: unknown,
-  stops: { readonly deadline: DOMException; readonly signal: AbortSignal | undefined },
-  target: PingTarget,
-  emit: EmitEvent
-): unknown {
-  if (error === stops.deadline) {
-    return buildUnavailable('timeout', stops.deadline, target, emit)
-  }
-  if (stops.signal?.aborted === true && error === stops.signal.reason) {
-    return error
-  }
-  return toUnavailableException(error, target, emit) ?? error
-}
-
-/**
  * Pings one connection.
  *
  * A caller signal that is already aborted rejects with its reason without calling the adapter.
@@ -85,28 +58,28 @@ export async function pingConnection(
   const forwardAbort = (): void => {
     controller.abort(signal?.reason)
   }
-  signal?.addEventListener('abort', forwardAbort, { once: true })
-  const interruption = new Promise<'interrupted'>((resolve) => {
-    controller.signal.addEventListener(
-      'abort',
-      () => {
-        resolve('interrupted')
-      },
-      { once: true }
-    )
+  signal?.addEventListener('abort', forwardAbort)
+  const interruption = new Promise<{ readonly reason: unknown }>((resolve) => {
+    controller.signal.addEventListener('abort', () => {
+      resolve({ reason: controller.signal.reason })
+    })
   })
-  const answer = async (): Promise<'answered'> => {
+  const answer = async (): Promise<undefined> => {
     await target.adapter.ping({ timeoutMs, signal: controller.signal })
-    return 'answered'
+    return undefined
   }
+  let interrupted: { readonly reason: unknown } | undefined
   try {
-    if ((await Promise.race([answer(), interruption])) === 'interrupted') {
-      throw controller.signal.reason
-    }
+    interrupted = await Promise.race([answer(), interruption])
   } catch (error) {
-    throw failureOf(error, { deadline, signal }, target, emit)
+    throw toUnavailableException(error, target, emit) ?? error
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', forwardAbort)
+  }
+  if (interrupted !== undefined) {
+    throw interrupted.reason === deadline
+      ? buildUnavailable('timeout', deadline, target, emit)
+      : interrupted.reason
   }
 }
