@@ -391,8 +391,10 @@ DELIVERABLES
      constant.
    - `src/postgres/sql/slow-operations.sql.spec.ts`: asserts each constant's exact text against the
      specification, the sort-key map, and the completion on a valid unquoted schema, a valid quoted
-     schema with a doubled quote, and refusals for a schema with a NUL, an empty `""`, uppercase
-     unquoted, a space, a `;` — asserting the thrown code and that the message and `details` do not
+     schema (`"My Schema"`), and refusals for a quoted schema with a doubled quote (`"a""b"`: the
+     pattern of §11.5 excludes every interior quote, so a name `quote_ident` had to escape is
+     refused, not completed), a schema with a NUL, an empty `""`, uppercase unquoted, a space, a
+     `;` — asserting the thrown code and that the message and `details` do not
      contain the refused value.
 
 2. `src/postgres/remedy-codes.ts` — `POSTGRES_REMEDY_CODES` as a frozen object of the three codes
