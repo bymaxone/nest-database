@@ -1792,7 +1792,7 @@ export interface IDatabaseEvents {
 
 A hook that throws is absorbed: the library reports the first failure as a `hook_failed` event on
 the hook's next call and never lets a faulty hook change what a pool does. The hook is synchronous;
-a hook that returns a rejected promise leaves that rejection to the host, as in the sibling libraries.
+a hook that returns a rejected promise leaves that rejection to the host.
 
 The library embeds no logger. `DATABASE_LOG_EVENTS` (exported from `./observability`) is the table
 of stable codes (`DATABASE_READY`, `DATABASE_IDLE_ERROR`, `DATABASE_UNAVAILABLE`,
@@ -2107,8 +2107,8 @@ Every statement below is a module-level constant in `src/postgres/sql/`. No stat
 from a caller's value: every value a caller supplies is a bind parameter, and the two things that
 vary and cannot be bound (the sort order, and the schema `pg_stat_statements` was installed in) are
 handled by choosing among constants and by quoting a server-supplied identifier respectively
-(§11.5). A statement whose shape bounds its rows (one aggregate row, one row per state, one setting)
-carries no `LIMIT`; every other statement carries one as a bind parameter.
+(§11.5). A statement whose shape bounds its rows carries no `LIMIT`; every other statement carries
+one.
 
 Views, columns, functions and roles were read in the PostgreSQL documentation (Appendix C). The
 columns used exist, under these names, in every supported major version (15 to 19, §19.3).
@@ -2524,7 +2524,7 @@ The original error is on `cause`, which a logger reads and the serializer does n
 | ------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path              |
 | `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                   |
-| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine and `details.package` the package to install             |
+| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                          |
 | `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                |
 | `database.not_ready`            | 503  | A handle, a ping or a read was requested before the module initialised or after shutdown began (`reason: 'not_open'` or `'closed'`)                |
 | `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause` |
@@ -3474,7 +3474,7 @@ NestJS peer breaks resolution of the server subpath in a consumer. Each driver *
 is the mechanism by which a consumer installs only the driver it uses.
 
 A missing driver is detected when the adapter opens and reported as `database.driver_missing` with
-the package name to install in `details`, not as a `MODULE_NOT_FOUND` stack.
+the engine in `details`, not as a `MODULE_NOT_FOUND` stack.
 
 The ranges above follow `@bymax-one/nest-cache` as published at the time of writing. Part of the
 family has since moved to NestJS 12, Node.js 26 and a different metrics client; which line this
