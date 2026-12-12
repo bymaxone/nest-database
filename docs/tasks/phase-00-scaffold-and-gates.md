@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,12 +53,12 @@ exist. Nothing is published.
 
 | ID  | Task                                                                             | Status  | Priority | Size | Depends on |
 | --- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 0.1 | Verify the platform line and write `package.json`                                | 📋 ToDo | P0       | M    | —          |
-| 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | 📋 ToDo | P0       | M    | 0.1        |
-| 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | 📋 ToDo | P0       | M    | 0.2        |
-| 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | 📋 ToDo | P0       | M    | 0.3        |
-| 0.5 | Write the `check:core-driver-free` gate with planted violations                  | 📋 ToDo | P0       | M    | 0.4        |
-| 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | 📋 ToDo | P0       | M    | 0.5        |
+| 0.1 | Verify the platform line and write `package.json`                                | ✅ Done | P0       | M    | —          |
+| 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | ✅ Done | P0       | M    | 0.1        |
+| 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | ✅ Done | P0       | M    | 0.2        |
+| 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | ✅ Done | P0       | M    | 0.3        |
+| 0.5 | Write the `check:core-driver-free` gate with planted violations                  | ✅ Done | P0       | M    | 0.4        |
+| 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | ✅ Done | P0       | M    | 0.5        |
 
 ---
 
@@ -66,7 +66,7 @@ exist. Nothing is published.
 
 ### Task 0.1 — Verify the platform line and write `package.json`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: —
@@ -81,21 +81,21 @@ published files.
 
 #### Acceptance criteria
 
-- [ ] `node --version` reports a 26.x or later release, and `npm view` resolves `pnpm@12.28.0`,
+- [x] `node --version` reports a 26.x or later release, and `npm view` resolves `pnpm@12.28.0`,
       `@nestjs/common@^12.6.0`, `@nestjs/core@^12.6.0`, `rxjs@^7.0.0`, `reflect-metadata@^0.2.0`,
       `pg@8.23.0`, `@bymax-one/nest-core@1.8.0` and `@prometheus-io/client@0.16.1`; the output is
       pasted in the pull request description.
-- [ ] `dependencies` is `{}`; `peerDependencies` and `peerDependenciesMeta` equal §19.2 exactly
+- [x] `dependencies` is `{}`; `peerDependencies` and `peerDependenciesMeta` equal §19.2 exactly
       (`pg`, `@bymax-one/nest-core`, `@prometheus-io/client` optional; NestJS, `reflect-metadata`
       and `rxjs` required) (AC-01, AC-02). The `pg` floor stays `^8.23.0`; it is lowered only with
       proof that an older release has every behaviour the adapter uses (U6).
-- [ ] `engines.node` is `>=26.0.0` and `packageManager` is `pnpm@12.28.0` (§19.4).
-- [ ] `"type"` is `"module"`; `exports` has one entry per subpath equal to
+- [x] `engines.node` is `>=26.0.0` and `packageManager` is `pnpm@12.28.0` (§19.4).
+- [x] `"type"` is `"module"`; `exports` has one entry per subpath equal to
       `{ "types": "./dist/<dir>/index.d.ts", "default": "./dist/<dir>/index.mjs" }` plus
       `"./package.json"`; the top-level `types`, `sideEffects: false` and `files` equal the manifest
       of roadmap G15; `main`, `module` and `typesVersions` are absent; neither `./mongodb` nor
       `./mysql` appears (AC-06).
-- [ ] `pnpm install` produces a committed `pnpm-lock.yaml`.
+- [x] `pnpm install` produces a committed `pnpm-lock.yaml`.
 
 #### Files to create / modify
 
@@ -199,7 +199,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.2 — Configure TypeScript, ESLint, Prettier and commit tooling
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.1
@@ -213,15 +213,15 @@ into errors, Prettier from the repository `.prettierrc`, and commit hooks.
 
 #### Acceptance criteria
 
-- [ ] `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+- [x] `tsconfig.json` enables `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
       and `noImplicitOverride`, emits no decorator metadata, and maps the six specifiers
       (`@bymax-one/nest-database`, `…/admin`, `…/observability`, `…/postgres`, `…/testing`,
       `…/shared`) to `src/<dir>/index.ts`.
-- [ ] ESLint fails on `any`, on any inline configuration comment (`noInlineConfig`), on a
+- [x] ESLint fails on `any`, on any inline configuration comment (`noInlineConfig`), on a
       relative import of `src/server/` from another subpath, on `process.env` under `src/`, and on
       import order other than `node:` → external → internal → relative → types (AC-63).
-- [ ] `pnpm format:check` checks the whole repository with the root `.prettierrc`.
-- [ ] A commit with a non-conventional message is refused by the `commit-msg` hook.
+- [x] `pnpm format:check` checks the whole repository with the root `.prettierrc`.
+- [x] A commit with a non-conventional message is refused by the `commit-msg` hook.
 
 #### Files to create / modify
 
@@ -321,7 +321,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.3 — Build the six subpath entries as ECMAScript modules with `attw` and size budgets
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.2
@@ -337,19 +337,19 @@ file.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts`, `src/admin/index.ts`, `src/observability/index.ts`,
+- [x] `src/server/index.ts`, `src/admin/index.ts`, `src/observability/index.ts`,
       `src/postgres/index.ts`, `src/testing/index.ts` and `src/shared/index.ts` exist, each with a
       file-header JSDoc and no export yet.
-- [ ] `pnpm build` emits `index.mjs` and `index.d.ts` under
+- [x] `pnpm build` emits `index.mjs` and `index.d.ts` under
       `dist/<server|admin|observability|postgres|testing|shared>/`, 12 files in all and no
       `.cjs` or `.d.cts` file (AC-03).
-- [ ] Every entry other than `.` and `./shared` treats `@bymax-one/nest-database` and every peer as
+- [x] Every entry other than `.` and `./shared` treats `@bymax-one/nest-database` and every peer as
       external; no bundle contains a copy of another entry's code.
-- [ ] `pnpm check:exports` (`attw --pack . --profile esm-only`) passes (AC-03); the `strict`
+- [x] `pnpm check:exports` (`attw --pack . --profile esm-only`) passes (AC-03); the `strict`
       profile fails a package with no CommonJS entry.
-- [ ] `pnpm size` reports each subpath in KiB brotli against a provisional budget and fails when a
+- [x] `pnpm size` reports each subpath in KiB brotli against a provisional budget and fails when a
       budget is exceeded; reserved subpaths `./mongodb` and `./mysql` produce no output (AC-06).
-- [ ] The tsup configuration carries a comment stating that the package is ECMAScript modules
+- [x] The tsup configuration carries a comment stating that the package is ECMAScript modules
       only (owner's answer to Q18, §25.1): `format: ['esm']`, `.mjs` output, no CommonJS file.
 
 #### Files to create / modify
@@ -446,7 +446,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.4 — Configure unit, coverage, end-to-end and mutation test tooling
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.3
@@ -461,21 +461,21 @@ package manifest.
 
 #### Acceptance criteria
 
-- [ ] `pnpm test:cov` enforces 100% statements, branches, functions and lines over every
+- [x] `pnpm test:cov` enforces 100% statements, branches, functions and lines over every
       `src/**/*.ts` file except specs and declaration files, with no other exclusion (AC-61).
-- [ ] The Jest module mapper resolves the six package specifiers to `src/`, so tests import the
+- [x] The Jest module mapper resolves the six package specifiers to `src/`, so tests import the
       library the way consumers do.
-- [ ] `stryker.config.json` has `thresholds.break: 100`, `ignoreStatic: false`, incremental mode
+- [x] `stryker.config.json` has `thresholds.break: 100`, `ignoreStatic: false`, incremental mode
       and the TypeScript checker (AC-62).
-- [ ] `pnpm check:mutants` fails on a `Stryker disable` comment without a reason and passes on one
+- [x] `pnpm check:mutants` fails on a `Stryker disable` comment without a reason and passes on one
       with a reason.
-- [ ] `src/<dir>/index.spec.ts` asserts that each entry loads and that its runtime export list
+- [x] `src/<dir>/index.spec.ts` asserts that each entry loads and that its runtime export list
       equals an expected list (empty for now).
-- [ ] `scripts/__tests__/package-manifest.spec.ts` asserts the manifest of roadmap G15 and
+- [x] `scripts/__tests__/package-manifest.spec.ts` asserts the manifest of roadmap G15 and
       §19.1–§19.4 on `package.json` (`"type": "module"`, exports keys, each subpath entry exactly
       `{ types, default }`, no `main`, `module` or `typesVersions`, no reserved subpath, empty
       `dependencies`, peers and optional flags, engines, `packageManager`) (AC-01, AC-02, AC-06).
-- [ ] The scripts `test`, `test:cov` and `test:e2e` start Jest as
+- [x] The scripts `test`, `test:cov` and `test:e2e` start Jest as
       `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js`,
       and `stryker.config.json` sets `testRunnerNodeArgs` to
       `["--experimental-vm-modules", "--disable-warning=ExperimentalWarning"]`, because NestJS 12
@@ -601,7 +601,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.5 — Write the `check:core-driver-free` gate with planted violations
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.4
@@ -617,16 +617,16 @@ file.
 
 #### Acceptance criteria
 
-- [ ] The static scan fails when a file outside `src/postgres/` imports `pg` (or a `pg-*`
+- [x] The static scan fails when a file outside `src/postgres/` imports `pg` (or a `pg-*`
       package), when a file outside `src/observability/` imports `@bymax-one/nest-core` or
       `@prometheus-io/client`, when a file outside `src/server/outage/` imports `rxjs`, and when
       any file imports `mongodb` or `mysql2`.
-- [ ] The dynamic proof loads the five built `index.mjs` entries, once by `import()` and once by
+- [x] The dynamic proof loads the five built `index.mjs` entries, once by `import()` and once by
       `require()`, with resolution hooks that make `pg` unresolvable, and fails if any load
       throws (AC-04).
-- [ ] Each rule has a test that plants a violation in a fixture tree and sees the gate fail, and a
+- [x] Each rule has a test that plants a violation in a fixture tree and sees the gate fail, and a
       clean fixture that passes.
-- [ ] `pnpm check:core-driver-free` passes on the repository after `pnpm build`.
+- [x] `pnpm check:core-driver-free` passes on the repository after `pnpm build`.
 
 #### Files to create / modify
 
@@ -720,7 +720,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.6 — Wire CI, the `pnpm verify` aggregate and the repository verification section
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.5
@@ -735,20 +735,20 @@ replace the specification-stage verification section of `CLAUDE.md`.
 
 #### Acceptance criteria
 
-- [ ] `pnpm verify` runs, in order: `format:check`, `lint`, `typecheck`, `check:hygiene`,
+- [x] `pnpm verify` runs, in order: `format:check`, `lint`, `typecheck`, `check:hygiene`,
       `check:mutants`, `test:cov`, `test:types`, `build`, `check:exports`, `size`,
       `check:core-driver-free`; it passes on the repository.
-- [ ] `pnpm check:hygiene` fails on a planted `@ts-ignore`, `@ts-expect-error`, `eslint-disable`,
+- [x] `pnpm check:hygiene` fails on a planted `@ts-ignore`, `@ts-expect-error`, `eslint-disable`,
       `istanbul ignore`, `process.env` under `src/`, `.gitkeep`, `Scope.REQUEST`, and a source
       comment that names a phase or a task number (AC-63, AC-64).
-- [ ] `.github/workflows/ci.yml` runs `pnpm verify` on pull requests and pushes to `main` and ends
+- [x] `.github/workflows/ci.yml` runs `pnpm verify` on pull requests and pushes to `main` and ends
       in one job named `CI passed` that fails when any dependency failed or was cancelled.
-- [ ] No workflow step starts Jest except through the `pnpm test*` scripts or with the
+- [x] No workflow step starts Jest except through the `pnpm test*` scripts or with the
       `--experimental-vm-modules --disable-warning=ExperimentalWarning` invocation of task 0.4,
       and none starts Stryker except through `pnpm mutation*`, which carry `testRunnerNodeArgs`.
-- [ ] Mutation runs on push to `main` (incremental) and on a weekly schedule (cold), never on a
+- [x] Mutation runs on push to `main` (incremental) and on a weekly schedule (cold), never on a
       pull request, and fails below a score of 100 (§18.4) (AC-62).
-- [ ] `CLAUDE.md` § Verification lists the real commands, and its platform line is confirmed to say
+- [x] `CLAUDE.md` § Verification lists the real commands, and its platform line is confirmed to say
       Node.js 26, NestJS 12 and `@prometheus-io/client` (roadmap G16).
 
 #### Files to create / modify
@@ -848,5 +848,12 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
+- 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
+- 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build, attw esm-only check and brotli size budgets
+- 0.4 ✅ 2026-12-12 — Jest unit and e2e configs, 100% coverage thresholds, Stryker break 100, mutation-directive gate, entry, manifest, size and lint planted-violation tests
+- 0.5 ✅ 2026-12-12 — check:core-driver-free gate: static import scan by directory plus import and require load proof with pg made unresolvable, each proved by planted fixtures
+- 0.6 ✅ 2026-12-12 — pnpm verify aggregate, source-hygiene gate with planted violations, CI with the CI passed aggregate, mutation workflow on main and weekly, CLAUDE.md verification section
 
 <!-- entries will be added as tasks complete -->

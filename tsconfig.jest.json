@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Bundler",
+    "isolatedModules": false,
+    "verbatimModuleSyntax": false,
+    "noEmit": false,
+    "types": ["node", "jest"]
+  }
+}

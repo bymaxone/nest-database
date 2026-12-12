@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "types": ["node", "jest"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "useUnknownInCatchVariables": true,
+    "forceConsistentCasingInFileNames": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": false,
+    "useDefineForClassFields": false,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "noEmit": true,
+    "skipLibCheck": false,
+    "paths": {
+      "@bymax-one/nest-database": ["./src/server/index.ts"],
+      "@bymax-one/nest-database/admin": ["./src/admin/index.ts"],
+      "@bymax-one/nest-database/observability": ["./src/observability/index.ts"],
+      "@bymax-one/nest-database/postgres": ["./src/postgres/index.ts"],
+      "@bymax-one/nest-database/testing": ["./src/testing/index.ts"],
+      "@bymax-one/nest-database/shared": ["./src/shared/index.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "jest.config.ts",
+    "jest.e2e.config.ts",
+    "*.config.mjs",
+    "*.config.cjs"
+  ],
+  "exclude": ["node_modules", "dist", "coverage", "reports", "scripts/__fixtures__"]
+}

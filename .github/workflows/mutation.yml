@@ -1,0 +1,67 @@
+# Mutation testing: the score must be 100 (`thresholds.break` in stryker.config.json).
+#
+# It never runs on a pull request. A push to main runs it incrementally, reusing the verdicts the
+# previous run stored; the weekly schedule and a manual dispatch run it cold, because an
+# incremental run reuses verdicts for static mutants that can be stale, and only a cold run
+# measures the whole suite.
+name: Mutation
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Off the working day.
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+# One run at a time for the whole repository: two runs would race over one incremental baseline,
+# and a cold run cancelled halfway leaves no baseline at all, so a second run queues instead.
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Mutation
+    runs-on: ubuntu-latest
+    # A cold run re-executes the suite for every static mutant.
+    timeout-minutes: 360
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Only a push restores the baseline; a cold run must start from nothing.
+      - name: Restore the Stryker incremental baseline
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.sha }}
+          restore-keys: |
+            stryker-incremental-
+      - name: Mutation, incremental
+        if: github.event_name == 'push'
+        run: pnpm mutation
+      - name: Mutation, cold
+        if: github.event_name != 'push'
+        run: pnpm mutation:full
+      # Saved whatever the score, so that the next push reuses this run's verdicts.
+      - name: Save the Stryker incremental baseline
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.sha }}

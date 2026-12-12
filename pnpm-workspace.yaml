@@ -1,0 +1,14 @@
+# Peers are declared by the manifest and are not installed on its behalf: the optional drivers
+# (`pg`) and the optional observability peers must be absent from a tree that has not asked for
+# them, because the engine-neutral core is proved to load without a driver.
+autoInstallPeers: false
+
+# Build scripts are denied by default: an unlisted package counts as unreviewed. esbuild (the
+# bundler under tsup) fetches its platform binary in an install script, so it is the one entry
+# that must run.
+allowBuilds:
+  esbuild: true
+  # File watcher reached through jest-haste-map. Denied: its install script only compiles from
+  # source when explicitly asked, because a prebuilt addon ships for each platform; no script
+  # here runs watch mode.
+  '@parcel/watcher': false
