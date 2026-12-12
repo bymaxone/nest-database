@@ -257,11 +257,14 @@ and map their rows onto `StoreSize` and `RawDatasets`, choosing the dataset stat
       of §11.2 and §11.3 and are asserted by text (AC-32).
 - [ ] `readStoreSize` resolves `ok` with `store`, `totalBytes` converted exactly, and `dataBytes`
       and `indexBytes` `null` (PostgreSQL reports no split for a database).
-- [ ] `readDatasets` selects the statement by `sortBy` from a frozen map (no string assembly),
-      binds `$1` = `limit + 1`, and resolves `RawDatasets`: at most `limit + 1` items, each with
-      `kind: 'table'` and every figure converted exactly, and `isScanTruncated: false`, because the
-      statement ranks every table and the adapter sets no ceiling on the tables examined (§11.3,
-      AC-31).
+- [ ] `readDatasets` selects the statement by `sortBy` from `DATASET_STATEMENTS`, a frozen map
+      exported from `src/postgres/sql/datasets.sql.ts` whose two values are the two constants, and
+      passes the element access `DATASET_STATEMENTS[params.sortBy]` directly to the query call:
+      form (c) of `check:sql-static` (task 11.4), so no string is assembled and the gate passes
+      unchanged. It binds `$1` = `limit + 1`, and resolves `RawDatasets`: at most `limit + 1`
+      items, each with `kind: 'table'` and every figure converted exactly, and
+      `isScanTruncated: false`, because the statement ranks every table and the adapter sets no
+      ceiling on the tables examined (§11.3, AC-31).
 - [ ] SQLSTATE `42501` resolves `not_available` / `insufficient_privilege` with `remedy: null`;
       every other failure propagates from the executor.
 - [ ] A figure above `Number.MAX_SAFE_INTEGER` rejects with `database.admin_read_failed`.
@@ -291,6 +294,10 @@ PRECONDITIONS
   `sqlStateOf`; `src/postgres/postgres-numbers.ts` exports `parseExactInteger` and
   `parseExactIntegerOrNull`; `src/postgres/sql/read-envelope.sql.ts` holds the envelope constants
   (layout of the specification, no trailing semicolon).
+- `pnpm check:sql-static` (task 11.4) accepts, as the first argument of a query call, an imported
+  statement constant (form a), a call of the audited completion (form b, empty until task 13.2),
+  or an element access on a frozen map exported from `src/postgres/sql/` whose every value is such
+  a constant (form c).
 - `test/doubles/pg.double.ts` scripts per-statement results and logs every statement and value.
 - `StoreSize`, `DatasetStats`, `AdminReadOutcome` and `DatabaseReadContext` are exported as types
   from `@bymax-one/nest-database`; `DatasetSortKey` and `RawDatasets` only from
@@ -310,8 +317,10 @@ DELIVERABLES
 1. `src/postgres/sql/store-size.sql.ts` — `STORE_SIZE`, the statement of §11.2.
    `src/postgres/sql/datasets.sql.ts` — `DATASETS_BY_TOTAL_BYTES` and
    `DATASETS_BY_RECORD_ESTIMATE`, the two statements of §11.3, and
-   `DATASET_STATEMENTS: Readonly<Record<DatasetSortKey, string>>` frozen, mapping `total_bytes`
-   and `record_estimate` to them. Each constant carries JSDoc citing its section and copies the
+   `export const DATASET_STATEMENTS: Readonly<Record<DatasetSortKey, string>> = Object.freeze({
+   total_bytes: DATASETS_BY_TOTAL_BYTES, record_estimate: DATASETS_BY_RECORD_ESTIMATE })`, the
+   shape form (c) of `check:sql-static` verifies (every value an identifier of a constant of this
+   directory). Each constant carries JSDoc citing its section and copies the
    text with the specification's layout, without the trailing semicolon. Spec files assert each
    text literally and that the map has exactly the two keys.
 
@@ -322,7 +331,9 @@ DELIVERABLES
 
 3. `src/postgres/reads/datasets.read.ts` — `readDatasets(pool, params: { limit: number; sortBy:
    DatasetSortKey }, context): Promise<AdminReadOutcome<RawDatasets>>`: `limit` is already
-   validated by the service; runs `DATASET_STATEMENTS[params.sortBy]` with `[params.limit + 1]`;
+   validated by the service; runs `DATASET_STATEMENTS[params.sortBy]` with `[params.limit + 1]`,
+   the element access written directly as the query call's first argument (form c; a local
+   variable holding the element fails the gate);
    maps each row to `{ namespace, name, kind: 'table', totalBytes, dataBytes, indexBytes,
    recordEstimate }` with `parseExactInteger` for `total_bytes` and `parseExactIntegerOrNull` for
    the other three; keeps the server's order; resolves `{ status: 'ok', data: { items,
@@ -348,7 +359,8 @@ DELIVERABLES
 
 Constraints:
 - No string assembly: the sort key only selects a constant. No `count(*)` over a dataset.
-- Both statement gates pass without changing their allowlists.
+- Both statement gates pass without changing them or their allowlists: the dataset map is form (c)
+  of task 11.4.
 - Follow /bymax-workflow:standards: TS strict, JSDoc on every export, English comments only, no
   suppression comments.
 

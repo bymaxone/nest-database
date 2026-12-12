@@ -12,7 +12,8 @@ P7 and P8 left `./admin` complete except for reuse: every call of `getStoreSize`
 `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of
 `describeConfig` reaches the server through the single method `AdminReadRunner.run`
 (`src/admin/services/admin-read-runner.ts`), which already receives a `cacheKey` built after
-validation and defaults, and the caller's `shouldBypassCache`, and ignores both. Every envelope says
+validation and defaults (`null` for the live reads of `describeConfig`, which §10.8 stores only
+together, as one entry), and the caller's `shouldBypassCache`, and ignores both. Every envelope says
 `isCached: false`. The client deadline is built by `createReadDeadline`
 (`src/admin/utils/deadline.ts`), whose timer is cleared when the read settles.
 
@@ -48,7 +49,7 @@ shutdown. It changes no public signature.
 - `docs/technical_specification.md` §5.3, §5.4, §9.2, §10.2, §10.4, §10.5, §10.8, §13.2, §14.12,
   §18.2
 - `docs/plans/nest-database-plan.md` § Global conventions
-- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-b, R7-c)
+- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-b, R7-c, R7-f)
 - `src/admin/services/admin-read-runner.ts`, `src/admin/services/database-admin.service.ts`
 - `/bymax-workflow:standards` skill
 
@@ -335,8 +336,10 @@ Completion Protocol (after the agent reports done):
 
 #### Description
 
-Insert `cachedRead` at the one seam of `AdminReadRunner.run` so every server read and the live
-members of `describeConfig` are cached as §10.8 states, mark and count hits, and empty the cache at
+Insert `cachedRead` at the one seam of `AdminReadRunner.run` so every server read is cached as
+§10.8 states, except the runs whose `cacheKey` is `null`; cache the live members of
+`describeConfig` as one entry around those runs, never one by one; mark and count hits, and empty
+the cache at
 `OnApplicationShutdown` so a read after shutdown reaches the adapter and rejects with
 `database.not_ready`.
 
@@ -347,6 +350,10 @@ members of `describeConfig` are cached as §10.8 states, mark and count hits, an
 - [ ] `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations` and
       `getEngineSection` are cached under the keys built in phases 7 and 8; the in-memory methods are
       never cached; `not_supported` is never stored (AC-49).
+- [ ] A run whose `cacheKey` is `null` (the live reads of `describeConfig`) is never looked up,
+      joined or stored by the runner: it reaches the reader and is recorded with
+      `isCached: false`, so the only cache that holds a live read of `describeConfig` is the one
+      entry `[connection, 'describe_config']` (§10.8).
 - [ ] `describeConfig()` caches its live members only when `isReachable` is `true` and neither the
       admin-access read nor the server-version read was rejected; a `serverVersion` of `null`
       that the adapter resolved is stored like any finished result; a hit returns
@@ -365,8 +372,8 @@ members of `describeConfig` are cached as §10.8 states, mark and count hits, an
 #### Files to create / modify
 
 - ✎ `src/admin/services/admin-read-runner.ts` — route `run` through `cachedRead`
-- ✎ `src/admin/services/database-admin.service.ts` — cache instance, `describeConfig` live-member
-  caching, `OnApplicationShutdown`
+- ✎ `src/admin/services/database-admin.service.ts` — `describeConfig` live-member caching over the
+  runner's cache, `OnApplicationShutdown`
 - ✚ `src/admin/services/database-admin.cache.spec.ts`
 
 #### Agent prompt (EN)
@@ -386,7 +393,8 @@ PRECONDITIONS
 - Tasks 9.1 and 9.2 are ✅ Done: `AdminReadCache`, `adminReadKey`, `deepFreeze`, `InFlightReads`
   and `cachedRead` exist under `src/admin/cache/`.
 - `AdminReadRunner.run` receives `cacheKey` and `shouldBypassCache` and does not use them yet;
-  every read method of `DatabaseAdminService` builds its key after validation and defaults.
+  every read method of `DatabaseAdminService` builds its key after validation and defaults, and
+  `describeConfig` runs its three live reads with `cacheKey: null` (task 7.6).
 
 REQUIRED READING (only these sections — do not load more):
 - `docs/technical_specification.md` §5.3 "Critical Signatures" (`recordAdminRead`,
@@ -396,6 +404,7 @@ REQUIRED READING (only these sections — do not load more):
   Cache", §13.2 "Threats and Mitigations" (T16, T17), §13.5 "Client Address Masking" (the last
   paragraphs), §14.9 "Shutdown", §14.12 "The Result Cache"
 - `docs/tasks/phase-09-admin-result-cache.md` § Rules-of-phase and § Phase-local reading
+- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-f)
 - `src/admin/services/admin-read-runner.ts`, `src/admin/services/database-admin.service.ts`,
   `src/admin/cache/cached-read.ts`
 
@@ -408,8 +417,12 @@ DELIVERABLES
 
 1. `src/admin/services/admin-read-runner.ts`: the runner owns one `AdminReadCache` (constructed
    with `ttlMs: options.cacheTtlMs`, `maxEntries: MAX_ADMIN_CACHE_ENTRIES`, `now: () => Date.now()`)
-   and one `InFlightReads`. `run` validates nothing new; for a supported read it calls `cachedRead`
-   with `key: adminReadKey(request.cacheKey)`, the caller's signal, `shouldBypassCache`,
+   and one `InFlightReads`. `run` validates nothing new. A supported read whose `cacheKey` is
+   `null` skips `cachedRead`: it runs the existing reader call with the caller's signal, is
+   recorded once with `isCached: false`, and is never looked up, joined or stored, because its
+   caller caches it inside a larger result (deliverable 2). For every other supported read it
+   calls `cachedRead` with `key: adminReadKey(request.cacheKey)`, the caller's signal,
+   `shouldBypassCache`,
    `isStorable: (envelope) => envelope.status === 'ok' || envelope.status === 'not_available'`,
    and a `serverRead` that is the existing reader call (deadline built from the shared signal, the
    finished result produced by `finish`, `readAt` and `durationMs` measured). `not_supported`
@@ -420,7 +433,17 @@ DELIVERABLES
 2. `src/admin/services/database-admin.service.ts`:
    - `describeConfig`: its live reads are cached together as one entry under
      `[connection, 'describe_config']`, holding `{ slowOperationSource, serverVersion,
-     adminAccess, isReachable, readAt }`; `isStorable` is `isReachable === true` and neither the
+     adminAccess, isReachable, readAt }`, and in no other entry. The service calls `cachedRead`
+     itself with that key, the caller's signal and `shouldBypassCache`, over the runner's
+     `AdminReadCache`, `InFlightReads` and closed flag (one store for every read, so
+     `MAX_ADMIN_CACHE_ENTRIES` bounds them together and nothing is stored once closed; the runner
+     exposes them internally, not from the entry); its `serverRead` runs the three live reads
+     concurrently through `AdminReadRunner.run` with `cacheKey: null` (as task 7.6 wrote them) and
+     the shared signal as their signal, and assembles the live members as task 7.6 does (R7-f: a
+     rejected live read leaves its member `null`; when the shared signal aborted because every
+     waiter left, `serverRead` rejects with its reason and nothing is stored). Its
+     `record` callback records nothing for the initiator, whose three runs each recorded their own
+     read with `isCached: false`. `isStorable` is `isReachable === true` and neither the
      admin-access read nor the server-version read rejected (an unsupported admin-access read is
      not a rejection, and a server version resolved as `null` is stored, as the table of §10.4
      states). On a hit or a join, every live read is recorded with `isCached: true`
@@ -445,7 +468,10 @@ DELIVERABLES
    `describeConfig()` with the server down (`isReachable: false`, `serverVersion: null`, a second
    call reaches the reader again); `describeConfig()` whose server-version read rejects while the
    other live reads resolve (`serverVersion: null`, the rest returned, nothing stored: a second
-   call reaches the reader again); `describeConfig()` with `readServerVersion` resolving `null`
+   call reaches each of the three readers again, so no live read was stored on its own);
+   `describeConfig()` twice within `cacheTtlMs` with every live read resolving (the second reaches
+   no reader, `isCached: true`, three observations with `isCached: true`, and the cache holds one
+   entry for it); `describeConfig()` with `readServerVersion` resolving `null`
    (`serverVersion: null`, stored: a second call within `cacheTtlMs` is a hit); after
    `app.close()` the next read rejects with `database.not_ready`. Plus:
    - the tally: after one miss and one hit, `tallySnapshot().adminReads.store_size.ok === 1` and

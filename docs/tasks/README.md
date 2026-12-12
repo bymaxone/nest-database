@@ -197,7 +197,7 @@ Tasks absent from the register own tooling, tests or proofs, not a public name. 
   PROJECT, CURRENT PHASE, PRECONDITIONS, REQUIRED READING, TASK, DELIVERABLES, Constraints,
   Verification and Completion Protocol.
 - **References**: every task cites the specification sections it implements as `§N.M`; readings
-  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P7 and P9 also carry phase-local readings `R7-a` to `R7-e` and `R9-a`).
+  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P4, P7 and P9 also carry phase-local readings `R4-a`, `R7-a` to `R7-f` and `R9-a`).
 - **Gates**: `pnpm verify` is the aggregate every task runs; it grows as phases add gates
   (P0 defines it; P11 adds the statement gates; P17 adds the public-surface gate, and runs the
   threat matrix as a CI step outside `pnpm verify`; P18 adds the API-surface gate and the smoke

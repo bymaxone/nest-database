@@ -40,7 +40,8 @@ statements and the readers come in P12 to P14.
 ## Reference docs
 
 - `docs/technical_specification.md` §4.1, §6.2, §6.7, §7.1, §7.2, §7.3, §7.5, §8.2, §8.3, §10.7,
-  §11, §11.1, §11.5, §12.1, §12.2, §14.7, §15.2, §18.1, §18.2, §23.1 (R4, R5), §25.3 (U3, U4)
+  §11, §11.1, §11.3, §11.5, §12.1, §12.2, §13.2, §14.7, §15.2, §18.1, §18.2, §23.1 (R4, R5), §25.3
+  (U3, U4)
 - `docs/plans/nest-database-plan.md` § P11, § Readings (G19, G43)
 - `CLAUDE.md` § Critical Rules 3, 4 and 5
 - `/bymax-workflow:standards` skill
@@ -518,18 +519,26 @@ Completion Protocol (after the agent reports done):
 #### Description
 
 Write the two statement gates of §10.7 and §18.1 before the first statement exists: every string a
-driver query call receives in `src/postgres/` is a module-level constant (or the one audited
-completion of §11.5), and every statement constant begins with a read-only keyword, contains no
+driver query call receives in `src/postgres/` is a module-level constant, named directly or selected
+by a sort key from a frozen map of such constants (§11.3, §13.2 T1: "sort keys select among
+constants"), or the one audited completion of §11.5 applied to such a constant; and every
+statement constant begins with a read-only keyword, contains no
 writing or signalling keyword outside its literals, and holds only allowlisted literals. Both run
 in `pnpm verify` and fail on planted violations.
 
 #### Acceptance criteria
 
 - [ ] `pnpm check:sql-static` fails when a `.query(...)` call under `src/postgres/` (specs excluded)
-      receives anything other than an identifier bound to a module-level string constant of
-      `src/postgres/sql/` or a call of the audited completion function, including a template
-      literal with a substitution, a concatenation, a parameter, a property access and a
-      configuration object (AC-51).
+      receives anything other than (a) an identifier bound to a module-level string constant of
+      `src/postgres/sql/`, (b) a call of the audited completion function whose first argument is
+      itself of form (a) or (c), or (c) an element access on a frozen map exported from
+      `src/postgres/sql/` whose every value the gate verifies statically to be a form (a)
+      constant; it fails on a template literal with a substitution, a concatenation, a parameter,
+      a property access, a local variable holding a map element and a configuration object
+      (AC-51).
+- [ ] Form (c) fails for a map that is not frozen, that is declared outside `src/postgres/sql/`, or
+      that holds a value other than a form (a) constant (a template literal with a substitution, a
+      call, a spread, a computed or non-constant identifier), each proved by a planted fixture.
 - [ ] `pnpm check:admin-readonly` fails when a statement constant of `src/postgres/sql/` does not
       begin with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK`; contains,
       after removing single-quoted literals, any denylisted keyword or function of §10.7 (a `WITH`
@@ -580,8 +589,9 @@ PRECONDITIONS
 REQUIRED READING (only these sections — do not load more):
 - `docs/technical_specification.md` §10.7 "Read-only Guarantee", §11 "PostgreSQL Admin Reads — the
   Exact SQL" (opening paragraphs), §11.1 "The Read Envelope", §11.4 "Sessions", §11.5 "Slow
-  Operations" (Step 1 and the first paragraph of Step 2), §11.7 "Admin Access" (statements A, B, C),
-  §18.1 "Gates" (`check:sql-static` and `check:admin-readonly` rows)
+  Operations" (Step 1 and the first paragraph of Step 2), §11.3 "Datasets" (the first sentence:
+  one constant per sort key), §11.7 "Admin Access" (statements A, B, C), §13.2 "Threats and
+  Mitigations" (row T1), §18.1 "Gates" (`check:sql-static` and `check:admin-readonly` rows)
 - `scripts/check-core-driver-free.mjs` (the structure every gate follows)
 
 TASK
@@ -592,16 +602,29 @@ DELIVERABLES
 
 1. `scripts/check-sql-static.mjs` — uses the TypeScript compiler API (`typescript` is a dev
    dependency) to parse every `.ts` file under `src/postgres/` except `*.spec.ts`. For every call
-   expression whose callee is a property access named `query`, the first argument must be either:
+   expression whose callee is a property access named `query`, the first argument must be one of
+   three forms:
    (a) an identifier that resolves, through its import, to a `const` declared at module level in a
    file under `src/postgres/sql/` and initialised with a string literal or a template literal with
-   no substitution; or (b) a call of the audited completion function named by the gate's single
-   constant `AUDITED_COMPLETION = { file, name }`. That constant is empty in this task (no
+   no substitution;
+   (b) a call of the audited completion function named by the gate's single constant
+   `AUDITED_COMPLETION = { file, name }`, whose first argument is itself of form (a) or (c) (§10.7:
+   "the one audited completion of such a constant"). That constant is empty in this task (no
    completion exists) and task 13.2 sets it to the function it writes; while empty, rule (b)
-   accepts nothing. Everything else fails: a template literal with a substitution, a
-   concatenation, a function parameter, a property access, a `let`, a configuration object
-   (`{ text, values }`) and a spread. Export the scanner; the CLI prints each violation with file,
-   line and rule and exits non-zero.
+   accepts nothing;
+   (c) an element access `MAP[key]` whose `MAP` is an identifier that resolves, through its import,
+   to a `const` declared at module level in a file under `src/postgres/sql/`, exported, and
+   initialised with `Object.freeze({ … })` of an object literal (a type annotation or `as const`
+   is allowed) whose every property is a plain or shorthand property whose value is an identifier
+   the gate resolves to a form (a) constant. The gate verifies the map's values statically; the key
+   expression is not inspected, because a sort key selects among constants and never reaches the
+   text (§11.3, §13.2 T1). A map that is not frozen, declared elsewhere, or holding any other
+   value (a literal with a substitution, a call, a spread, a computed property, a method or
+   accessor, an identifier that is not a form (a) constant) makes every access to it fail.
+   Everything else fails: a template literal with a substitution, a concatenation, a function
+   parameter, a property access, a `let`, a local `const` (a map element read into a variable
+   first included), a configuration object (`{ text, values }`) and a spread. Export the scanner;
+   the CLI prints each violation with file, line and rule and exits non-zero.
 
 2. `scripts/check-admin-readonly.mjs` — collects every module-level string constant of
    `src/postgres/sql/**/*.ts` (specs excluded) and fails when one:
@@ -630,7 +653,12 @@ DELIVERABLES
 3. `scripts/__tests__/check-sql-static.spec.ts` and `scripts/__tests__/check-admin-readonly.spec.ts`
    with fixture trees under `scripts/__fixtures__/sql-static/` and
    `scripts/__fixtures__/admin-readonly/`: one violating fixture per rule (expecting the rule and
-   the file), a clean fixture with constants shaped like §11.1 and §11.7 (expecting none), a
+   the file), a clean fixture with constants shaped like §11.1 and §11.7 (expecting none), a clean
+   form (c) fixture (a frozen map of two constants under the fixture's `sql/` directory, accessed
+   with a parameter as key: passes) and violating form (c) fixtures (a map holding a template
+   literal with a substitution, a call, a spread, a computed property or an identifier that is not
+   a constant, a map that is not frozen, a map declared outside `sql/`, a map
+   element read into a local variable first: each fails), a
    fixture where `CREATE` appears inside an allowed literal (passes) and outside one (fails), a
    read-only `WITH … SELECT` fixture (passes), a `WITH` fixture whose common table expression is
    `DELETE … RETURNING` (fails), and a `set_config(..., false)` fixture (fails). Fixtures are not under `src/`, so the gates never scan
@@ -644,7 +672,8 @@ DELIVERABLES
 Constraints:
 - The gates parse code; a regular expression over file text alone is not enough for
   `check:sql-static`.
-- No allowlist entry other than `ALLOWED_LITERALS` and `AUDITED_COMPLETION`.
+- No allowlist entry other than `ALLOWED_LITERALS` and `AUDITED_COMPLETION`; form (c) is a
+  structural rule checked on every map, never a list of accepted map names.
 - English, timeless comments. Follow /bymax-workflow:standards: TS strict, JSDoc on every export,
   English comments only, no suppression comments.
 

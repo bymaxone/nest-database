@@ -35,6 +35,15 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 4. No unit test opens a socket; the core is tested on the fake adapter of `./testing` (§18.2).
 5. The core never names an engine, a driver or a server error code (§6.5, `CLAUDE.md` rule 4).
 
+### Phase-local reading
+
+- **R4-a — a classifier answer outside the closed set.** §8.2 step 3 treats a classifier that
+  throws as answering "no" and says nothing of one that returns a value outside its
+  declared type. Such an answer is also treated as "no", so that `details.reason` and the
+  event's `reason` stay members of `DATABASE_OUTAGE_REASONS` ("both from closed sets", §8.2; §6.2,
+  §12.1). The rule covers the connection's `outageClassifiers` and the adapter's `classifyError`
+  alike. Applied by 4.1.
+
 ---
 
 ## Reference docs
@@ -87,7 +96,7 @@ exception is built.
       `classifyError`; a classifier that throws is treated as answering "no" (§8.2 step 3). A
       classifier that returns a value outside `DATABASE_OUTAGE_REASONS` is also treated as "no",
       so that `details.reason` and the event's `reason` stay members of the closed set (§6.2,
-      §12.1); this second rule is this task's, not a step of §8.2.
+      §12.1); this second rule is the phase-local reading R4-a, not a step of §8.2.
 - [ ] The built exception is
       `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection, reason }, undefined, { cause: error })`
       and its `cause` is the original value by identity (§8.2 step 4).
@@ -141,6 +150,7 @@ REQUIRED READING (only these sections — do not load more):
   "Connection Lifecycle" (step 3), §6.1 "`IDatabaseAdapter`" (`classifyError`), §6.2 "Supporting
   Types" (`DATABASE_OUTAGE_REASONS`)
 - `docs/plans/nest-database-plan.md` § Readings, row G14
+- `docs/tasks/phase-04-database-service-and-module.md` § Phase-local reading (R4-a)
 
 TASK
 Implement the outage rule of §8.2 as internal, engine-neutral functions that `DatabaseService`
@@ -159,8 +169,8 @@ DELIVERABLES
    - `findOutageReason(error, classifiers, adapter): DatabaseOutageReason | null` — for each link of
      the walk, ask `classifiers` in order, then `adapter.classifyError(link)`. A classifier that
      throws, or returns anything that is not a member of `DATABASE_OUTAGE_REASONS` (including
-     `undefined`), answers "no". The adapter's `classifyError` is also guarded, although the
-     contract forbids it to throw (§6.7 rule 7).
+     `undefined`), answers "no" (the second half is reading R4-a). The adapter's `classifyError`
+     is guarded the same way, although the contract forbids it to throw (§6.7 rule 7).
    - `toUnavailableException(error, connection, emit)`: step 1 of §8.2 (a `DatabaseException`
      returns itself when its code is `database.unavailable`, else `null`), else steps 2 to 5. When
      a reason is found, build

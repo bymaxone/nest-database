@@ -41,7 +41,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 - `docs/technical_specification.md` §3.3, §6.3, §6.4, §6.5, §10.2, §10.3, §10.4, §10.5, §10.6,
   §12.2, §13.2, §13.4, §14.10, §14.11, §18.2
 - `docs/plans/nest-database-plan.md` § Readings (G2, G12, G24)
-- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-a to R7-e,
+- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-a to R7-f,
   still in force)
 - `src/admin/services/admin-read-runner.ts`, `src/admin/services/database-admin.service.ts`
 - `/bymax-workflow:standards` skill

@@ -179,10 +179,11 @@ overturn any of them, and the release audit (task 18.5) lists those still standi
 
 Writing each task against the specification's text surfaced the points below. Each is stated in
 full in the task that applies it; this table indexes them so the release audit (task 18.5) can
-list every one. Phase P7 and P9 also keep phase-local readings R7-a to R7-e and R9-a in their task
-files (absent versus `undefined` parameters, counting of refused and aborted reads, a clearable
-client deadline timer, the readiness flag read from `BYMAX_DATABASE_OPTIONS`, the envelope of a
-`not_supported` answer, and counting a joined read that rejects).
+list every one. Phases P4, P7 and P9 also keep phase-local readings R4-a, R7-a to R7-f and R9-a in
+their task files (a classifier answer outside the closed set of outage reasons, absent versus
+`undefined` parameters, counting of refused and aborted reads, a clearable client deadline timer,
+the readiness flag read from `BYMAX_DATABASE_OPTIONS`, the envelope of a `not_supported` answer, a
+rejected live read of `describeConfig`, and counting a joined read that rejects).
 
 | ID  | Applied in               | The gap and the reading                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -635,10 +636,13 @@ evidence before the release.
   in flight share one, rejections are never stored, and every result says where it came from.
 - **Scope**:
   - In: the cache of §10.8 and every case of §14.12, its wiring into every server read and the
-    live members of `describeConfig`, emptying at shutdown, cache-hit counting.
+    live members of `describeConfig` (one entry, never one per live read), emptying at shutdown,
+    cache-hit counting.
   - Out: any shared or persistent store (§20).
 - **Definition of Done**:
   - [ ] Every case of §14.12 holds against a fake clock, with no timer left pending (AC-49).
+  - [ ] The live reads of `describeConfig` are stored only as its one entry, so a result whose
+        admin-access or server-version read was rejected leaves nothing stored (§10.8).
   - [ ] What the cache holds is the finished result: masked, capped, withheld (AC-50).
   - [ ] A read answered from the cache or by joining is recorded with `isCached: true`.
   - [ ] `pnpm verify` passes.
@@ -701,12 +705,17 @@ evidence before the release.
         `null` (AC-21).
   - [ ] `pnpm check:sql-static` and `pnpm check:admin-readonly` run in `pnpm verify` and fail on a
         planted violation (AC-51).
+  - [ ] `pnpm check:sql-static` accepts, as the text of a query call, a module-level constant, an
+        element of a frozen map whose every value it verifies to be such a constant (a sort key
+        selecting among constants, §11.3, §13.2 T1), and the audited completion of either, and
+        nothing else.
 - **Context / preconditions**: P2 merged; `pg@8.23.0` resolvable on npm.
 - **Rules-of-phase**:
   1. `pg` is imported only under `src/postgres/`.
   2. A message is matched by equality, never by substring.
   3. No private driver field is read.
-- **References**: Spec §7.2, §7.3, §7.5, §8.3, §10.7, §15.2, §18.1, §18.2, §23.1 (R4, R5).
+- **References**: Spec §7.2, §7.3, §7.5, §8.3, §10.7, §11.3, §13.2, §15.2, §18.1, §18.2, §23.1 (R4,
+  R5).
 - **Estimated size**: L
 - **Tasks**: `docs/tasks/phase-11-postgres-options-pools-and-classifier.md`
 
@@ -899,7 +908,7 @@ evidence before the release.
   - [ ] `pnpm check:api` and `pnpm smoke` join the gates and pass.
   - [ ] The release workflow passes a dry run with provenance and no long-lived token.
   - [ ] Every §26 item is ticked with its evidence, and each reading (G1–G60 and the phase-local
-        readings R7-a to R7-e and R9-a) is either confirmed by the owner or listed as open.
+        readings R4-a, R7-a to R7-f and R9-a) is either confirmed by the owner or listed as open.
 - **Context / preconditions**: P17 merged.
 - **Rules-of-phase**:
   1. The README and the CHANGELOG ship in the package: write them as a release would.

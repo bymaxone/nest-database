@@ -579,7 +579,7 @@ Completion Protocol (after the agent reports done):
 Add the release workflow of §21 (a tag on `main`, the full gate set, `npm publish --provenance`
 through OIDC trusted publishing, no long-lived token), prove it with a dry run, set the package
 version to `0.1.0`, and audit every one of the 67 items of §26 against evidence, listing the
-readings G1–G60, R7-a to R7-e and R9-a that remain open for the owner. No tag is created and nothing is published.
+readings G1–G60, R4-a, R7-a to R7-f and R9-a that remain open for the owner. No tag is created and nothing is published.
 
 #### Acceptance criteria
 
@@ -604,7 +604,7 @@ readings G1–G60, R7-a to R7-e and R9-a that remain open for the owner. No tag 
 - [ ] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
       the "Acceptance traceability (§26)" table of the roadmap; an item without evidence is a
       blocker reported to the owner, never ticked.
-- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R7-a to R7-e and R9-a, is marked "confirmed by the owner" or "open", and the
+- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f and R9-a, is marked "confirmed by the owner" or "open", and the
       open ones are listed in the pull request for the owner's decision.
 
 #### Files to create / modify

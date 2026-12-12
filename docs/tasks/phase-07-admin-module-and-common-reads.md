@@ -60,14 +60,25 @@ These complete the specification where it is silent; each is applied by the task
   (`true`). Applied by 7.4.
 - **R7-e — `not_supported` envelope timing.** A `not_supported` envelope sends nothing: its
   `readAt` is the time of the answer and its `durationMs` is `0`. Applied by 7.3.
+- **R7-f — a live read of `describeConfig` that rejects.** §10.4 says of the server-version read
+  that a rejection, "any other failure" included, "never fails the call", and §11.7 says the same of
+  the admin-access read; §14.9 and §14.12 say a read during or after shutdown rejects with
+  `database.not_ready`. The rule written for `describeConfig` governs its live reads: every
+  rejection of a live read, `database.not_ready` included, leaves its member `null`, is recorded
+  with its outcome (`error` for `database.not_ready`, R7-b), and the call resolves, with
+  `isReachable: false` when every live read rejected (G13), which a closed adapter makes true.
+  §14.9 and §14.12 govern the envelope reads, whose result is the read itself. Only the caller's own
+  abort rejects the call: already aborted before anything is sent (§10.8) or aborted while the live
+  reads run (§14.10), because it withdraws the caller and is not a failure of a read. Applied by
+  7.6.
 
 ---
 
 ## Reference docs
 
 - `docs/technical_specification.md` §3.1, §3.2, §3.3, §4.3, §4.4, §5.3, §5.4, §6.2, §6.3, §6.4,
-  §6.5, §6.6, §10.1, §10.2, §10.3, §10.4, §10.5, §12.1, §12.2, §13.5, §13.6, §14.2, §14.4, §14.10,
-  §18.2, §24.4
+  §6.5, §6.6, §10.1, §10.2, §10.3, §10.4, §10.5, §10.8, §11.7, §12.1, §12.2, §13.5, §13.6, §14.2,
+  §14.4, §14.9, §14.10, §14.12, §18.2, §24.4
 - `docs/plans/nest-database-plan.md` § Global conventions, § Readings (G13, G18, G24, G32, G40)
 - `CLAUDE.md` § Critical Rules 5, 6, 8
 - `src/testing/fake-adapter.ts` — how the fake adapter's reads are scripted
@@ -423,6 +434,9 @@ error translation, the envelope, and exactly one `recordAdminRead` per read. The
       of §5.4 (`ok`, `not_supported`, `not_available`, `timeout`, `busy`, `unavailable`, `error`) and
       `isCached: false`; a refused call is not recorded (R7-b).
 - [ ] A capability that is `false` resolves `not_supported` without calling the reader (R7-e).
+- [ ] `AdminReadRunner.run` accepts `cacheKey: null`, documented as a read its caller caches as
+      part of a larger result (the live reads of `describeConfig`, §10.8); in this task it behaves
+      as any other key.
 
 #### Files to create / modify
 
@@ -525,7 +539,7 @@ DELIVERABLES
      isSupported: boolean
      signal: AbortSignal | undefined
      shouldBypassCache: boolean
-     cacheKey: readonly (string | number | null)[]
+     cacheKey: readonly (string | number | null)[] | null
      execute: (reader: IDatabaseAdminReader, context: DatabaseReadContext) =>
        Promise<AdminReadOutcome<TRaw>>
      finish: (data: TRaw) => TResult
@@ -542,6 +556,9 @@ DELIVERABLES
    connection, read, outcome, isCached: false })` exactly once on every path. `cacheKey` and
    `shouldBypassCache` are accepted and unused here: P9 inserts the cache at this one place; leave
    a timeless comment saying the method is the single point every server read passes through.
+   `cacheKey: null` marks a read whose caller caches it as part of a larger result: the live
+   reads of `describeConfig`, which §10.8 stores only together, as one entry (task 7.6). The JSDoc
+   of `cacheKey` states that the runner never looks such a read up, joins it or stores it on its own.
    Also export a helper `truncateRows(rows, limit)` returning `{ items, isTruncated }` (drops
    every row past `limit`, so an adapter that returned too many cannot exceed the bound, §13.2 T15).
 5. Tests (fake adapter through a real `DatabaseService`, or a minimal stub of the four
@@ -917,9 +934,13 @@ because the server is down, and never carrying the store's name, a host or a rol
       with the rejection's outcome (AC-29, AC-30).
 - [ ] `isReachable` follows roadmap G13: `true` when at least one live read resolved, `false` when
       every live read rejected (AC-29).
-- [ ] An outage, a timeout, `database.admin_busy` or `database.admin_read_failed` on a live read
-      yields a `null` member, and `isReachable: false` with `serverVersion: null` when every live
-      read failed, never a rejection (AC-29, AC-30).
+- [ ] An outage, a timeout, `database.admin_busy`, `database.admin_read_failed` or
+      `database.not_ready` on a live read yields a `null` member, and `isReachable: false` with
+      `serverVersion: null` when every live read failed, never a rejection; only the caller's own
+      abort rejects the call (R7-f) (AC-29, AC-30).
+- [ ] Each live read runs through `AdminReadRunner.run` with `cacheKey: null`, because §10.8
+      stores the live members of `describeConfig` only together, as one entry (task 9.3), and never
+      one by one.
 - [ ] Each live read records one observation (`server_version`, `slow_operation_source`,
       `admin_access`); `describeConfig` accepts only `connection`, `signal` and
       `shouldBypassCache`, and an unknown connection throws `database.connection_not_found`
@@ -954,9 +975,11 @@ REQUIRED READING (only these sections — do not load more):
   "Capabilities", §6.4 "`IDatabaseAdminReader`" (`readAdminAccess`, `readSlowOperationSource`,
   `readServerVersion`), §6.5 "The Common Read Model" (`AdminAccess`, `SlowOperationSourceState`),
   §10.3 "`DatabaseAdminService`" (`describeConfig`), §10.4 "Result Shapes" (`DatabaseAdminBounds`,
-  `DatabaseAdminConfig`, D29, D33, "The server version"), §13.3 "The Dedicated Monitoring Role",
+  `DatabaseAdminConfig`, D29, D33, "The server version"), §10.8 "Result Cache" (the Scope and
+  "Never stored" rows), §13.3 "The Dedicated Monitoring Role",
   §13.4 "Statement Text" (the `sensitivePatternCount` bullet)
 - `docs/plans/nest-database-plan.md` § Readings, row G13
+- `docs/tasks/phase-07-admin-module-and-common-reads.md` § Phase-local readings (R7-b, R7-f)
 - `src/admin/services/database-admin.service.ts`, `src/admin/services/admin-read-runner.ts`
 
 TASK
@@ -976,7 +999,10 @@ DELIVERABLES
      options.sensitivePatterns.length`; `maxConcurrentReads: adapter.describe().adminMaxConnections`.
    - `adapter: adapter.describe()`; `capabilities: adapter.describeCapabilities()`.
    - live members, read concurrently through `AdminReadRunner` so that each has its own deadline,
-     translation and single `recordAdminRead`:
+     translation and single `recordAdminRead`, each with `cacheKey: null`: §10.8 stores the live
+     members of `describeConfig` only together, and never a result whose admin-access or
+     server-version read was rejected, so task 9.3 caches them as one entry around the three runs
+     and the runner never caches them one by one:
      - when `commonReads.slow_operations` is `true`: `readSlowOperationSource(ctx)` with read name
        `slow_operation_source`; the outcome recorded is `ok` when `state === 'available'` and
        `not_available` otherwise. The runner's `execute` adapts the source state into an
@@ -989,8 +1015,10 @@ DELIVERABLES
        The member is the string copied unchanged (the service does not parse it), `null`
        otherwise.
      - a live read that rejects with `database.unavailable`, `database.read_timeout`,
-       `database.admin_busy` or `database.admin_read_failed` leaves its member `null`; a caller's
-       abort and `database.not_ready` reject the whole call (they are not the server being down).
+       `database.admin_busy`, `database.admin_read_failed` or `database.not_ready` leaves its
+       member `null` and the call resolves (§10.4: a rejection "never fails the call"; R7-f); only
+       the caller's own abort rejects the whole call, with the caller's reason (it withdraws the
+       caller and is not a failure of a read).
    - `isReachable` (G13): `true` when at least one live read resolved, `false` when every live
      read rejected.
    - `readAt`: when the live members were read (ISO 8601); `isCached: false` (the cache of P9 sets
@@ -1001,7 +1029,8 @@ DELIVERABLES
    - bounds equal the resolved options, `sensitivePatternCount` is `9` with no additional pattern
      and `10` with `['ssn', 'SSN', 'password']`;
    - every live read `ok`, the version `'18.1'`: `isReachable: true`, every member set,
-     `serverVersion: '18.1'` unchanged, three observations recorded;
+     `serverVersion: '18.1'` unchanged, three observations recorded, and each of the three runner
+     calls made with `cacheKey: null` (spy on `run`);
    - `readServerVersion` resolving `null`: `serverVersion: null`, recorded as `server_version`
      with outcome `not_supported`, the rest of the result unchanged;
    - `readServerVersion` rejecting with each code of §10.5 step 7 (`database.unavailable`,
@@ -1018,7 +1047,10 @@ DELIVERABLES
    - one rejects, the others resolve: `isReachable: true`;
    - neither capability: only `readServerVersion` is called and recorded, and `isReachable`
      follows it;
-   - `database.not_ready` from the reader rejects; an aborted caller signal rejects;
+   - `database.not_ready` from every live read (a closed adapter): resolves (never rejects),
+     `isReachable: false`, the three members `null`, three observations with outcome `error`
+     (R7-f); an already-aborted caller signal and a caller abort while the live reads run reject
+     with the caller's reason;
    - AC-48: the fake adapter scripted with a store name, a host-like string and a role name inside
      `StoreSize` and section data; `Object.keys(result)` equals the eleven members of
      `DatabaseAdminConfig` and `JSON.stringify(result)` contains none of the sentinels.

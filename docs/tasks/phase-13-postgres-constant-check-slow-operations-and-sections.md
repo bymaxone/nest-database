@@ -269,7 +269,9 @@ included) and the text rules the adapter applies (§13.4 rules 1–3), and add t
       completed at run time.
 - [ ] `scripts/check-sql-static.mjs` names that function in its `AUDITED_COMPLETION` constant
       (`{ file, name }`, left empty by task 11.4); `pnpm check:sql-static` accepts the reader's
-      calls of it and still refuses a call of any other function, proved by a planted test.
+      calls of it, whose first argument is a constant (form a) or an element of the frozen
+      sort-key map of the three read constants (form c), and still refuses a call of any other
+      function and a call of it on anything else, proved by planted tests.
 - [ ] `scripts/check-admin-readonly.mjs` adds exactly the literal of this task's statements,
       `'pg_stat_statements'`, to `ALLOWED_LITERALS`; `pnpm check:admin-readonly` passes on the six
       constants (AC-51).
@@ -329,10 +331,13 @@ PRECONDITIONS
 - The statement constants of §11.1–§11.4 and §11.7 live in `src/postgres/sql/`; follow their file
   layout, naming and whether they keep the trailing semicolon.
 - `scripts/check-sql-static.mjs` and `scripts/check-admin-readonly.mjs` exist (task 11.4). The
-  static gate recognises the one audited completion of §11.5 through its single constant
-  `AUDITED_COMPLETION = { file, name }`, which is empty until this task sets it; while empty, no
-  completion call passes. The read-only gate's `ALLOWED_LITERALS` holds the literals of §11.1,
-  §11.4 and §11.7 only.
+  static gate accepts three forms as the first argument of a query call: (a) an imported
+  module-level constant of `src/postgres/sql/`; (b) a call of the one audited completion of §11.5,
+  named by its single constant `AUDITED_COMPLETION = { file, name }`, whose first argument is
+  itself of form (a) or (c); (c) an element access on a frozen map exported from
+  `src/postgres/sql/` whose every value is a form (a) constant. `AUDITED_COMPLETION` is empty until
+  this task sets it; while empty, no completion call passes. The read-only gate's
+  `ALLOWED_LITERALS` holds the literals of §11.1, §11.4 and §11.7 only.
 - The `pg` double of task 11.2 is `test/doubles/pg.double.ts`; it can script query results and
   errors carrying a SQLSTATE `code`.
 - The common reads of phase 12 live one per file under `src/postgres/reads/` (`*.read.ts`, each
@@ -370,7 +375,10 @@ DELIVERABLES
    - `SLOW_OPERATIONS_BY_CALLS` — identical except `ORDER BY r.calls DESC, r.queryid`.
    - `SLOW_OPERATIONS_INFO` — step 3 verbatim.
    - A frozen map from `SlowOperationSortKey` to the three read constants (selection among
-     constants, never assembly).
+     constants, never assembly), exported and built as form (c) of the static gate requires:
+     `Object.freeze({ total_time: SLOW_OPERATIONS_BY_TOTAL_TIME, mean_time:
+     SLOW_OPERATIONS_BY_MEAN_TIME, calls: SLOW_OPERATIONS_BY_CALLS })`, as task 12.2 built
+     `DATASET_STATEMENTS`.
    - The audited completion: one function, for example
      `completeWithSchema(statement: string, quotedSchema: string): string`, that first checks
      `quotedSchema` against `^("[^"\u0000]+"|[a-z_][a-z0-9_$]*)$` and throws
@@ -406,7 +414,10 @@ DELIVERABLES
    - `readSlowOperations(pool, params, context)`, in `slow-operations.read.ts`, with
      `params = { limit, sortBy, minCalls,
      textMaxLength }` (already validated by the service): inside one envelope, step 1 (no row →
-     `not_available` / `source_not_installed` / `postgres.create_extension`), step 2 with
+     `not_available` / `source_not_installed` / `postgres.create_extension`), step 2 — the query
+     call's first argument written as the completion of the map element,
+     `completeWithSchema(<map>[params.sortBy], quotedSchema)` (form b over form c; the probe is
+     `completeWithSchema(SLOW_OPERATION_SOURCE_PROBE, quotedSchema)`, form b over form a) — with
      `$1 = limit + 1`, `$2 = minCalls`, `$3 = textMaxLength + 1`, step 3; map `55000` →
      `not_available` / `source_not_loaded` / `postgres.preload_library`; `42501` → `not_available`
      / `insufficient_privilege` / `postgres.grant_pg_monitor`; `57014` → rejection
@@ -463,8 +474,9 @@ DELIVERABLES
 6. The gates (task 11.4 wrote them; this task feeds them its own statements):
    - `scripts/check-sql-static.mjs`: set `AUDITED_COMPLETION` to
      `{ file: 'src/postgres/sql/slow-operations.sql.ts', name: 'completeWithSchema' }` (or the
-     name chosen in deliverable 1). Its spec gains a fixture where a call of that function passes
-     and a call of another function with the same shape fails.
+     name chosen in deliverable 1). Its spec gains fixtures where a call of that function on a
+     constant and on an element of a frozen map of constants passes, a call of it on a template
+     literal with a substitution fails, and a call of another function with the same shape fails.
    - `scripts/check-admin-readonly.mjs`: add `'pg_stat_statements'`, the one literal of the
      statements of §11.5, to `ALLOWED_LITERALS`, and nothing else. Its spec asserts the six
      constants of deliverable 1 pass (with `{schema}` in place). Task 13.4 audits the full list.
@@ -758,9 +770,13 @@ on whole tokens, and keeps a planted-violation test per rule.
 - [ ] Every statement constant of `src/postgres/sql/` and the `{schema}` statements (checked with the
       placeholder in place) pass both gates; `set_config` with a third argument other than `true`
       fails (AC-51).
+- [ ] Every query call in `src/postgres/` passes `check:sql-static` through one of the three forms
+      task 11.4 defined: an imported statement constant, a call of the audited completion on such
+      a constant or map element, or an element of a frozen map of constants exported from
+      `src/postgres/sql/`.
 - [ ] A planted violation per rule (a writing keyword, a signalling function, a literal outside the
-      list, a non-constant string passed to a query call, a second completion site) makes the gate
-      fail in its test suite (AC-51).
+      list, a non-constant string passed to a query call, a second completion site, a frozen map
+      holding a non-constant value) makes the gate fail in its test suite (AC-51).
 - [ ] `pnpm mutation` on the files touched in this phase reaches 100% before the phase pull request.
 
 #### Files to create / modify
@@ -834,9 +850,16 @@ DELIVERABLES
    denied word inside an allowed literal passes, `last_analyze` passes, a read-only `WITH … SELECT`
    passes).
 3. `scripts/check-sql-static.mjs`: confirm every query call in `src/postgres/` (the reader modules,
-   the sections, the ping, the envelope) receives a module-level constant or the result of the one
-   audited completion; extend its recognition only if a call site of this phase is reported, and
-   keep a planted test for a template literal, a concatenation and a second completion function.
+   the sections and the envelope; the ping constant of task 14.1 does not exist yet and is form
+   (a) when it lands) receives one of the three forms task 11.4 defined: (a) an imported
+   module-level constant of `src/postgres/sql/`; (b) a call of the one audited completion whose
+   first argument is of form (a) or (c); (c) an element access on a frozen map exported from
+   `src/postgres/sql/` whose every value the gate verified to be a form (a) constant
+   (`DATASET_STATEMENTS` of task 12.2; the slow-operation map of task 13.2 only inside form (b)).
+   Extend its
+   recognition only if a call site of this phase is reported, and keep a planted test for a
+   template literal, a concatenation, a second completion function and a frozen map holding a
+   non-constant value.
 4. Before opening the phase pull request, run `pnpm mutation` (incremental) on the files this phase
    touched and kill every surviving mutant with a test.
 
