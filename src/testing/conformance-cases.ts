@@ -1,0 +1,29 @@
+/**
+ * The registry of the adapter conformance kit.
+ *
+ * Layer: test support. The registry assembles the cases of each group in a fixed order. An adapter's
+ * end-to-end suite runs them in a loop, one test per case:
+ *
+ * ```typescript
+ * for (const conformanceCase of ADAPTER_CONFORMANCE_CASES) {
+ *   it(conformanceCase.title, async () => {
+ *     await conformanceCase.run(harness)
+ *   })
+ * }
+ * ```
+ */
+
+import type { AdapterConformanceCase } from './conformance-types'
+
+export type { AdapterConformanceCase, AdapterConformanceHarness } from './conformance-types'
+
+/**
+ * Every case, in a fixed order: lifecycle, pool, outage, capabilities, admin budget, admin reads,
+ * read-only, secrets, sections.
+ *
+ * Framework-neutral: each `run` throws through `node:assert` when the contract does not hold, and
+ * a case an adapter cannot pass is not skipped.
+ */
+export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Object.freeze<
+  AdapterConformanceCase[]
+>([])

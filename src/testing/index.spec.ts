@@ -9,7 +9,7 @@
 import * as entry from '@bymax-one/nest-database/testing'
 
 /** The runtime export names the entry publishes. */
-const EXPECTED_EXPORTS: readonly string[] = ['createFakeAdapter']
+const EXPECTED_EXPORTS: readonly string[] = ['ADAPTER_CONFORMANCE_CASES', 'createFakeAdapter']
 
 describe('@bymax-one/nest-database/testing entry', () => {
   /**

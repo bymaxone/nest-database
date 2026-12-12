@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ against real containers in phase 15.
 
 | ID  | Task                                                                     | Status  | Priority | Size | Depends on    |
 | --- | ------------------------------------------------------------------------ | ------- | -------- | ---- | ------------- |
-| 6.1 | Define the harness, the case shape and the case registry                 | 📋 ToDo | P0       | S    | 2.6           |
+| 6.1 | Define the harness, the case shape and the case registry                 | ✅ Done | P0       | S    | 2.6           |
 | 6.2 | Write the lifecycle and pool cases                                       | 📋 ToDo | P0       | M    | 6.1           |
 | 6.3 | Write the outage and capabilities cases                                  | 📋 ToDo | P0       | M    | 6.1           |
 | 6.4 | Write the admin budget, admin read and read-only cases                   | 📋 ToDo | P0       | L    | 6.1           |
@@ -114,7 +114,7 @@ registry holds them in this order.
 
 ### Task 6.1 — Define the harness, the case shape and the case registry
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.6
@@ -130,15 +130,15 @@ scripted harness the kit's own unit tests run on.
 
 #### Acceptance criteria
 
-- [ ] `AdapterConformanceHarness` and `AdapterConformanceCase` equal §16.2, JSDoc included.
-- [ ] `ADAPTER_CONFORMANCE_CASES` is a frozen array of frozen cases assembled from group arrays in
+- [x] `AdapterConformanceHarness` and `AdapterConformanceCase` equal §16.2, JSDoc included.
+- [x] `ADAPTER_CONFORMANCE_CASES` is a frozen array of frozen cases assembled from group arrays in
       the order of the case catalogue; a test asserts ids are unique and match
       `^[a-z-]+\.[a-z0-9-]+$`.
-- [ ] The kit's files import only `node:` builtins, `@bymax-one/nest-database`, `…/shared` and
+- [x] The kit's files import only `node:` builtins, `@bymax-one/nest-database`, `…/shared` and
       relative files; a test scans `src/testing/` (specs excluded) and fails on
       any other import, `jest` or `@jest/globals` included.
-- [ ] The helpers and the shape checks have their own tests at 100% coverage.
-- [ ] `./testing` exports `ADAPTER_CONFORMANCE_CASES` and the two types, and its export-list test
+- [x] The helpers and the shape checks have their own tests at 100% coverage.
+- [x] `./testing` exports `ADAPTER_CONFORMANCE_CASES` and the two types, and its export-list test
       is updated.
 
 #### Files to create / modify
@@ -832,4 +832,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
