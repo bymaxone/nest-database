@@ -1,6 +1,6 @@
 # Phase 1 — shared-types-and-constants
 
-> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P1
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 | ID  | Task                                                                            | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 1.1 | Define the closed sets and their union types                                    | ✅ Done | P0       | S    | 0.6        |
-| 1.2 | Define the error-code catalog                                                   | 📋 ToDo | P0       | XS   | 1.1        |
+| 1.2 | Define the error-code catalog                                                   | ✅ Done | P0       | XS   | 1.1        |
 | 1.3 | Define the pool, tally, read-model and result types                             | 📋 ToDo | P0       | M    | 1.1        |
 | 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | 📋 ToDo | P0       | S    | 1.2, 1.3   |
 
@@ -206,7 +206,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.2 — Define the error-code catalog
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: XS
 - **Depends on**: 1.1
@@ -220,11 +220,11 @@ re-exports them later and adds the messages and statuses (roadmap G10).
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_ERROR_CODES` has exactly the 13 keys and values of §12.3, in order, and satisfies
+- [x] `DATABASE_ERROR_CODES` has exactly the 13 keys and values of §12.3, in order, and satisfies
       ``Record<string, `database.${string}`>``.
-- [ ] The object is frozen; `DatabaseErrorCode` is the union of its 13 values.
-- [ ] Each key's JSDoc states when the code is raised and its HTTP status, from §12.2.
-- [ ] The catalog's JSDoc states it is append-only (§12.3).
+- [x] The object is frozen; `DatabaseErrorCode` is the union of its 13 values.
+- [x] Each key's JSDoc states when the code is raised and its HTTP status, from §12.2.
+- [x] The catalog's JSDoc states it is append-only (§12.3).
 
 #### Files to create / modify
 
@@ -594,3 +594,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 1.1 ✅ 2026-12-12 — the ten closed sets, their union types and the two name types, frozen and pinned by tests
+- 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the thirteen frozen codes of the specification
