@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ the module arrive in phases 3 and 4.
 | 2.2 | Define the tokens, the limits and the module option and event types | ✅ Done | P0       | S    | 2.1        |
 | 2.3 | Define the adapter contract interfaces                              | ✅ Done | P0       | S    | 2.2        |
 | 2.4 | Implement `validatePoolOptions`                                     | ✅ Done | P0       | M    | 2.2        |
-| 2.5 | Implement `createFakeAdapter`                                       | 📋 ToDo | P0       | L    | 2.3, 2.4   |
+| 2.5 | Implement `createFakeAdapter`                                       | ✅ Done | P0       | L    | 2.3, 2.4   |
 | 2.6 | Publish the core and `./testing` entry export lists                 | 📋 ToDo | P0       | S    | 2.5        |
 
 > **Compile unit.** `DatabaseConnectionOptions.adapter` (task 2.2) is typed by `IDatabaseAdapter`
@@ -593,7 +593,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.5 — Implement `createFakeAdapter`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 2.3, 2.4
@@ -608,28 +608,28 @@ an adapter with no server.
 
 #### Acceptance criteria
 
-- [ ] `createFakeAdapter(options?)` returns an `IDatabaseAdapter<THandle>` whose `engine`,
+- [x] `createFakeAdapter(options?)` returns an `IDatabaseAdapter<THandle>` whose `engine`,
       `contractVersion`, handle, capabilities, pool budget, ping, classifier, admin reads, sections
       and close result are each scriptable through `FakeAdapterOptions`, with deterministic
       defaults.
-- [ ] The state machine of §6.6 holds: `handle()`, `ping()` and every reader method reject with
+- [x] The state machine of §6.6 holds: `handle()`, `ping()` and every reader method reject with
       `database.not_ready` and `reason: 'not_open'` before `open`, `reason: 'closed'` from
       `close()` on; `poolSnapshot()` is zeros in `created` and `closed`; the adapter cannot be
       reopened.
-- [ ] `describe()`, `describeCapabilities()`, `poolSnapshot()` and `classifyError()` never throw, for
+- [x] `describe()`, `describeCapabilities()`, `poolSnapshot()` and `classifyError()` never throw, for
       any input (`null`, primitives, a frozen object, a throwing getter, a Proxy that throws on
       every trap); `close()` never rejects and returns the first call's promise on a second call.
-- [ ] `describeCapabilities()` returns the same frozen object twice and every section id is
+- [x] `describeCapabilities()` returns the same frozen object twice and every section id is
       prefixed by the engine name; a common read whose capability is `false` resolves
       `not_supported`.
-- [ ] Every reader method can be scripted to resolve or reject: `readServerVersion` with a string
+- [x] Every reader method can be scripted to resolve or reject: `readServerVersion` with a string
       or `null`, `readDatasets` with either value of `isScanTruncated` (§16.2).
-- [ ] `readDatasets` returns at most `limit + 1` items with the script's `isScanTruncated`,
+- [x] `readDatasets` returns at most `limit + 1` items with the script's `isScanTruncated`,
       `readSessions` with `clientAddressLimit: 0` returns `byClient: null`, and a read whose
       `signal` is already aborted rejects with the abort reason without calling its script.
-- [ ] The test hands the observer to the caller through `onOpen`, so a test can drive acquisitions
+- [x] The test hands the observer to the caller through `onOpen`, so a test can drive acquisitions
       and pool events; the fake reads no environment variable and has no logger (§6.7 rules 9, 14).
-- [ ] The file imports the core only by package specifier.
+- [x] The file imports the core only by package specifier.
 
 #### Files to create / modify
 
@@ -903,5 +903,7 @@ Completion Protocol (after the agent reports done):
 - 2.3 ✅ 2026-12-12 — The adapter contract of the specification, its supporting types and a type test pinning every member
 
 - 2.4 ✅ 2026-12-12 — validatePoolOptions: defaults, bounds, min against max and unsupported options, never printing a value
+
+- 2.5 ✅ 2026-12-12 — createFakeAdapter: scriptable in-memory adapter with the lifecycle, bounds and capability gate of the contract
 
 <!-- entries will be added as tasks complete -->
