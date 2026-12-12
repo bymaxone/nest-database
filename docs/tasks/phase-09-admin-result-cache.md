@@ -254,11 +254,18 @@ DELIVERABLES
 1. `src/admin/cache/in-flight-reads.ts` — `class InFlightReads<TResult>`: a `Map` from key to
    `{ promise: Promise<TResult>; controller: AbortController; waiters: number }`.
    - `join(key)` returns the entry and increments `waiters`, or `undefined`.
-   - `start(key, run: (signal: AbortSignal) => Promise<TResult>)` registers an entry with
-     `waiters: 1` and a fresh `AbortController` whose signal is passed to `run`; when the promise
-     settles the entry is removed only if the map still holds that same entry for the key.
-   - `isCurrent(key, entry)` is `true` while the map holds that same entry for the key. A read is
-     current from `start` until it settles or its last waiter leaves, whichever comes first.
+   - `start(key, run: (signal: AbortSignal) => Promise<TResult>, onResolved: (value: TResult) =>
+     void)` registers an entry with `waiters: 1` and a fresh `AbortController` whose signal is
+     passed to `run`. A read is current while the map holds its entry for the key: from `start`
+     until it settles or its last waiter leaves, whichever comes first. The registry owns what
+     happens when `run` settles, in one synchronous step, so no caller has to order it:
+     - `run` resolved and the read is current → call `onResolved(value)`, then remove the entry;
+     - `run` rejected and the read is current → remove the entry; `onResolved` is not called;
+     - the read is no longer current (cancelled, or another read of the key was started since) →
+       neither `onResolved` nor any removal: the map is left as it is.
+     `entry.promise`, the promise the waiters race, is the one that settles after that step, so
+     a waiter that sees the result sees a registry without the entry and whatever `onResolved`
+     did. `onResolved` is synchronous and must not throw.
    - `leave(key, entry)` decrements `waiters` and, when it reaches `0` before the read settled,
      removes the entry from the map at once (if the map still holds that same entry) and aborts
      `controller` so the server read is cancelled (§10.8, the paragraph on signals). A cancelled
@@ -277,14 +284,15 @@ DELIVERABLES
    (d) an identical read is in flight → join it (`isCached: true` for this caller), whether or not
    bypassing;
    (e) otherwise start one with `InFlightReads.start`; this caller is the initiator
-   (`isCached: false`). The store belongs to the shared read, not to a waiter: it is attached once,
-   to the promise of the read where the read is started, and runs before the entry is removed. When the read
-   resolves, `isStorable(result)` holds and `isCurrent(key, entry)` is still `true`,
-   `cache.set(key, …)` (replacing any entry, which is how bypass replaces one). A read that is no
-   longer current, because its last waiter left, never writes the cache, even when it resolves
-   despite the abort: a later read of the key may already have stored a newer result. The
-   initiator leaving while a joiner remains does not prevent the store. When the read rejects,
-   nothing is stored and any existing entry stays.
+   (`isCached: false`). The store belongs to the shared read, not to a waiter: it is the
+   `onResolved` given to `start`, which does `cache.set(key, …)` when `isStorable(result)` holds
+   (replacing any entry, which is how bypass replaces one). The registry calls it only for a read
+   that is still current, so a read whose last waiter left never writes the cache, even when it
+   resolves despite the abort: a later read of the key may already have stored a newer result.
+   The initiator leaving while a joiner remains does not prevent the store. When the read
+   rejects, nothing is stored and any existing entry stays. Because the store and the removal are
+   one step, a call that follows a resolved read finds the cache entry and never a gap in which
+   neither the cache nor the registry holds the key.
    Each waiter (initiator or joiner) races the shared promise against its own caller signal: on
    the caller's abort it calls `leave`, removes its listener and rejects with the caller's reason;
    on settle it removes its listener. The shared read keeps its own deadline (the runner builds it
@@ -313,6 +321,14 @@ DELIVERABLES
      its result, and the late settlement of the first read removes nothing; run it twice, the
      first read resolving late with a storable result and rejecting late: in both the cache holds
      the second read's result and `cache.set` was called once;
+   - in `in-flight-reads.spec.ts`: a current read that resolves calls `onResolved` once with the
+     value while the map still holds the entry, and `join(key)` is `undefined` once
+     `entry.promise` has resolved; a current read that rejects never calls `onResolved` and is
+     removed; a cancelled read that resolves or rejects late never calls `onResolved`; a
+     cancelled read that settles after a second `start` of the key leaves the second entry in the
+     map;
+   - a storable read resolves and the same key is requested in the continuation of the first
+     caller → a cache hit, no second `serverRead`;
    - every waiter aborts and the cancelled read then resolves with a storable result, no other
      read of the key having started → nothing is stored;
    - the initiator aborts while a joiner remains → the read is not cancelled, the joiner resolves
