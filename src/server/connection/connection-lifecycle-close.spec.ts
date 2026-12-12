@@ -535,10 +535,10 @@ describe('closeConnections grace', () => {
   /**
    * The largest time limit.
    *
-   * A deadline plus the grace is longer than a timer can wait; the wait is capped, so the
-   * shutdown is not cut short to a millisecond.
+   * A deadline plus the grace is longer than one timer can wait; the wait is spent in more than
+   * one, so a silent close is still awaited to the deadline plus the grace and not a moment less.
    */
-  it('caps the wait at the longest delay a timer takes', async () => {
+  it('waits the full deadline plus the grace past the longest delay a timer takes', async () => {
     // Arrange
     const limit = 2_147_483_647
     const { registry } = buildRegistry([{ name: 'a', adapter: withClose(NEVER) }], limit)
@@ -547,11 +547,14 @@ describe('closeConnections grace', () => {
     const closing = closeConnections(registry)
     const isSettled = follow(closing)
     await jest.advanceTimersByTimeAsync(SHUTDOWN_GRACE_MS)
+    const isSettledAtGrace = isSettled()
+    await jest.advanceTimersByTimeAsync(limit - 1)
     const isSettledEarly = isSettled()
-    await jest.advanceTimersByTimeAsync(limit - SHUTDOWN_GRACE_MS)
+    await jest.advanceTimersByTimeAsync(1)
     await closing
 
     // Assert
+    expect(isSettledAtGrace).toBe(false)
     expect(isSettledEarly).toBe(false)
   })
 

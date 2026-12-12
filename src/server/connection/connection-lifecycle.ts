@@ -89,12 +89,18 @@ async function closeAdapter(
   waitMs: number
 ): Promise<CloseReport> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const expiry =
-    waitMs > 0
-      ? new Promise<undefined>((resolve) => {
-          timer = setTimeout(resolve, Math.min(waitMs, MAX_TIMER_DELAY_MS), undefined)
-        })
-      : Promise.resolve(undefined)
+  const expiry = new Promise<undefined>((resolve) => {
+    // A wait longer than one timer can hold is spent in several, each re-armed with what is left.
+    const wait = (remainingMs: number): void => {
+      if (remainingMs <= 0) {
+        resolve(undefined)
+        return
+      }
+      const delayMs = Math.min(remainingMs, MAX_TIMER_DELAY_MS)
+      timer = setTimeout(wait, delayMs, remainingMs - delayMs)
+    }
+    wait(waitMs)
+  })
   try {
     return readReport(await Promise.race([adapter.close({ deadlineMs }), expiry]))
   } catch {
