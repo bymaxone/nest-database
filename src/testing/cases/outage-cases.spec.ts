@@ -9,6 +9,7 @@
  * defect makes a bounded wait run to its bound.
  */
 import { AssertionError } from 'node:assert'
+import { types } from 'node:util'
 
 import { failureOf, findCase } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
@@ -190,6 +191,66 @@ describe('OUTAGE_CASES', () => {
 
   describe('outage.classify-never-throws', () => {
     const ID = 'outage.classify-never-throws'
+
+    /**
+     * Values written out.
+     *
+     * The string and the frozen object the case passes are the ones the specification names, not
+     * any string or any frozen object: a classifier that answers a reason for exactly these fails.
+     */
+    it.each([
+      ['the string error', (input: unknown): boolean => input === 'error'],
+      [
+        'a frozen object whose code is x',
+        (input: unknown): boolean =>
+          typeof input === 'object' &&
+          input !== null &&
+          !types.isProxy(input) &&
+          Object.isFrozen(input) &&
+          'code' in input &&
+          input.code === 'x'
+      ]
+    ])('fails when it answers a reason for %s', async (_label, isTarget) => {
+      // Arrange
+      const patch: Patch = (base) => ({
+        classifyError: misbehavingFor(
+          (input) => base.classifyError(input),
+          isTarget,
+          (): DatabaseOutageReason => 'timeout'
+        )
+      })
+
+      // Act
+      const error = await run(ID, { patch })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+    })
+
+    /**
+     * A classifier that reads every enumerable member.
+     *
+     * Copying the input touches the getters that are enumerable, so the object with throwing getters
+     * fails the case before the proxy does.
+     */
+    it('fails for the object with throwing getters when the classifier copies its input', async () => {
+      // Arrange
+      const patch: Patch = () => ({
+        classifyError: (input): null => {
+          if (typeof input === 'object' && input !== null && !types.isProxy(input)) {
+            Object.assign({}, input)
+          }
+          return null
+        }
+      })
+
+      // Act
+      const error = await run(ID, { patch })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+      expect((error as AssertionError).message).toContain('an object with throwing getters')
+    })
 
     /**
      * Conformant adapter.

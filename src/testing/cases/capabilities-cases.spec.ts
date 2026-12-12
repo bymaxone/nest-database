@@ -9,7 +9,7 @@
  */
 import { AssertionError } from 'node:assert'
 
-import { failureOf, findCase } from '../../../test/support/case-helpers'
+import { failureOf, findCase, runCase } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { CAPABILITIES_CASES } from './capabilities-cases'
 
@@ -29,7 +29,7 @@ type Rewrite = (capabilities: DatabaseCapabilities) => DatabaseCapabilities
  */
 function rewriting(
   rewrite: Rewrite,
-  when: 'always' | 'before_open' | 'after_open' | 'second_call' = 'always'
+  when: 'always' | 'before_open' | 'after_open' | 'second_call' | 'third_call' = 'always'
 ): (base: IDatabaseAdapter) => Partial<IDatabaseAdapter> {
   return (base) => {
     let isOpen = false
@@ -45,7 +45,8 @@ function rewriting(
           when === 'always' ||
           (when === 'before_open' && !isOpen) ||
           (when === 'after_open' && isOpen) ||
-          (when === 'second_call' && calls === 2)
+          (when === 'second_call' && calls === 2) ||
+          (when === 'third_call' && calls === 3)
         return isChanged ? rewrite(base.describeCapabilities()) : base.describeCapabilities()
       }
     }
@@ -143,7 +144,7 @@ function withRepeatedSection(capabilities: DatabaseCapabilities): DatabaseCapabi
  * @returns What the case rejected with, or `undefined`.
  */
 function run(patch?: ReturnType<typeof rewriting>): Promise<unknown> {
-  return failureOf(CASE, createScriptedHarness(patch === undefined ? {} : { patch }))
+  return runCase(CAPABILITIES_CASES, CASE.id, patch === undefined ? {} : { patch })
 }
 
 describe('CAPABILITIES_CASES', () => {
@@ -199,6 +200,7 @@ describe('CAPABILITIES_CASES', () => {
      */
     it.each([
       ['between two calls', 'second_call'],
+      ['only at the third call', 'third_call'],
       ['once the adapter is open', 'after_open']
     ] as const)('fails when the capabilities change %s', async (_label, when) => {
       // Arrange

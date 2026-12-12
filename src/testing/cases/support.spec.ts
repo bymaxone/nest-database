@@ -552,7 +552,11 @@ describe('support helpers', () => {
 
       // Assert
       expect(early).toBe(1)
-      expect((await outcome).isRejected).toBe(true)
+      const settled = await outcome
+      expect(settled.isRejected).toBe(true)
+      expect(settled.isRejected && (settled.reason as Error).message).toBe(
+        `close did not settle within ${String(300 + CLOSE_SLACK_MS)} ms`
+      )
     })
 
     /**

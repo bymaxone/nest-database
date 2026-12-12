@@ -19,6 +19,8 @@ import { LIFECYCLE_CASES } from './cases/lifecycle-cases'
 import { OUTAGE_CASES } from './cases/outage-cases'
 import { POOL_CASES } from './cases/pool-cases'
 import { READ_ONLY_CASES } from './cases/read-only-cases'
+import { SECRETS_CASES } from './cases/secrets-cases'
+import { SECTIONS_CASES } from './cases/sections-cases'
 
 import type { AdapterConformanceCase } from './conformance-types'
 
@@ -38,5 +40,7 @@ export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Obje
   ...CAPABILITIES_CASES,
   ...ADMIN_BUDGET_CASES,
   ...ADMIN_READ_CASES,
-  ...READ_ONLY_CASES
+  ...READ_ONLY_CASES,
+  ...SECRETS_CASES,
+  ...SECTIONS_CASES
 ])

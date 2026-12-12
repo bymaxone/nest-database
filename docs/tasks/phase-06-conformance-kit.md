@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -58,7 +58,7 @@ against real containers in phase 15.
 | 6.2 | Write the lifecycle and pool cases                                       | ✅ Done | P0       | M    | 6.1           |
 | 6.3 | Write the outage and capabilities cases                                  | ✅ Done | P0       | M    | 6.1           |
 | 6.4 | Write the admin budget, admin read and read-only cases                   | ✅ Done | P0       | L    | 6.1           |
-| 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | 📋 ToDo | P0       | M    | 6.2, 6.3, 6.4 |
+| 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | ✅ Done | P0       | M    | 6.2, 6.3, 6.4 |
 
 ---
 
@@ -695,7 +695,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.5 — Write the secrets and sections cases and run the kit on the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.2, 6.3, 6.4
@@ -709,18 +709,18 @@ fake" or "needs a server" (reading G6).
 
 #### Acceptance criteria
 
-- [ ] `ADAPTER_CONFORMANCE_CASES` holds the 38 cases of the case catalogue, in order, one per row of
+- [x] `ADAPTER_CONFORMANCE_CASES` holds the 38 cases of the case catalogue, in order, one per row of
       the table of §16.2 (AC-54).
-- [ ] `secrets.none-in-any-output` searches `describe()`, `describeCapabilities()`, every read and
+- [x] `secrets.none-in-any-output` searches `describe()`, `describeCapabilities()`, every read and
       section result, every `DatabaseException` rejection's message, `details` and response body,
       and every observer event field other than `error`, for each of `harness.secrets`.
-- [ ] `sections.resolve-on-healthy-server` reads every declared section and accepts `ok` or
+- [x] `sections.resolve-on-healthy-server` reads every declared section and accepts `ok` or
       `not_available` with a reason; a rejection fails the case.
-- [ ] A fake-harness test runs every case listed "runs on the fake" against `createFakeAdapter` and
+- [x] A fake-harness test runs every case listed "runs on the fake" against `createFakeAdapter` and
       each passes (AC-56); the "needs a server" list gives a one-line reason per id; an id in neither
       list, or in both, fails the test (G6).
-- [ ] The `./testing` entry's export list equals §3.3 (AC-05).
-- [ ] `pnpm mutation` reports 100% on `src/testing/`.
+- [x] The `./testing` entry's export list equals §3.3 (AC-05).
+- [x] `pnpm mutation` reports 100% on `src/testing/`.
 
 #### Files to create / modify
 
@@ -836,3 +836,4 @@ Completion Protocol (after the agent reports done):
 - 6.2 ✅ 2026-12-12 — added the six lifecycle cases and the five pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
 - 6.3 ✅ 2026-12-12 — added the six outage cases and the capabilities case, with every server a case stops started again in finally and every wait bounded
 - 6.4 ✅ 2026-12-12 — added the three admin budget cases, the thirteen admin read cases and the two read-only cases, each shown to fail on a reader that breaks the rule it asserts
+- 6.5 ✅ 2026-12-12 — added the secrets and sections cases, the fake-run classification of all 38 cases, and killed every surviving mutant of the kit

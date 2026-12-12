@@ -332,6 +332,28 @@ describe('ADMIN_READ_CASES', () => {
     })
 
     /**
+     * A list as long as the limit.
+     *
+     * A list of exactly `limit` items is the whole store, so a seeded dataset that is not in it is
+     * missing.
+     */
+    it('fails when a list as long as the limit lacks the seeded datasets', async () => {
+      // Arrange
+      const patch = datasetsPatch((_items, limit) =>
+        Array.from({ length: limit }, (_unused, index) => ({
+          ...DATASET,
+          name: `filler_${String(index)}`
+        }))
+      )
+
+      // Act
+      const error = await run(ID, { patch })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+    })
+
+    /**
      * A scan that stopped early.
      *
      * `isScanTruncated: true` on the harness's store fails the case.

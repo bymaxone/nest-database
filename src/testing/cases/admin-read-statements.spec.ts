@@ -467,6 +467,27 @@ describe('the slow-operation admin read cases', () => {
     })
 
     /**
+     * The limit.
+     *
+     * The operations are read with the largest limit the options accept, so none is cut off.
+     */
+    it('reads the largest limit', async () => {
+      // Arrange
+      const limits: number[] = []
+      const patch = operationsPatch((operations, params) => {
+        limits.push(params.limit)
+        return operations
+      })
+
+      // Act
+      const error = await run(ID, { patch })
+
+      // Assert
+      expect(error).toBeUndefined()
+      expect(limits).toEqual([500])
+    })
+
+    /**
      * Every reason of the closed set.
      *
      * A withheld text with any of the four reasons passes.

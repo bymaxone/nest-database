@@ -14,13 +14,14 @@ import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-databas
 import {
   NO_COMMON_READS,
   failureOf,
+  runCase,
   findCase,
   readerPatch
 } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { LIFECYCLE_CASES } from './lifecycle-cases'
 
-import type { IDatabaseAdapter } from '@bymax-one/nest-database'
+import type { DatabaseCloseResult, IDatabaseAdapter } from '@bymax-one/nest-database'
 
 /** What `poolSnapshot` returns. */
 type Snapshot = ReturnType<IDatabaseAdapter['poolSnapshot']>
@@ -45,6 +46,21 @@ const READER_METHODS = [
  * @returns What the case rejected with, or `undefined`.
  */
 function run(id: string, options?: Parameters<typeof createScriptedHarness>[0]): Promise<unknown> {
+  return runCase(LIFECYCLE_CASES, id, options)
+}
+
+/**
+ * Runs one lifecycle case whose defect leaves a session or a connection behind, so the checks of
+ * `runCase` on what a case leaves behind do not apply.
+ *
+ * @param id - The id of the case.
+ * @param options - The options of the scripted harness.
+ * @returns What the case rejected with, or `undefined`.
+ */
+function runLeaving(
+  id: string,
+  options: Parameters<typeof createScriptedHarness>[0]
+): Promise<unknown> {
   return failureOf(findCase(LIFECYCLE_CASES, id), createScriptedHarness(options))
 }
 
@@ -241,7 +257,7 @@ describe('LIFECYCLE_CASES', () => {
      */
     it('fails when the server reports a new session after open', async () => {
       // Act
-      const error = await run(id, { isOpenLeakingSession: true })
+      const error = await runLeaving(id, { isOpenLeakingSession: true })
 
       // Assert
       expect(error).toBeInstanceOf(AssertionError)
@@ -345,7 +361,7 @@ describe('LIFECYCLE_CASES', () => {
      */
     it('fails when close leaves sessions on the server', async () => {
       // Act
-      const error = await run(id, { flaws: { isCloseLeavingSessions: true } })
+      const error = await runLeaving(id, { flaws: { isCloseLeavingSessions: true } })
 
       // Assert
       expect(error).toBeInstanceOf(AssertionError)
@@ -416,7 +432,7 @@ describe('LIFECYCLE_CASES', () => {
     it('fails within a bound when close never settles', async () => {
       // Arrange
       jest.useFakeTimers()
-      const outcome = run(id, { isCloseHanging: true })
+      const outcome = runLeaving(id, { isCloseHanging: true })
       const expectation = expect(outcome).resolves.toBeInstanceOf(AssertionError)
 
       // Act
@@ -580,6 +596,120 @@ describe('LIFECYCLE_CASES', () => {
 
       // Act
       const error = await run(id, { patch })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+    })
+  })
+
+  describe('what a failing case leaves behind', () => {
+    /**
+     * A failure before the close.
+     *
+     * A case that fails after it opened an adapter and before its body closes it still closes it,
+     * so a defect never leaves a connection pool open.
+     */
+    it.each([
+      [
+        'lifecycle.close-past-deadline-destroys',
+        (): Parameters<typeof runCase>[3] => () => ({
+          holdConnection: (): Promise<() => Promise<void>> =>
+            Promise.reject(new Error('no connection to hold'))
+        })
+      ]
+    ])('closes the adapters of %s when the harness fails', async (id, wrapping) => {
+      // Act
+      const error = await runCase(LIFECYCLE_CASES, id, {}, wrapping())
+
+      // Assert
+      expect(error).toEqual(new Error('no connection to hold'))
+    })
+
+    /**
+     * An adapter that cannot open.
+     *
+     * The adapter the case built is closed although `open` rejected.
+     */
+    it('closes the adapter of lifecycle.reads-after-close-rejected when open rejects', async () => {
+      // Arrange
+      const failure = new Error('cannot open')
+      const patch = (): Partial<IDatabaseAdapter> => ({ open: () => Promise.reject(failure) })
+
+      // Act
+      const error = await run('lifecycle.reads-after-close-rejected', { patch })
+
+      // Assert
+      expect(error).toBe(failure)
+    })
+  })
+
+  describe('boundaries of lifecycle.open-opens-no-socket', () => {
+    const id = 'lifecycle.open-opens-no-socket'
+
+    /**
+     * Only the application pool.
+     *
+     * A snapshot that shows an open application connection after `open` fails the case, with the
+     * admin pool at zero and no event.
+     */
+    it('fails when only the application pool reports a connection after open', async () => {
+      // Arrange
+      const patch = (base: IDatabaseAdapter): Partial<IDatabaseAdapter> => ({
+        poolSnapshot: (): Snapshot => {
+          const snapshot = base.poolSnapshot()
+          return { ...snapshot, application: { ...snapshot.application, open: 1, idle: 1 } }
+        }
+      })
+
+      // Act
+      const error = await run(id, { patch })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+    })
+
+    /**
+     * Another event.
+     *
+     * Only an opening is an event the rule forbids at `open`; the closing of a connection is not.
+     */
+    it('passes when open reports an event that is not an opening', async () => {
+      // Arrange
+      const patch = (base: IDatabaseAdapter): Partial<IDatabaseAdapter> => ({
+        open: async (context): Promise<void> => {
+          await base.open(context)
+          context.observer.event({ pool: 'admin', event: 'connection_closed' })
+        }
+      })
+
+      // Act / Assert
+      expect(await run(id, { patch })).toBeUndefined()
+    })
+  })
+
+  describe('boundaries of lifecycle.close-idempotent', () => {
+    /**
+     * Only the second call differs.
+     *
+     * A `close` that answers the first and the third call with one promise and the second with
+     * another breaks the rule at the second call.
+     */
+    it('fails when only the second call returns another promise', async () => {
+      // Arrange
+      const patch = (base: IDatabaseAdapter): Partial<IDatabaseAdapter> => {
+        let calls = 0
+        let first: Promise<DatabaseCloseResult> | undefined
+        return {
+          close: (options): Promise<DatabaseCloseResult> => {
+            calls += 1
+            first ??= base.close(options)
+            return calls === 2 ? first.then((result) => result) : first
+          }
+        }
+      }
+
+      // Act
+      const error = await run('lifecycle.close-idempotent', { patch })
 
       // Assert
       expect(error).toBeInstanceOf(AssertionError)

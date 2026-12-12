@@ -25,7 +25,7 @@ import type {
   IDatabaseAdapter,
   IDatabaseAdminReader
 } from '@bymax-one/nest-database'
-import type { RawDatasets } from '@bymax-one/nest-database/shared'
+import type { RawDatasets, RawSlowOperations } from '@bymax-one/nest-database/shared'
 
 /**
  * Runs one read-only case.
@@ -263,6 +263,36 @@ describe('READ_ONLY_CASES', () => {
     })
 
     /**
+     * The limits of the comparison.
+     *
+     * The datasets and the operations are read with the largest limit, before and after the readers
+     * ran, so the comparison covers the whole store.
+     */
+    it('compares the datasets and the operations at the largest limit', async () => {
+      // Arrange
+      const datasetLimits: number[] = []
+      const operationLimits: number[] = []
+      const patch = readerPatchFor(['standard'], (real) => ({
+        readDatasets: (params, context): Promise<AdminReadOutcome<RawDatasets>> => {
+          datasetLimits.push(params.limit)
+          return real.readDatasets(params, context)
+        },
+        readSlowOperations: (params, context): Promise<AdminReadOutcome<RawSlowOperations>> => {
+          operationLimits.push(params.limit)
+          return real.readSlowOperations(params, context)
+        }
+      }))
+
+      // Act
+      const error = await run(ID, { patch })
+
+      // Assert
+      expect(error).toBeUndefined()
+      expect(datasetLimits.filter((limit) => limit === 500)).toHaveLength(2)
+      expect(operationLimits.filter((limit) => limit === 500)).toHaveLength(2)
+    })
+
+    /**
      * Datasets compared by identity.
      *
      * The order of the datasets does not matter, only which exist.
@@ -274,7 +304,7 @@ describe('READ_ONLY_CASES', () => {
         readDatasets: async (params, context): Promise<AdminReadOutcome<RawDatasets>> => {
           reads += 1
           const outcome = await real.readDatasets(params, context)
-          return outcome.status === 'ok' && reads % 2 === 0
+          return outcome.status === 'ok' && reads > 2
             ? { status: 'ok', data: { ...outcome.data, items: [...outcome.data.items].reverse() } }
             : outcome
         }

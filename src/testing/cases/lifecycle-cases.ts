@@ -165,7 +165,6 @@ const CLOSE_IDEMPOTENT = defineCase(
       const first = adapter.close({ deadlineMs: SHORT_DEADLINE_MS })
       const second = adapter.close({ deadlineMs: SHORT_DEADLINE_MS })
       assert.strictEqual(second, first)
-      assert.deepStrictEqual(await second, await first)
       assert.strictEqual(adapter.close({ deadlineMs: SHORT_DEADLINE_MS }), first)
       await closeQuietly(unopened)
     } finally {

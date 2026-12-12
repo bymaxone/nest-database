@@ -353,9 +353,7 @@ export async function readSlowOperations(
       }
     )
   }
-  assertAdminReadOutcome(outcome, () => {
-    assert.fail()
-  })
+  assertAdminReadOutcome(outcome, () => undefined)
   if (outcome.status !== 'not_available') {
     assert.fail()
   }

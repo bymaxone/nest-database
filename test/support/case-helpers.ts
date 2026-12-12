@@ -8,6 +8,7 @@ import { createScriptedHarness } from './scripted-harness'
 import type { AdapterKind, ScriptedHarness, ScriptedOptions } from './scripted-harness'
 import type {
   AdminReadOutcome,
+  DatabaseCloseResult,
   IDatabaseAdapter,
   IDatabaseAdminReader
 } from '@bymax-one/nest-database'
@@ -68,7 +69,7 @@ export async function failureOf(
 /**
  * Runs one case of a group on a scripted harness and checks what every case must leave behind:
  * no session on the server, a server that is running, and every adapter it built closed or never
- * opened.
+ * opened, with `close` called on each.
  *
  * @param cases - A group of cases.
  * @param id - The id of the case.
@@ -83,11 +84,21 @@ export async function runCase(
   wrap: (real: ScriptedHarness) => Partial<AdapterConformanceHarness> = () => ({})
 ): Promise<unknown> {
   const adapters: IDatabaseAdapter[] = []
+  const closed = new Set<IDatabaseAdapter>()
   const harness = createScriptedHarness({
     ...options,
     patch: (base, kind) => {
       adapters.push(base)
-      return options.patch?.(base, kind) ?? {}
+      const patched = options.patch?.(base, kind) ?? {}
+      return {
+        ...patched,
+        close: (closeOptions): Promise<DatabaseCloseResult> => {
+          closed.add(base)
+          return patched.close === undefined
+            ? base.close(closeOptions)
+            : patched.close(closeOptions)
+        }
+      }
     }
   })
   const failure = await failureOf(findCase(cases, id), { ...harness, ...wrap(harness) })
@@ -96,6 +107,7 @@ export async function runCase(
   for (const adapter of adapters) {
     expect(['closed', 'not_open']).toContain(refusalOf(adapter))
   }
+  expect(adapters.filter((adapter) => !closed.has(adapter))).toEqual([])
   return failure
 }
 

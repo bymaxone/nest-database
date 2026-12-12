@@ -532,6 +532,29 @@ describe('reads', () => {
     })
 
     /**
+     * Malformed refusal.
+     *
+     * A `not_available` read with a remedy that is not text is not an outcome of the contract.
+     */
+    it('fails when the source is unavailable and the remedy is not text', async () => {
+      // Arrange
+      const adapter = await open({
+        reads: {
+          slowOperationSource: () => Promise.resolve(unloaded),
+          slowOperations: () =>
+            Promise.resolve({
+              status: 'not_available',
+              reason: 'source_not_loaded',
+              remedy: 5
+            }) as never
+        }
+      })
+
+      // Act / Assert
+      await expect(readSlowOperations(adapter)).rejects.toThrow(AssertionError)
+    })
+
+    /**
      * Not available for another reason, or with data.
      *
      * An unavailable source with a read that gives another reason, a refusal or data fails.
@@ -553,6 +576,37 @@ describe('reads', () => {
           slowOperationSource: () => Promise.resolve(unloaded),
           slowOperations: () => Promise.resolve(outcome) as never
         }
+      })
+
+      // Act / Assert
+      await expect(readSlowOperations(adapter)).rejects.toThrow(AssertionError)
+    })
+
+    /**
+     * Refused by capability, source not available.
+     *
+     * A read that is not declared resolves `not_supported` whatever state the source is in.
+     */
+    it('returns null when the read is not declared and the source is unavailable', async () => {
+      // Arrange
+      const adapter = await open({
+        capabilities: NO_COMMON_READS,
+        reads: { slowOperationSource: () => Promise.resolve(unloaded) }
+      })
+
+      // Act / Assert
+      await expect(readSlowOperations(adapter)).resolves.toBeNull()
+    })
+
+    /**
+     * Malformed data.
+     *
+     * With the source available, data of the wrong shape fails.
+     */
+    it('fails when the source is available and the data is malformed', async () => {
+      // Arrange
+      const adapter = await open({
+        reads: { slowOperations: () => ok({ items: 'none' }) }
       })
 
       // Act / Assert

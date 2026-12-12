@@ -51,7 +51,9 @@ const CATALOGUE_IDS: readonly string[] = [
   'admin-reads.timeout-frees-connection',
   'admin-reads.pre-aborted-signal',
   'read-only.reads-under-read-only-account',
-  'read-only.store-and-statistics-unchanged'
+  'read-only.store-and-statistics-unchanged',
+  'secrets.none-in-any-output',
+  'sections.resolve-on-healthy-server'
 ]
 
 /** What an id looks like: a group, a dot and a kebab-case name. */

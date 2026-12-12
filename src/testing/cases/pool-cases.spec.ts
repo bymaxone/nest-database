@@ -8,7 +8,7 @@
  */
 import { AssertionError } from 'node:assert'
 
-import { failureOf, findCase } from '../../../test/support/case-helpers'
+import { failureOf, findCase, runCase } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { SimulatedDriverError } from '../../../test/support/simulated-server'
 import { POOL_CASES } from './pool-cases'
@@ -36,7 +36,24 @@ type Classifier = IDatabaseAdapter['classifyError']
  * @returns What the case rejected with, or `undefined`.
  */
 function run(id: string, options?: Parameters<typeof createScriptedHarness>[0]): Promise<unknown> {
-  return failureOf(findCase(POOL_CASES, id), createScriptedHarness(options))
+  return runCase(POOL_CASES, id, options)
+}
+
+/**
+ * Lets a case that waits on fake timers run to its end.
+ *
+ * @param work - A pending case, started after the fake timers were installed.
+ * @returns What the case rejected with, or `undefined`.
+ */
+async function settlingUnderFakeTimers(work: Promise<unknown>): Promise<unknown> {
+  const progress = { isDone: false }
+  const watched = work.finally(() => {
+    progress.isDone = true
+  })
+  while (!progress.isDone) {
+    await jest.advanceTimersByTimeAsync(5)
+  }
+  return watched
 }
 
 /** Classifiers that do not recognise a refused caller as `pool_exhausted`. */
@@ -72,6 +89,10 @@ const TRANSFORMS: readonly (readonly [string, Transform])[] = [
 ]
 
 describe('POOL_CASES', () => {
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
   /**
    * Catalogue order.
    *
@@ -282,6 +303,38 @@ describe('POOL_CASES', () => {
     })
 
     /**
+     * The edge of the tolerance.
+     *
+     * A refusal that arrives 50 ms before the acquire timeout is within the tolerance and one that
+     * arrives 51 ms before is not.
+     */
+    it.each([
+      [150, undefined],
+      [149, AssertionError]
+    ])('judges a refusal after %s ms', async (delayMs, expected) => {
+      // Arrange
+      jest.useFakeTimers()
+      const patch = (): Partial<IDatabaseAdapter> => ({
+        ping: () =>
+          new Promise((_resolve, reject) => {
+            setTimeout(() => {
+              reject(new SimulatedDriverError('pool_exhausted'))
+            }, delayMs)
+          })
+      })
+
+      // Act
+      const error = await settlingUnderFakeTimers(run(id, { patch }))
+
+      // Assert
+      if (expected === undefined) {
+        expect(error).toBeUndefined()
+      } else {
+        expect(error).toBeInstanceOf(expected)
+      }
+    })
+
+    /**
      * Refusal not classified.
      *
      * A classifier that does not recognise the refusal as `pool_exhausted` breaks the rule.
@@ -309,6 +362,50 @@ describe('POOL_CASES', () => {
     it('passes on a conformant adapter', async () => {
       // Act / Assert
       expect(await run(id)).toBeUndefined()
+    })
+
+    /**
+     * Only the application pool is counted.
+     *
+     * An acquire on the admin pool next to the one of the ping is not a second checkout of the
+     * application pool.
+     */
+    it('passes when an acquire of the admin pool is reported next to the application one', async () => {
+      // Arrange
+      const transformAcquire: Transform = (o) =>
+        o.outcome === 'acquired' ? [o, { ...o, pool: 'admin' }] : [o]
+
+      // Act / Assert
+      expect(await run(id, { transformAcquire })).toBeUndefined()
+    })
+
+    /**
+     * Two acquires for one checkout.
+     *
+     * Only the checkout of the first adapter is duplicated; the refused caller is reported once.
+     */
+    it('fails when only the checkout of the ping is reported twice', async () => {
+      // Arrange
+      const transformAcquire: Transform = (o) => (o.outcome === 'acquired' ? [o, o] : [o])
+
+      // Act
+      const error = await run(id, { transformAcquire })
+
+      // Assert
+      expect(error).toBeInstanceOf(AssertionError)
+    })
+
+    /**
+     * A duration of zero.
+     *
+     * A checkout that took no measurable time is a finite, non-negative duration.
+     */
+    it('passes when every duration is zero', async () => {
+      // Arrange
+      const transformAcquire: Transform = (o) => [{ ...o, durationMs: 0 }]
+
+      // Act / Assert
+      expect(await run(id, { transformAcquire })).toBeUndefined()
     })
 
     /**

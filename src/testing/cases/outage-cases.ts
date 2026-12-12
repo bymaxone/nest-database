@@ -71,8 +71,8 @@ const THROWING_GETTERS: object = Object.defineProperties(
   {},
   {
     code: { get: throwAlways, enumerable: true },
-    message: { get: throwAlways, enumerable: true },
-    cause: { get: throwAlways, enumerable: true }
+    message: { get: throwAlways },
+    cause: { get: throwAlways }
   }
 )
 

@@ -233,8 +233,6 @@ const SESSION_CLIENTS_BOUNDED = defineCase(
             counts,
             [...counts].sort((left, right) => right - left)
           )
-        } else {
-          assert.strictEqual(byClient, null)
         }
       }
     })

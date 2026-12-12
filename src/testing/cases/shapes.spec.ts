@@ -332,6 +332,29 @@ describe('shape checks', () => {
     })
 
     /**
+     * Order of the states.
+     *
+     * The entries and the declared states are compared as sets, whichever order either is in.
+     */
+    it.each([
+      ['declared in one order, listed in the other', ['idle', 'active'], ['active', 'idle']],
+      ['declared and listed in the same order', ['active', 'idle'], ['active', 'idle']],
+      ['declared in the order of the entries', ['idle', 'active'], ['idle', 'active']],
+      ['declared sorted, listed in reverse', ['active', 'idle'], ['idle', 'active']]
+    ])('accepts states %s', (_label, declared, listed) => {
+      // Arrange
+      const capabilities = capabilitiesWith({
+        sessionStates: declared as ('active' | 'idle')[]
+      })
+      const byState = listed.map((state) => ({ state, count: 1 }))
+
+      // Act / Assert
+      expect(() => {
+        assertRawSessions({ ...SESSIONS, byState }, capabilities)
+      }).not.toThrow()
+    })
+
+    /**
      * Declared states only.
      *
      * An engine that declares fewer states reports exactly those, zero included.
@@ -448,6 +471,21 @@ describe('shape checks', () => {
         assertRawSlowOperations(OPERATIONS, BASE)
         assertRawSlowOperations(
           { items: [withheld], since: null, evictions: null, hasHiddenOperations: null },
+          BASE
+        )
+      }).not.toThrow()
+    })
+
+    /**
+     * Zero durations.
+     *
+     * An operation that took no measurable time has a duration of zero, which conforms.
+     */
+    it('accepts durations of zero', () => {
+      // Act / Assert
+      expect(() => {
+        assertRawSlowOperations(
+          { ...OPERATIONS, items: [{ ...OPERATION, totalTimeMs: 0, meanTimeMs: 0 }] },
           BASE
         )
       }).not.toThrow()
