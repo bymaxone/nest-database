@@ -257,6 +257,8 @@ DELIVERABLES
    - `start(key, run: (signal: AbortSignal) => Promise<TResult>)` registers an entry with
      `waiters: 1` and a fresh `AbortController` whose signal is passed to `run`; when the promise
      settles the entry is removed only if the map still holds that same entry for the key.
+   - `isCurrent(key, entry)` is `true` while the map holds that same entry for the key. A read is
+     current from `start` until it settles or its last waiter leaves, whichever comes first.
    - `leave(key, entry)` decrements `waiters` and, when it reaches `0` before the read settled,
      removes the entry from the map at once (if the map still holds that same entry) and aborts
      `controller` so the server read is cancelled (§10.8, the paragraph on signals). A cancelled
@@ -275,9 +277,14 @@ DELIVERABLES
    (d) an identical read is in flight → join it (`isCached: true` for this caller), whether or not
    bypassing;
    (e) otherwise start one with `InFlightReads.start`; this caller is the initiator
-   (`isCached: false`); when it resolves and `isStorable(result)` holds, `cache.set(key, …)`
-   (replacing any entry, which is how bypass replaces one); when it rejects, nothing is stored and
-   any existing entry stays.
+   (`isCached: false`). The store belongs to the shared read, not to a waiter: it is attached once,
+   to the promise of the read where the read is started, and runs before the entry is removed. When the read
+   resolves, `isStorable(result)` holds and `isCurrent(key, entry)` is still `true`,
+   `cache.set(key, …)` (replacing any entry, which is how bypass replaces one). A read that is no
+   longer current, because its last waiter left, never writes the cache, even when it resolves
+   despite the abort: a later read of the key may already have stored a newer result. The
+   initiator leaving while a joiner remains does not prevent the store. When the read rejects,
+   nothing is stored and any existing entry stays.
    Each waiter (initiator or joiner) races the shared promise against its own caller signal: on
    the caller's abort it calls `leave`, removes its listener and rejects with the caller's reason;
    on settle it removes its listener. The shared read keeps its own deadline (the runner builds it
@@ -303,7 +310,13 @@ DELIVERABLES
    - every waiter aborts → the shared signal is aborted and nothing is stored;
    - every waiter aborts and the same key is requested again before the cancelled read settles →
      a second `serverRead` starts with a signal that is not aborted, the new caller resolves with
-     its result, and the late settlement of the first read removes nothing;
+     its result, and the late settlement of the first read removes nothing; run it twice, the
+     first read resolving late with a storable result and rejecting late: in both the cache holds
+     the second read's result and `cache.set` was called once;
+   - every waiter aborts and the cancelled read then resolves with a storable result, no other
+     read of the key having started → nothing is stored;
+   - the initiator aborts while a joiner remains → the read is not cancelled, the joiner resolves
+     and the result is stored;
    - `record` called once per caller with the stated `isCached`;
    - `jest.getTimerCount()` is `0` after each test.
 
