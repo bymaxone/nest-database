@@ -1,6 +1,6 @@
 # Phase 4 — database-service-and-module
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P4
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -61,7 +61,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 
 | ID  | Task                                                                   | Status  | Priority | Size | Depends on |
 | --- | ---------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 4.1 | Implement outage classification and translation                        | 📋 ToDo | P0       | M    | 3.4        |
+| 4.1 | Implement outage classification and translation                        | ✅ Done | P0       | M    | 3.4        |
 | 4.2 | Implement `DatabaseService`                                            | 📋 ToDo | P0       | L    | 4.1        |
 | 4.3 | Implement `BymaxDatabaseModule`                                        | 📋 ToDo | P0       | L    | 4.2        |
 | 4.4 | Complete the core entry and integrate the module with the fake adapter | 📋 ToDo | P0       | S    | 4.3        |
@@ -72,7 +72,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 
 ### Task 4.1 — Implement outage classification and translation
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 3.4
@@ -88,25 +88,25 @@ exception is built.
 
 #### Acceptance criteria
 
-- [ ] A `DatabaseException` with the code `database.unavailable` is returned as is, by identity;
+- [x] A `DatabaseException` with the code `database.unavailable` is returned as is, by identity;
       any other `DatabaseException` yields `null` (§8.2 step 1).
-- [ ] The walk visits `error`, then `error.cause`, at most 8 links in total, and stops at a value
+- [x] The walk visits `error`, then `error.cause`, at most 8 links in total, and stops at a value
       already visited; a cycle of two objects terminates (§8.2 step 2).
-- [ ] For each link the connection's classifiers are asked in order, then the adapter's
+- [x] For each link the connection's classifiers are asked in order, then the adapter's
       `classifyError`; a classifier that throws is treated as answering "no" (§8.2 step 3). A
       classifier that returns a value outside `DATABASE_OUTAGE_REASONS` is also treated as "no",
       so that `details.reason` and the event's `reason` stay members of the closed set (§6.2,
       §12.1); this second rule is the phase-local reading R4-a, not a step of §8.2.
-- [ ] The built exception is
+- [x] The built exception is
       `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection, reason }, undefined, { cause: error })`
       and its `cause` is the original value by identity (§8.2 step 4).
-- [ ] Across connections, one recognising connection is named in `details.connection`; with
+- [x] Across connections, one recognising connection is named in `details.connection`; with
       several, the reason is the first found in declaration order and `details.connection` is
       absent (§8.2).
-- [ ] Building a new outage exception emits `unavailable` exactly once with `connection` and
+- [x] Building a new outage exception emits `unavailable` exactly once with `connection` and
       `engine` (absent when unattributed), `reason` and `error`; returning an existing exception
       emits nothing; deciding without building emits nothing (§8.5, §9.3).
-- [ ] The boot ping of the registry uses this rule: a boot failure that classifies stops the boot
+- [x] The boot ping of the registry uses this rule: a boot failure that classifies stops the boot
       with `database.unavailable` naming the connection; any other failure is rethrown unchanged
       (roadmap reading G14).
 
@@ -671,4 +671,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
