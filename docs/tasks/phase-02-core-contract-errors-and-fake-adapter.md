@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -49,12 +49,12 @@ the module arrive in phases 3 and 4.
 
 | ID  | Task                                                                | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 2.1 | Implement `DatabaseException`, its messages and its statuses        | 📋 ToDo | P0       | M    | 1.4        |
-| 2.2 | Define the tokens, the limits and the module option and event types | 📋 ToDo | P0       | S    | 2.1        |
-| 2.3 | Define the adapter contract interfaces                              | 📋 ToDo | P0       | S    | 2.2        |
-| 2.4 | Implement `validatePoolOptions`                                     | 📋 ToDo | P0       | M    | 2.2        |
-| 2.5 | Implement `createFakeAdapter`                                       | 📋 ToDo | P0       | L    | 2.3, 2.4   |
-| 2.6 | Publish the core and `./testing` entry export lists                 | 📋 ToDo | P0       | S    | 2.5        |
+| 2.1 | Implement `DatabaseException`, its messages and its statuses        | ✅ Done | P0       | M    | 1.4        |
+| 2.2 | Define the tokens, the limits and the module option and event types | ✅ Done | P0       | S    | 2.1        |
+| 2.3 | Define the adapter contract interfaces                              | ✅ Done | P0       | S    | 2.2        |
+| 2.4 | Implement `validatePoolOptions`                                     | ✅ Done | P0       | M    | 2.2        |
+| 2.5 | Implement `createFakeAdapter`                                       | ✅ Done | P0       | L    | 2.3, 2.4   |
+| 2.6 | Publish the core and `./testing` entry export lists                 | ✅ Done | P0       | S    | 2.5        |
 
 > **Compile unit.** `DatabaseConnectionOptions.adapter` (task 2.2) is typed by `IDatabaseAdapter`
 > (task 2.3), so the option file does not compile before the contract file exists. Tasks 2.2 and
@@ -68,7 +68,7 @@ the module arrive in phases 3 and 4.
 
 ### Task 2.1 — Implement `DatabaseException`, its messages and its statuses
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 1.4
@@ -83,17 +83,17 @@ and `DatabaseErrorCode` from `./shared` (roadmap G10).
 
 #### Acceptance criteria
 
-- [ ] `new DatabaseException(code)` for each of the 13 codes has `getStatus()` equal to the HTTP
+- [x] `new DatabaseException(code)` for each of the 13 codes has `getStatus()` equal to the HTTP
       column of §12.2 and `getResponse()` equal to `{ error: { code, message, details: null } }`.
-- [ ] An explicit `statusCode` overrides the map; `options.cause` is kept on `cause` and never in
+- [x] An explicit `statusCode` overrides the map; `options.cause` is kept on `cause` and never in
       the response body or `details`.
-- [ ] `DATABASE_ERROR_MESSAGES` is a `ReadonlyMap` with exactly one fixed English sentence per code;
+- [x] `DATABASE_ERROR_MESSAGES` is a `ReadonlyMap` with exactly one fixed English sentence per code;
       no message contains a placeholder or interpolates a value.
-- [ ] `DATABASE_ERROR_STATUS` is internal (not exported from the entry) and covers all 13 codes.
-- [ ] `DatabaseExceptionDetails` lists exactly the keys of §12.1 (`connection`, `engine`, `reason`,
+- [x] `DATABASE_ERROR_STATUS` is internal (not exported from the entry) and covers all 13 codes.
+- [x] `DatabaseExceptionDetails` lists exactly the keys of §12.1 (`connection`, `engine`, `reason`,
       `option`, `rule`, `parameter`, `limit`, `maxLimit`, `section`, `expected`, `received`), and
       `DATABASE_EXCEPTION_DETAIL_KEYS` holds the same names at run time for the secrets test.
-- [ ] An unknown code (cast through `unknown` in the test) falls back to the message
+- [x] An unknown code (cast through `unknown` in the test) falls back to the message
       `'Database error'` and status 500, as §12.1 writes it.
 
 #### Files to create / modify
@@ -211,7 +211,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.2 — Define the tokens, the limits and the module option and event types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.1
@@ -226,18 +226,18 @@ behaviour.
 
 #### Acceptance criteria
 
-- [ ] `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are `Symbol`s with the descriptions of
+- [x] `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are `Symbol`s with the descriptions of
       §4.4; `DEFAULT_DATABASE_CONNECTION === 'default'`, `MAX_DATABASE_CONNECTIONS === 8`,
       `DATABASE_ADAPTER_CONTRACT_VERSION === 1`.
-- [ ] `DatabaseConnectionOptions` and `BymaxDatabaseModuleOptions` equal §4.1, their JSDoc
+- [x] `DatabaseConnectionOptions` and `BymaxDatabaseModuleOptions` equal §4.1, their JSDoc
       included (bounds and defaults in each member's JSDoc).
-- [ ] The option interface file re-exports `DatabasePoolOptions` and `ResolvedDatabasePoolOptions`
+- [x] The option interface file re-exports `DatabasePoolOptions` and `ResolvedDatabasePoolOptions`
       as types from `./shared`, where task 1.3 defined them; no type is defined twice (roadmap
       G8).
-- [ ] `BymaxDatabaseModuleAsyncOptions` has the members of §4.2, and a type test proves the factory
+- [x] `BymaxDatabaseModuleAsyncOptions` has the members of §4.2, and a type test proves the factory
       of the §4.5 example (`(config: ConfigService) => ({ … })`) is assignable to it.
-- [ ] `IDatabaseEvents` equals §9.3; `DatabaseOutageClassifier` equals §8.2.
-- [ ] The interface file and the adapter-interface file of task 2.3 compile together (see the
+- [x] `IDatabaseEvents` equals §9.3; `DatabaseOutageClassifier` equals §8.2.
+- [x] The interface file and the adapter-interface file of task 2.3 compile together (see the
       compile-unit note above the task list).
 
 #### Files to create / modify
@@ -347,7 +347,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.3 — Define the adapter contract interfaces
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.2
@@ -362,17 +362,17 @@ type tests.
 
 #### Acceptance criteria
 
-- [ ] `IDatabaseAdapter<THandle = unknown>` has exactly the eleven members of §6.1 with their
+- [x] `IDatabaseAdapter<THandle = unknown>` has exactly the eleven members of §6.1 with their
       signatures and JSDoc (AC-53).
-- [ ] `IDatabaseAdminReader` has exactly the eight methods of §6.4 with their parameter objects and
+- [x] `IDatabaseAdminReader` has exactly the eight methods of §6.4 with their parameter objects and
       JSDoc, `readDatasets` resolving `AdminReadOutcome<RawDatasets>` and `readServerVersion`
       resolving `string | null` (AC-53).
-- [ ] `DatabaseAdapterContext`, `IDatabaseAdapterObserver`, `DatabaseReadContext` and
+- [x] `DatabaseAdapterContext`, `IDatabaseAdapterObserver`, `DatabaseReadContext` and
       `DatabaseCloseResult` equal §6.2.
-- [ ] The file re-exports `DatabaseAdapterDescription`, `DatabaseCapabilities` and
+- [x] The file re-exports `DatabaseAdapterDescription`, `DatabaseCapabilities` and
       `DatabaseEngineSectionDescriptor` as types from `./shared` (roadmap G8); no type is defined
       twice.
-- [ ] Type tests pin every member and parameter type (listed in the prompt).
+- [x] Type tests pin every member and parameter type (listed in the prompt).
 
 #### Files to create / modify
 
@@ -474,7 +474,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.4 — Implement `validatePoolOptions`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.2
@@ -488,17 +488,17 @@ neutral pool options and to refuse a non-default value of an option the adapter 
 
 #### Acceptance criteria
 
-- [ ] `validatePoolOptions(undefined)` returns the frozen defaults (§4.1, §15.1): `max` 10, `min`
+- [x] `validatePoolOptions(undefined)` returns the frozen defaults (§4.1, §15.1): `max` 10, `min`
       0, `acquireTimeoutMs` 10000, `idleTimeoutMs` 10000, `maxLifetimeMs` 0.
-- [ ] Each option is refused when it is not an integer or is outside its bound — `max` 1 to 1000,
+- [x] Each option is refused when it is not an integer or is outside its bound — `max` 1 to 1000,
       `min` 0 to `max`, `acquireTimeoutMs` 100 to 2147483647, `idleTimeoutMs` 0 to 2147483647,
       `maxLifetimeMs` 0 to 2147483647 — with a test on each side of every bound (§18.2).
-- [ ] `min` greater than the resolved `max` is refused naming `pool.min`.
-- [ ] An option listed in `constraints.unsupported` is refused when given a value other than its
+- [x] `min` greater than the resolved `max` is refused naming `pool.min`.
+- [x] An option listed in `constraints.unsupported` is refused when given a value other than its
       default, and accepted when omitted or given its default (roadmap G5).
-- [ ] `details` is `{ option: 'pool.<name>', rule: <fixed sentence> }`; a test asserts that the
+- [x] `details` is `{ option: 'pool.<name>', rule: <fixed sentence> }`; a test asserts that the
       offending value appears in neither `details` nor the message.
-- [ ] A non-object `options` (`null`, a number, an array) is refused naming `pool`.
+- [x] A non-object `options` (`null`, a number, an array) is refused naming `pool`.
 
 #### Files to create / modify
 
@@ -593,7 +593,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.5 — Implement `createFakeAdapter`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 2.3, 2.4
@@ -608,28 +608,28 @@ an adapter with no server.
 
 #### Acceptance criteria
 
-- [ ] `createFakeAdapter(options?)` returns an `IDatabaseAdapter<THandle>` whose `engine`,
+- [x] `createFakeAdapter(options?)` returns an `IDatabaseAdapter<THandle>` whose `engine`,
       `contractVersion`, handle, capabilities, pool budget, ping, classifier, admin reads, sections
       and close result are each scriptable through `FakeAdapterOptions`, with deterministic
       defaults.
-- [ ] The state machine of §6.6 holds: `handle()`, `ping()` and every reader method reject with
+- [x] The state machine of §6.6 holds: `handle()`, `ping()` and every reader method reject with
       `database.not_ready` and `reason: 'not_open'` before `open`, `reason: 'closed'` from
       `close()` on; `poolSnapshot()` is zeros in `created` and `closed`; the adapter cannot be
       reopened.
-- [ ] `describe()`, `describeCapabilities()`, `poolSnapshot()` and `classifyError()` never throw, for
+- [x] `describe()`, `describeCapabilities()`, `poolSnapshot()` and `classifyError()` never throw, for
       any input (`null`, primitives, a frozen object, a throwing getter, a Proxy that throws on
       every trap); `close()` never rejects and returns the first call's promise on a second call.
-- [ ] `describeCapabilities()` returns the same frozen object twice and every section id is
+- [x] `describeCapabilities()` returns the same frozen object twice and every section id is
       prefixed by the engine name; a common read whose capability is `false` resolves
       `not_supported`.
-- [ ] Every reader method can be scripted to resolve or reject: `readServerVersion` with a string
+- [x] Every reader method can be scripted to resolve or reject: `readServerVersion` with a string
       or `null`, `readDatasets` with either value of `isScanTruncated` (§16.2).
-- [ ] `readDatasets` returns at most `limit + 1` items with the script's `isScanTruncated`,
+- [x] `readDatasets` returns at most `limit + 1` items with the script's `isScanTruncated`,
       `readSessions` with `clientAddressLimit: 0` returns `byClient: null`, and a read whose
       `signal` is already aborted rejects with the abort reason without calling its script.
-- [ ] The test hands the observer to the caller through `onOpen`, so a test can drive acquisitions
+- [x] The test hands the observer to the caller through `onOpen`, so a test can drive acquisitions
       and pool events; the fake reads no environment variable and has no logger (§6.7 rules 9, 14).
-- [ ] The file imports the core only by package specifier.
+- [x] The file imports the core only by package specifier.
 
 #### Files to create / modify
 
@@ -759,7 +759,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.6 — Publish the core and `./testing` entry export lists
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.5
@@ -773,20 +773,20 @@ runtime export lists and type export lists with tests.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts` exports, as §3.3 writes them: `DatabaseException`,
+- [x] `src/server/index.ts` exports, as §3.3 writes them: `DatabaseException`,
       `DATABASE_ERROR_CODES`, `DATABASE_ERROR_MESSAGES`, `type DatabaseErrorCode`, the five constants,
       `validatePoolOptions`, the five option types, `type IDatabaseEvents`, the nine contract types,
       `type DatabaseOutageClassifier`, the seven `./shared` constants and the 24 `./shared` types of
       the core list (AC-05).
-- [ ] `src/server/index.spec.ts` asserts the sorted runtime export list equals the 16 runtime names
+- [x] `src/server/index.spec.ts` asserts the sorted runtime export list equals the 16 runtime names
       now present (AC-05); the module, service and interceptor are added by the tasks that build
       them.
-- [ ] `src/testing/index.ts` exports `createFakeAdapter` and `type FakeAdapterOptions`;
+- [x] `src/testing/index.ts` exports `createFakeAdapter` and `type FakeAdapterOptions`;
       `src/testing/index.spec.ts` asserts the runtime list `['createFakeAdapter']` (AC-05).
-- [ ] Type tests import every type name of both entries by package specifier.
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
+- [x] Type tests import every type name of both entries by package specifier.
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
       built `./testing` bundle imports the core as an external specifier.
-- [ ] `pnpm mutation` on the phase's files reports a 100% score.
+- [x] `pnpm mutation` on the phase's files reports a 100% score.
 
 #### Files to create / modify
 
@@ -895,5 +895,17 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 2.1 ✅ 2026-12-12 — DatabaseException, its fixed messages and statuses, and the details allowlist
+
+- 2.2 ✅ 2026-12-12 — Tokens, limits, module option, event and classifier types, with a type test of the async factory
+
+- 2.3 ✅ 2026-12-12 — The adapter contract of the specification, its supporting types and a type test pinning every member
+
+- 2.4 ✅ 2026-12-12 — validatePoolOptions: defaults, bounds, min against max and unsupported options, never printing a value
+
+- 2.5 ✅ 2026-12-12 — createFakeAdapter: scriptable in-memory adapter with the lifecycle, bounds and capability gate of the contract
+
+- 2.6 ✅ 2026-12-12 — Core and testing export lists pinned by runtime and type tests; the testing bundle keeps the core external
 
 <!-- entries will be added as tasks complete -->
