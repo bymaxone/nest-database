@@ -88,12 +88,11 @@ pnpm verify
 ```
 
 `pnpm verify` is the single local gate and CI runs the same command. In order, it runs:
-`format:check`, `lint`, `typecheck`, `check:hygiene` (suppression directives, `process.env`,
-`Scope.REQUEST`, `.gitkeep`, phase or task narration in comments), `check:mutants` (every
-`Stryker disable` names its mutator and a reason), `test:cov` (100% on statements, branches,
-functions and lines), `test:types`, `build`, `check:exports` (`attw --pack . --profile esm-only`),
-`size` (brotli budget per subpath) and `check:core-driver-free` (no driver import outside
-`src/postgres/`, and the core entries load with `pg` unresolvable).
+`format:check`, `lint`, `typecheck`, `check:hygiene`, `check:mutants` (every `Stryker disable`
+names its mutator and a reason), `test:cov` (100% on statements, branches, functions and lines),
+`test:types`, `build`, `check:exports`, `size` (brotli budget per subpath) and
+`check:core-driver-free` (no driver import outside `src/postgres/`, and the core entries load
+with `pg` unresolvable).
 
 Also, outside `verify`:
 
@@ -103,7 +102,7 @@ pnpm mutation     # Stryker, incremental; the score must be 100 (CI runs it on m
 ```
 
 Jest runs through `node --experimental-vm-modules --disable-warning=ExperimentalWarning
-node_modules/jest/bin/jest.js` (the `pnpm test*` scripts do this), because NestJS 12 ships
+node_modules/jest/bin/jest.js` (the package scripts do this), because NestJS 12 ships
 ECMAScript modules only. Never start Jest or Stryker another way.
 
 ---

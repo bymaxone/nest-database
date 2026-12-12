@@ -851,7 +851,7 @@ Completion Protocol (after the agent reports done):
 
 - 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
 - 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
-- 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build (12 files), attw esm-only check and brotli size budgets
+- 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build, attw esm-only check and brotli size budgets
 - 0.4 ✅ 2026-12-12 — Jest unit and e2e configs, 100% coverage thresholds, Stryker break 100, mutation-directive gate, entry, manifest, size and lint planted-violation tests
 - 0.5 ✅ 2026-12-12 — check:core-driver-free gate: static import scan by directory plus import and require load proof with pg made unresolvable, each proved by planted fixtures
 - 0.6 ✅ 2026-12-12 — pnpm verify aggregate, source-hygiene gate with planted violations, CI with the CI passed aggregate, mutation workflow on main and weekly, CLAUDE.md verification section
