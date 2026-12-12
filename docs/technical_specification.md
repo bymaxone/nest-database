@@ -3432,9 +3432,8 @@ SELECT current_setting('server_version') AS server_version;
 - Which roles may read the setting is not stated in the documentation (**UNVERIFIED**, §25.3,
   U26). The monitoring role of §17.1 holds `pg_read_all_settings` through `pg_monitor`, which
   "allows reading all configuration variables, even those normally visible only to superusers".
-- **Failure mapping.** SQLSTATE `57014` → `database.read_timeout`; SQLSTATE `42501` or any other code
-  rejects (`database.admin_read_failed`), and `describeConfig()` reports `serverVersion: null` as in
-  §10.4. None is expected.
+- **Failure mapping.** SQLSTATE `57014` → `database.read_timeout`; any other error is translated
+  as in §10.5, step 7, and `describeConfig()` reports `serverVersion: null` as in §10.4.
 
 ---
 
