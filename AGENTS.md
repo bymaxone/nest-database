@@ -91,8 +91,8 @@ zero-runtime-dependency package on NestJS 12 and Node.js 26.
 
 ## 6. Build and Publish
 
-- Dual build (ESM + CJS + declarations) for every subpath, `sideEffects: false`, peers always
-  external.
+- ECMAScript modules only (`index.mjs` and `index.d.ts`) for every subpath; Node.js 26 `require()`
+  loads the same file. `sideEffects: false`, peers always external.
 - `README.md` and `CHANGELOG.md` ship in the package: once published, a correction to either is
   a patch release.
 - Publishing uses provenance through OIDC trusted publishing; no long-lived token.

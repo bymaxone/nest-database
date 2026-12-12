@@ -8,8 +8,8 @@
 
 ## Context
 
-Phase 0 left an empty package: six subpath entries that export nothing, the dual build, the
-TypeScript, ESLint and Prettier configuration, Jest with 100% thresholds, Stryker, the
+Phase 0 left an empty package: six subpath entries that export nothing, the
+ECMAScript-modules-only build, the TypeScript, ESLint and Prettier configuration, Jest with 100% thresholds, Stryker, the
 `check:core-driver-free` and `check:hygiene` gates, CI, and the `pnpm verify` aggregate. The
 `src/shared/index.spec.ts` written in task 0.4 asserts that `./shared` exports nothing yet.
 
@@ -497,7 +497,7 @@ export list of `./shared`.
       resolves inside `src/shared/`, and that no file references `process`, `Buffer`, `require`,
       `__dirname` or `globalThis`.
 - [ ] A type test imports every type name from `@bymax-one/nest-database/shared`.
-- [ ] `pnpm build` emits `dist/shared/index.{mjs,cjs,d.ts,d.cts}`, `pnpm size` keeps `./shared`
+- [ ] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
       within its budget, and `pnpm check:core-driver-free` passes.
 - [ ] `pnpm mutation` on `src/shared/` reports a 100% score.
 
@@ -525,8 +525,8 @@ PRECONDITIONS
   tally,read-model,error-codes}.ts` and `src/shared/types/{names,pool,tally,capabilities,
   admin-read,read-model,pool-options,adapter-description,admin-results}.ts` exist with tests.
 - `src/shared/index.ts` exports nothing; `src/shared/index.spec.ts` expects an empty list.
-- The module format is the one the owner's answer to Q18 (§25.1) fixed before P0, recorded in the
-  roadmap; this task is written for the dual build (roadmap G15).
+- The module format is the owner's answer to Q18 (§25.1), recorded in the roadmap: ECMAScript
+  modules only (roadmap G15).
 
 REQUIRED READING (only these sections — do not load more):
 - `docs/technical_specification.md` §3.2 "Subpath Exports" (the `./shared` row), §3.3 "Public API"

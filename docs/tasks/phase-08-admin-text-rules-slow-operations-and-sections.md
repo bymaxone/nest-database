@@ -511,8 +511,8 @@ classes and tokens instead of carrying its own copy.
       exported by `./admin` is the type `./shared` exports under the same name (roadmap G24).
 - [ ] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
       programmatic `build()` into a temporary directory, so it does not depend on a previous
-      `pnpm build`, and asserts that the ESM and CommonJS outputs import or require
-      `@bymax-one/nest-database` by specifier and contain no definition of `DatabaseService` or
+      `pnpm build`, and asserts that the ESM output imports
+      `@bymax-one/nest-database` by specifier and contains no definition of `DatabaseService` or
       `DatabaseException`; the temporary directory is removed afterwards.
 - [ ] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
 
@@ -542,8 +542,8 @@ PRECONDITIONS
 - Tasks 8.1–8.3 are ✅ Done: every method of `DatabaseAdminService` exists.
 - `src/admin/index.spec.ts` (from the scaffold) asserts an empty export list; `tsup` builds
   `./admin` with `@bymax-one/nest-database` external.
-- The module format is the one the owner's answer to Q18 (§25.1) fixed before P0, recorded in the
-  roadmap; this task is written for the dual build (roadmap G15).
+- The module format is the owner's answer to Q18 (§25.1), recorded in the roadmap: ECMAScript
+  modules only (roadmap G15), so the build emits an ESM output and no CommonJS one.
 
 REQUIRED READING (only these sections — do not load more):
 - `docs/technical_specification.md` §3.2 "Subpath Exports" (the dual-package paragraph), §3.3
@@ -599,8 +599,8 @@ DELIVERABLES
 4. `scripts/__tests__/admin-bundle-externals.spec.ts`: the test must not depend on a previous
    `pnpm build` (in `pnpm verify` the tests run before the build). Build `src/admin/index.ts` with
    tsup's programmatic `build()` into a temporary directory, using the `admin` entry options that
-   `tsup.config.ts` exports (export them from there if it does not yet), and assert that the ESM and
-   CommonJS outputs import or require `@bymax-one/nest-database` and contain no
+   `tsup.config.ts` exports (export them from there if it does not yet), and assert that the ESM
+   output imports `@bymax-one/nest-database` by specifier and contains no
    `class DatabaseService` and no `class DatabaseException`. Remove the temporary directory after
    the test.
 5. Run `pnpm mutation` on `src/admin/**`, kill every surviving mutant, and record the score in the

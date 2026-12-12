@@ -682,11 +682,10 @@ omits `details`, and the exception with its `cause` goes to your unexpected-erro
 | `pg`                    | `^8.23.0`                    | The pure-JavaScript client; `pg-native` is not supported              |
 | PostgreSQL              | 15, 16, 17, 18, 19           | Proved on the oldest and the newest, images pinned by digest          |
 | PgBouncer               | Session and transaction mode | Admin reads set nothing at session level                              |
-| Modules                 | ESM and CommonJS             | Dual build with types for both                                        |
+| Modules                 | ESM only                     | Types ship as `.d.ts`; Node.js 26 `require()` loads it                |
 
-The platform line is the one `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on. Whether
-the package also keeps a CommonJS build is still open; see the
-[open questions](./docs/technical_specification.md#25-open-questions-and-decisions-for-the-owner).
+The platform line is the one `@bymax-one/nest-core` and `@bymax-one/nest-config` publish on. Like
+them, the package is published as ECMAScript modules only.
 
 ---
 
