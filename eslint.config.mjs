@@ -96,6 +96,8 @@ export default tseslint.config(
         }
       ],
       '@typescript-eslint/no-non-null-assertion': 'error',
+      // A NestJS module is an empty class carrying its metadata in a decorator.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       '@typescript-eslint/consistent-type-imports': [

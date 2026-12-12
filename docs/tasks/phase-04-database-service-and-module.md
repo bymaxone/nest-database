@@ -1,6 +1,6 @@
 # Phase 4 — database-service-and-module
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P4
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -63,7 +63,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 | --- | ---------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 4.1 | Implement outage classification and translation                        | ✅ Done | P0       | M    | 3.4        |
 | 4.2 | Implement `DatabaseService`                                            | ✅ Done | P0       | L    | 4.1        |
-| 4.3 | Implement `BymaxDatabaseModule`                                        | 📋 ToDo | P0       | L    | 4.2        |
+| 4.3 | Implement `BymaxDatabaseModule`                                        | ✅ Done | P0       | L    | 4.2        |
 | 4.4 | Complete the core entry and integrate the module with the fake adapter | 📋 ToDo | P0       | S    | 4.3        |
 
 ---
@@ -410,7 +410,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.3 — Implement `BymaxDatabaseModule`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 4.2
@@ -425,19 +425,19 @@ registration, the providers of the registry, `DatabaseService` and the two token
 
 #### Acceptance criteria
 
-- [ ] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register
+- [x] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register
       one and eight connections on the fake adapter; nine are refused with
       `database.invalid_options` (AC-07).
-- [ ] `forRoot` validates when it is called, before any provider exists; `forRootAsync` validates
+- [x] `forRoot` validates when it is called, before any provider exists; `forRootAsync` validates
       when the factory resolves, before any adapter's `open` runs (§2.3 step 1).
-- [ ] The module is global by default; `isGlobal: false` makes `DatabaseService` invisible to a
+- [x] The module is global by default; `isGlobal: false` makes `DatabaseService` invisible to a
       module that does not import it; for `forRootAsync` the flag is read at the call site (§4.1,
       §4.2).
-- [ ] Pools open while providers are constructed, in declaration order; the boot ping runs at
+- [x] Pools open while providers are constructed, in declaration order; the boot ping runs at
       `OnModuleInit` for every connection without `isLazy`; pools close at
       `OnApplicationShutdown`, after the HTTP server has stopped, in reverse order, within
       `shutdownTimeoutMs` (AC-10).
-- [ ] `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are exported by the
+- [x] `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS` are exported by the
       module; every provider uses explicit tokens and none is request-scoped.
 
 #### Files to create / modify
@@ -673,3 +673,4 @@ Completion Protocol (after the agent reports done):
 
 - 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
 - 4.2 ✅ 2026-12-12 — DatabaseService with name resolution, handle, ping with its own deadline, outage methods, tally snapshot, admin-read recording and acquisition listeners.
+- 4.3 ✅ 2026-12-12 — BymaxDatabaseModule on ConfigurableModuleBuilder: forRoot and forRootAsync (factory, class, existing), isGlobal through setExtras, validation at registration, boot ping at OnModuleInit and reverse close at OnApplicationShutdown.
