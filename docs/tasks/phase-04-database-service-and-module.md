@@ -673,5 +673,5 @@ Completion Protocol (after the agent reports done):
 
 - 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
 - 4.2 ✅ 2026-12-12 — DatabaseService with name resolution, handle, ping with its own deadline, outage methods, tally snapshot, admin-read recording and acquisition listeners.
-- 4.3 ✅ 2026-12-12 — BymaxDatabaseModule on ConfigurableModuleBuilder: forRoot and forRootAsync (factory, class, existing), isGlobal through setExtras, validation at registration, boot ping at OnModuleInit and reverse close at OnApplicationShutdown.
+- 4.3 ✅ 2026-12-12 — BymaxDatabaseModule on ConfigurableModuleBuilder: forRoot and forRootAsync (factory, class, existing), isGlobal through setExtras, option validation before any adapter opens, boot ping at OnModuleInit and reverse close at OnApplicationShutdown.
 - 4.4 ✅ 2026-12-12 — Core entry exports the module and the service; export surface and JSDoc asserted; consumer-style integration test on the fake adapter.
