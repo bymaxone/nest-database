@@ -12,6 +12,8 @@
  * }
  * ```
  */
+import { LIFECYCLE_CASES } from './cases/lifecycle-cases'
+import { POOL_CASES } from './cases/pool-cases'
 
 import type { AdapterConformanceCase } from './conformance-types'
 
@@ -24,6 +26,7 @@ export type { AdapterConformanceCase, AdapterConformanceHarness } from './confor
  * Framework-neutral: each `run` throws through `node:assert` when the contract does not hold, and
  * a case an adapter cannot pass is not skipped.
  */
-export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Object.freeze<
-  AdapterConformanceCase[]
->([])
+export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Object.freeze([
+  ...LIFECYCLE_CASES,
+  ...POOL_CASES
+])

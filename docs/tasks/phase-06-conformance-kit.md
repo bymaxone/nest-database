@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ against real containers in phase 15.
 | ID  | Task                                                                     | Status  | Priority | Size | Depends on    |
 | --- | ------------------------------------------------------------------------ | ------- | -------- | ---- | ------------- |
 | 6.1 | Define the harness, the case shape and the case registry                 | ✅ Done | P0       | S    | 2.6           |
-| 6.2 | Write the lifecycle and pool cases                                       | 📋 ToDo | P0       | M    | 6.1           |
+| 6.2 | Write the lifecycle and pool cases                                       | ✅ Done | P0       | M    | 6.1           |
 | 6.3 | Write the outage and capabilities cases                                  | 📋 ToDo | P0       | M    | 6.1           |
 | 6.4 | Write the admin budget, admin read and read-only cases                   | 📋 ToDo | P0       | L    | 6.1           |
 | 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | 📋 ToDo | P0       | M    | 6.2, 6.3, 6.4 |
@@ -261,7 +261,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.2 — Write the lifecycle and pool cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.1
@@ -274,17 +274,17 @@ contract, with the pool case on unsupported options expressed as reading G5 stat
 
 #### Acceptance criteria
 
-- [ ] Cases 1 to 11 of the case catalogue exist with their ids, in order, in
+- [x] Cases 1 to 11 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES` (AC-54).
-- [ ] Each case passes on the conformant scripted harness and fails, with an `AssertionError`, on a
+- [x] Each case passes on the conformant scripted harness and fails, with an `AssertionError`, on a
       scripted adapter that breaks the rule it asserts.
-- [ ] `pool.unsupported-option-refused` asserts what reading G5 states: an adapter applies the
+- [x] `pool.unsupported-option-refused` asserts what reading G5 states: an adapter applies the
       library's defaults to every neutral option it was not given. With
       `createAdapter({ poolMax: 3, acquireTimeoutMs: 1500 })`, `describe().pool` has `max === 3`,
       `acquireTimeoutMs === 1500`, and `min`, `idleTimeoutMs` and `maxLifetimeMs` equal to the
       defaults `validatePoolOptions(undefined)` returns; its JSDoc states that the factory refusal
       is the adapter's unit-test obligation (G5).
-- [ ] Every case closes each adapter it opened, also on failure.
+- [x] Every case closes each adapter it opened, also on failure.
 
 #### Files to create / modify
 
@@ -833,3 +833,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
+- 6.2 ✅ 2026-12-12 — added the six lifecycle cases and the five pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts

@@ -2,7 +2,7 @@
  * Unit tests for the registry of the adapter conformance kit.
  *
  * Layer: unit.
- * Goal: the registry lists no case before any group is assembled, with stable unique ids, frozen; and
+ * Goal: the registry lists the cases of the catalogue in order, with stable unique ids, frozen; and
  * the kit's sources import only `node:` builtins, the core and the shared entry by package
  * specifier, and relative files, so no test framework or container library reaches a consumer.
  * Mocks: none.
@@ -15,7 +15,19 @@ import ts from 'typescript'
 import { ADAPTER_CONFORMANCE_CASES } from './conformance-cases'
 
 /** The ids of the catalogue, in order. */
-const CATALOGUE_IDS: readonly string[] = []
+const CATALOGUE_IDS: readonly string[] = [
+  'lifecycle.handle-before-open',
+  'lifecycle.open-opens-no-socket',
+  'lifecycle.close-idle-graceful',
+  'lifecycle.close-past-deadline-destroys',
+  'lifecycle.close-idempotent',
+  'lifecycle.reads-after-close-rejected',
+  'pool.snapshot-identity',
+  'pool.limit-respected',
+  'pool.exhausted-classified',
+  'pool.acquire-observed',
+  'pool.unsupported-option-refused'
+]
 
 /** What an id looks like: a group, a dot and a kebab-case name. */
 const ID_PATTERN = /^[a-z-]+\.[a-z0-9-]+$/
@@ -67,7 +79,7 @@ describe('ADAPTER_CONFORMANCE_CASES', () => {
    *
    * The registry lists the cases of the catalogue, in order.
    */
-  it('lists no case before any group is assembled', () => {
+  it('lists the cases of the catalogue in order', () => {
     // Act
     const ids = ADAPTER_CONFORMANCE_CASES.map((conformanceCase) => conformanceCase.id)
 
