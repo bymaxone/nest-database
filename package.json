@@ -79,7 +79,8 @@
     "test:types": "tsc --noEmit -p tsconfig.typetest.json",
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
-    "check:mutants": "node scripts/check-mutation-directives.mjs"
+    "check:mutants": "node scripts/check-mutation-directives.mjs",
+    "check:core-driver-free": "node scripts/check-core-driver-free.mjs"
   },
   "dependencies": {},
   "peerDependencies": {

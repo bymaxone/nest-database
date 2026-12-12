@@ -12,11 +12,11 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 📋 0 / 19 phases done (0%) · **Tasks done**: 4 / 86
+**Overall progress**: 📋 0 / 19 phases done (0%) · **Tasks done**: 5 / 86
 
 | ID  | Phase file                                                                                                                             | Status         | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- |
-| P0  | [phase-00-scaffold-and-gates.md](./phase-00-scaffold-and-gates.md)                                                                     | 🔄 In Progress | 4/6      | L    |
+| P0  | [phase-00-scaffold-and-gates.md](./phase-00-scaffold-and-gates.md)                                                                     | 🔄 In Progress | 5/6      | L    |
 | P1  | [phase-01-shared-types-and-constants.md](./phase-01-shared-types-and-constants.md)                                                     | 📋 ToDo        | 0/4      | S    |
 | P2  | [phase-02-core-contract-errors-and-fake-adapter.md](./phase-02-core-contract-errors-and-fake-adapter.md)                               | 📋 ToDo        | 0/6      | L    |
 | P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | 📋 ToDo        | 0/4      | M    |

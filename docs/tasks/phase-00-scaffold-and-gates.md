@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -57,7 +57,7 @@ exist. Nothing is published.
 | 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | ✅ Done | P0       | M    | 0.1        |
 | 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | ✅ Done | P0       | M    | 0.2        |
 | 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | ✅ Done | P0       | M    | 0.3        |
-| 0.5 | Write the `check:core-driver-free` gate with planted violations                  | 📋 ToDo | P0       | M    | 0.4        |
+| 0.5 | Write the `check:core-driver-free` gate with planted violations                  | ✅ Done | P0       | M    | 0.4        |
 | 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | 📋 ToDo | P0       | M    | 0.5        |
 
 ---
@@ -601,7 +601,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.5 — Write the `check:core-driver-free` gate with planted violations
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.4
@@ -617,16 +617,16 @@ file.
 
 #### Acceptance criteria
 
-- [ ] The static scan fails when a file outside `src/postgres/` imports `pg` (or a `pg-*`
+- [x] The static scan fails when a file outside `src/postgres/` imports `pg` (or a `pg-*`
       package), when a file outside `src/observability/` imports `@bymax-one/nest-core` or
       `@prometheus-io/client`, when a file outside `src/server/outage/` imports `rxjs`, and when
       any file imports `mongodb` or `mysql2`.
-- [ ] The dynamic proof loads the five built `index.mjs` entries, once by `import()` and once by
+- [x] The dynamic proof loads the five built `index.mjs` entries, once by `import()` and once by
       `require()`, with resolution hooks that make `pg` unresolvable, and fails if any load
       throws (AC-04).
-- [ ] Each rule has a test that plants a violation in a fixture tree and sees the gate fail, and a
+- [x] Each rule has a test that plants a violation in a fixture tree and sees the gate fail, and a
       clean fixture that passes.
-- [ ] `pnpm check:core-driver-free` passes on the repository after `pnpm build`.
+- [x] `pnpm check:core-driver-free` passes on the repository after `pnpm build`.
 
 #### Files to create / modify
 
@@ -853,5 +853,6 @@ Completion Protocol (after the agent reports done):
 - 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
 - 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build (12 files), attw esm-only check and brotli size budgets
 - 0.4 ✅ 2026-12-12 — Jest unit and e2e configs, 100% coverage thresholds, Stryker break 100, mutation-directive gate, entry, manifest, size and lint planted-violation tests
+- 0.5 ✅ 2026-12-12 — check:core-driver-free gate: static import scan by directory plus import and require load proof with pg made unresolvable, each proved by planted fixtures
 
 <!-- entries will be added as tasks complete -->
