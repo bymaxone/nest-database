@@ -622,7 +622,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-- 3.1 ✅ 2026-12-12 — validateOptions refuses every rule of the option table with its code and path, never a value, and returns frozen resolved options with the defaults applied
-- 3.2 ✅ 2026-12-12 — the event hook wrapper delivers a frozen copy synchronously, absorbs a throw and reports it once per run as hook_failed on the next call with the failed event's connection and engine only
-- 3.3 ✅ 2026-12-12 — the per-connection tally holds every closed-set member from zero and refuses open values, the listeners absorb a throwing listener, and the adapter observer never throws and emits the pool events through the hook
-- 3.4 ✅ 2026-12-12 — the connection registry opens adapters in declaration order, verifies eager connections at boot with the translated or original error, and closes in reverse order within one deadline plus one grace, never rejecting
+- 3.1 ✅ 2026-12-12 — validateOptions refuses a broken option with its code and path, never the value, and returns frozen resolved options with the defaults applied
+- 3.2 ✅ 2026-12-12 — the event hook wrapper delivers a frozen copy synchronously, absorbs a throw and reports it once per run as hook_failed on the next call, carrying connection and engine only
+- 3.3 ✅ 2026-12-12 — the per-connection tally starts every closed-set member at zero and refuses values outside the sets, the listeners absorb a throwing listener, and the adapter observer never throws and emits the pool events through the hook
+- 3.4 ✅ 2026-12-12 — the connection registry opens adapters in declaration order, stops the boot on the first failed ping with the translated or the original error, and closes in reverse order within one deadline plus one grace, never rejecting
