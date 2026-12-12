@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 1 / 19 phases done (5%)
-**Tasks done**: 8 / 86
+**Tasks done**: 9 / 86
 **Active phase**: P1 — shared-types-and-constants
 **Blocked**: —
 
@@ -38,7 +38,7 @@
 | ID  | Phase                                                                                                       | Status  | Progress | Size | Last updated |
 | --- | ----------------------------------------------------------------------------------------------------------- | ------- | -------- | ---- | ------------ |
 | P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done | 6/6      | L    | 2026-12-12   |
-| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | 🔄      | 2/4      | S    | 2026-12-12   |
+| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | 🔄      | 3/4      | S    | 2026-12-12   |
 | P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | 📋 ToDo | 0/6      | L    | —            |
 | P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | 📋 ToDo | 0/4      | M    | —            |
 | P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | 📋 ToDo | 0/4      | L    | —            |

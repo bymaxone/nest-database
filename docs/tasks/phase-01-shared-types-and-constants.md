@@ -1,6 +1,6 @@
 # Phase 1 — shared-types-and-constants
 
-> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P1
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -57,7 +57,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 | --- | ------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 1.1 | Define the closed sets and their union types                                    | ✅ Done | P0       | S    | 0.6        |
 | 1.2 | Define the error-code catalog                                                   | ✅ Done | P0       | XS   | 1.1        |
-| 1.3 | Define the pool, tally, read-model and result types                             | 📋 ToDo | P0       | M    | 1.1        |
+| 1.3 | Define the pool, tally, read-model and result types                             | ✅ Done | P0       | M    | 1.1        |
 | 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | 📋 ToDo | P0       | S    | 1.2, 1.3   |
 
 ---
@@ -304,7 +304,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.3 — Define the pool, tally, read-model and result types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 1.1
@@ -321,13 +321,13 @@ definition (roadmap G8, G9, G24).
 
 #### Acceptance criteria
 
-- [ ] Every type in the Owns list exists with the exact shape of §4.1, §5.4, §6.2, §6.3, §6.4, §6.5
+- [x] Every type in the Owns list exists with the exact shape of §4.1, §5.4, §6.2, §6.3, §6.4, §6.5
       or §10.4, including `readonly` modifiers, `| null` members and `Omit`/`extends` relations;
       `ResolvedDatabasePoolOptions` is `Readonly<Required<DatabasePoolOptions>>` (roadmap G9).
-- [ ] Every exported type and every member carries JSDoc; members the specification documents keep
+- [x] Every exported type and every member carries JSDoc; members the specification documents keep
       its wording.
-- [ ] The files contain types only, no runtime value, and import only from `src/shared/`.
-- [ ] Type tests assert the shapes that the specification makes load-bearing (listed in the prompt).
+- [x] The files contain types only, no runtime value, and import only from `src/shared/`.
+- [x] Type tests assert the shapes that the specification makes load-bearing (listed in the prompt).
 
 #### Files to create / modify
 
@@ -595,3 +595,4 @@ Completion Protocol (after the agent reports done):
 
 - 1.1 ✅ 2026-12-12 — the ten closed sets, their union types and the two name types, frozen and pinned by tests
 - 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the thirteen frozen codes of the specification
+- 1.3 ✅ 2026-12-12 — the pool, tally, capability, read-model, pool-option, adapter-description and admin-result types as type-only modules, with type tests
