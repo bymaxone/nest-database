@@ -43,7 +43,7 @@ import type {
 export type AdapterKind = 'standard' | 'read_only' | 'unreachable'
 
 /** How long a scripted read takes, in milliseconds. */
-export const READ_WORK_MS = 25
+export const READ_WORK_MS = 10
 
 /** The secrets the scripted harness configured. */
 export const SCRIPTED_SECRETS: readonly string[] = Object.freeze([
@@ -265,6 +265,7 @@ export function createScriptedHarness(options: ScriptedOptions = {}): ScriptedHa
         options,
         server,
         address,
+        acquireTimeoutMs,
         requirePools
       })
     })
@@ -345,6 +346,7 @@ interface ReadEnvironment {
   options: ScriptedOptions
   server: SimulatedServer
   address: string
+  acquireTimeoutMs: number
   requirePools: () => Pools
 }
 
@@ -356,7 +358,7 @@ interface ReadEnvironment {
  * @returns The scripts, in the shape `createFakeAdapter` takes.
  */
 function createReads(environment: ReadEnvironment): NonNullable<FakeAdapterOptions['reads']> {
-  const { kind, options, server, requirePools } = environment
+  const { kind, options, server, acquireTimeoutMs, requirePools } = environment
   const withConnection = async <T>(context: DatabaseReadContext, produce: () => T): Promise<T> => {
     const pools = requirePools()
     const pool = options.isReaderUsingApplicationPool === true ? pools.application : pools.admin
@@ -365,7 +367,9 @@ function createReads(environment: ReadEnvironment): NonNullable<FakeAdapterOptio
     }
     let session: SimulatedSession
     try {
-      session = await pool.acquire(context.timeoutMs)
+      session = await pool.acquire(
+        pool === pools.application ? acquireTimeoutMs : context.timeoutMs
+      )
     } catch (error) {
       throw error instanceof SimulatedDriverError && error.kind === 'pool_exhausted'
         ? new DatabaseException(DATABASE_ERROR_CODES.ADMIN_BUSY)
@@ -435,12 +439,16 @@ function createReads(environment: ReadEnvironment): NonNullable<FakeAdapterOptio
             (state) => ({ state, count: counts.get(state) ?? 0 })
           ),
           waitingOnLock: 0,
-          byClient: [...clients]
-            .map(([address, count]) => ({ address, count }))
-            .sort(
-              (left, right) => right.count - left.count || left.address.localeCompare(right.address)
-            )
-            .slice(0, params.clientAddressLimit + 1)
+          byClient:
+            options.capabilities?.hasSessionClients === false
+              ? null
+              : [...clients]
+                  .map(([address, count]) => ({ address, count }))
+                  .sort(
+                    (left, right) =>
+                      right.count - left.count || left.address.localeCompare(right.address)
+                  )
+                  .slice(0, params.clientAddressLimit + 1)
         })
       }),
     adminAccess: (context) =>

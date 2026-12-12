@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -57,7 +57,7 @@ against real containers in phase 15.
 | 6.1 | Define the harness, the case shape and the case registry                 | ✅ Done | P0       | S    | 2.6           |
 | 6.2 | Write the lifecycle and pool cases                                       | ✅ Done | P0       | M    | 6.1           |
 | 6.3 | Write the outage and capabilities cases                                  | ✅ Done | P0       | M    | 6.1           |
-| 6.4 | Write the admin budget, admin read and read-only cases                   | 📋 ToDo | P0       | L    | 6.1           |
+| 6.4 | Write the admin budget, admin read and read-only cases                   | ✅ Done | P0       | L    | 6.1           |
 | 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | 📋 ToDo | P0       | M    | 6.2, 6.3, 6.4 |
 
 ---
@@ -532,7 +532,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.4 — Write the admin budget, admin read and read-only cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 6.1
@@ -546,16 +546,16 @@ included.
 
 #### Acceptance criteria
 
-- [ ] Cases 19 to 36 of the case catalogue exist with their ids, in order, in
+- [x] Cases 19 to 36 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES`, the inline-constant, admin-access and server-version cases
       included (AC-54).
-- [ ] `admin-budget.reads-with-application-pool-held` holds every application connection and
+- [x] `admin-budget.reads-with-application-pool-held` holds every application connection and
       every supported read still resolves (AC-34).
-- [ ] A read whose capability is `false` is asserted to resolve `not_supported`; nothing is
+- [x] A read whose capability is `false` is asserted to resolve `not_supported`; nothing is
       skipped.
-- [ ] `admin-reads.inline-constant-withheld` and `admin-reads.slow-operations-recorded` use a fresh
+- [x] `admin-reads.inline-constant-withheld` and `admin-reads.slow-operations-recorded` use a fresh
       `uniqueMarker()` per run and assert that no returned text contains it.
-- [ ] Each case passes on the conformant scripted harness and fails on a scripted adapter that
+- [x] Each case passes on the conformant scripted harness and fails on a scripted adapter that
       breaks its rule (a read on the application pool, a fabricated `0`, a text holding the marker,
       `limit + 2` rows, `isScanTruncated: true` on the harness's store, a server version that is
       empty or changes between two reads, an admin pool above its budget, a reader that writes).
@@ -835,3 +835,4 @@ Completion Protocol (after the agent reports done):
 - 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
 - 6.2 ✅ 2026-12-12 — added the six lifecycle cases and the five pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
 - 6.3 ✅ 2026-12-12 — added the six outage cases and the capabilities case, with every server a case stops started again in finally and every wait bounded
+- 6.4 ✅ 2026-12-12 — added the three admin budget cases, the thirteen admin read cases and the two read-only cases, each shown to fail on a reader that breaks the rule it asserts

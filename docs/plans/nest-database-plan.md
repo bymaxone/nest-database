@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 6 / 19 phases done (32%)
-**Tasks done**: 30 / 86
+**Tasks done**: 31 / 86
 **Active phase**: P6 — conformance-kit
 **Blocked**: —
 
@@ -43,7 +43,7 @@
 | P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done        | 4/4      | M    | 2026-12-12   |
 | P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done        | 4/4      | L    | 2026-12-12   |
 | P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done        | 3/3      | M    | 2026-12-12   |
-| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | 🔄 In Progress | 3/5      | L    | 2026-12-12   |
+| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | 🔄 In Progress | 4/5      | L    | 2026-12-12   |
 | P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | 📋 ToDo        | 0/6      | L    | —            |
 | P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | 📋 ToDo        | 0/4      | M    | —            |
 | P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 📋 ToDo        | 0/3      | M    | —            |

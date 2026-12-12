@@ -50,11 +50,26 @@ export const TEXT_MAX_LENGTH = 1000
 /** The `minCalls` of a slow-operation read: the library default. */
 export const MIN_CALLS = 1
 
+/** The smallest `limit` the module options accept. */
+export const LIMIT_MIN = 1
+
+/** The largest `limit` the module options accept. */
+export const LIMIT_MAX = 500
+
 /** The smallest and the largest `limit` the module options accept. */
-export const LIMIT_EXTREMES: readonly number[] = Object.freeze([1, 500])
+export const LIMIT_EXTREMES: readonly number[] = Object.freeze([LIMIT_MIN, LIMIT_MAX])
+
+/** The smallest `clientAddressLimit` the module options accept. */
+export const CLIENT_ADDRESS_LIMIT_MIN = 1
+
+/** The largest `clientAddressLimit` the module options accept. */
+export const CLIENT_ADDRESS_LIMIT_MAX = 10_000
 
 /** The smallest and the largest `clientAddressLimit` the module options accept. */
-export const CLIENT_ADDRESS_LIMIT_EXTREMES: readonly number[] = Object.freeze([1, 10_000])
+export const CLIENT_ADDRESS_LIMIT_EXTREMES: readonly number[] = Object.freeze([
+  CLIENT_ADDRESS_LIMIT_MIN,
+  CLIENT_ADDRESS_LIMIT_MAX
+])
 
 /** The smallest, a small and the largest `statementTextMaxLength` the module options accept. */
 export const TEXT_MAX_LENGTH_VALUES: readonly number[] = Object.freeze([0, 16, 10_000])
@@ -92,6 +107,19 @@ export interface ReadPlan {
  */
 export function datasetSortKey(capabilities: DatabaseCapabilities): DatasetSortKey {
   return capabilities.datasetSortKeys[0] ?? 'total_bytes'
+}
+
+/**
+ * Lists the sort keys a case exercises for datasets: every key the adapter declares.
+ *
+ * @param capabilities - The capabilities of the adapter.
+ * @returns The declared keys; the one key of the closed set a read uses by default when none is
+ *   declared.
+ */
+export function datasetSortKeys(capabilities: DatabaseCapabilities): readonly DatasetSortKey[] {
+  return capabilities.datasetSortKeys.length === 0
+    ? [datasetSortKey(capabilities)]
+    : capabilities.datasetSortKeys
 }
 
 /**
@@ -177,6 +205,18 @@ export function supportedPlans(capabilities: DatabaseCapabilities): readonly Rea
   return readPlans(capabilities).filter(
     (plan) => plan.common === null || capabilities.commonReads[plan.common]
   )
+}
+
+/**
+ * Narrows the data of a read whose capability is `true`.
+ *
+ * @param data - What a read helper returned.
+ * @returns The data.
+ * @throws AssertionError when the read was refused although the capability is `true`.
+ */
+export function answered<T>(data: T | null): T {
+  assert.notStrictEqual(data, null)
+  return data as T
 }
 
 /** What a read whose capability is `false` resolves. */

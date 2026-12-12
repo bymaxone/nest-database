@@ -12,10 +12,13 @@
  * }
  * ```
  */
+import { ADMIN_BUDGET_CASES } from './cases/admin-budget-cases'
+import { ADMIN_READ_CASES } from './cases/admin-read-cases'
 import { CAPABILITIES_CASES } from './cases/capabilities-cases'
 import { LIFECYCLE_CASES } from './cases/lifecycle-cases'
 import { OUTAGE_CASES } from './cases/outage-cases'
 import { POOL_CASES } from './cases/pool-cases'
+import { READ_ONLY_CASES } from './cases/read-only-cases'
 
 import type { AdapterConformanceCase } from './conformance-types'
 
@@ -32,5 +35,8 @@ export const ADAPTER_CONFORMANCE_CASES: readonly AdapterConformanceCase[] = Obje
   ...LIFECYCLE_CASES,
   ...POOL_CASES,
   ...OUTAGE_CASES,
-  ...CAPABILITIES_CASES
+  ...CAPABILITIES_CASES,
+  ...ADMIN_BUDGET_CASES,
+  ...ADMIN_READ_CASES,
+  ...READ_ONLY_CASES
 ])

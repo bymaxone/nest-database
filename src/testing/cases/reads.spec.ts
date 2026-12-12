@@ -14,11 +14,20 @@ import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 import { NO_COMMON_READS } from '../../../test/support/case-helpers'
 import {
   CLIENT_ADDRESS_LIMIT,
+  CLIENT_ADDRESS_LIMIT_EXTREMES,
+  CLIENT_ADDRESS_LIMIT_MAX,
+  CLIENT_ADDRESS_LIMIT_MIN,
   COMMON_READS,
+  LIMIT_EXTREMES,
+  LIMIT_MAX,
+  LIMIT_MIN,
   MIN_CALLS,
   READ_LIMIT,
   TEXT_MAX_LENGTH,
+  TEXT_MAX_LENGTH_VALUES,
+  answered,
   datasetSortKey,
+  datasetSortKeys,
   readAdminAccess,
   readDatasets,
   readPlans,
@@ -80,6 +89,23 @@ describe('reads', () => {
       expect([READ_LIMIT, CLIENT_ADDRESS_LIMIT, TEXT_MAX_LENGTH, MIN_CALLS]).toEqual([
         20, 1000, 1000, 1
       ])
+    })
+
+    /**
+     * Extremes.
+     *
+     * The smallest and the largest value each option accepts, and the values the text cap takes.
+     */
+    it('names the extremes the options accept', () => {
+      // Assert
+      expect([LIMIT_MIN, LIMIT_MAX]).toEqual([1, 500])
+      expect(LIMIT_EXTREMES).toEqual([1, 500])
+      expect([CLIENT_ADDRESS_LIMIT_MIN, CLIENT_ADDRESS_LIMIT_MAX]).toEqual([1, 10_000])
+      expect(CLIENT_ADDRESS_LIMIT_EXTREMES).toEqual([1, 10_000])
+      expect(TEXT_MAX_LENGTH_VALUES).toEqual([0, 16, 10_000])
+      for (const list of [LIMIT_EXTREMES, CLIENT_ADDRESS_LIMIT_EXTREMES, TEXT_MAX_LENGTH_VALUES]) {
+        expect(Object.isFrozen(list)).toBe(true)
+      }
     })
 
     /**
@@ -150,6 +176,58 @@ describe('reads', () => {
       // Assert
       expect(datasetSortKey(capabilities)).toBe('total_bytes')
       expect(slowOperationSortKey(capabilities)).toBe('total_time')
+    })
+  })
+
+  describe('datasetSortKeys', () => {
+    /**
+     * Declared keys.
+     *
+     * Every key the adapter declares is exercised, in the order declared.
+     */
+    it('lists every declared key', () => {
+      // Arrange
+      const capabilities = createFakeAdapter().describeCapabilities()
+
+      // Act / Assert
+      expect(datasetSortKeys(capabilities)).toEqual(['total_bytes', 'record_estimate'])
+    })
+
+    /**
+     * No declared key.
+     *
+     * One key of the closed set is used, so a read is still made.
+     */
+    it('falls back to one key of the closed set when none is declared', () => {
+      // Arrange
+      const capabilities = createFakeAdapter({
+        capabilities: { datasetSortKeys: [] }
+      }).describeCapabilities()
+
+      // Act / Assert
+      expect(datasetSortKeys(capabilities)).toEqual(['total_bytes'])
+    })
+  })
+
+  describe('answered', () => {
+    /**
+     * Data.
+     *
+     * Data of a read whose capability is `true` is handed back, falsy values included.
+     */
+    it.each([[{ a: 1 }], [0], ['']])('returns %j', (value) => {
+      // Act / Assert
+      expect(answered(value)).toBe(value)
+    })
+
+    /**
+     * Refusal.
+     *
+     * `null` stands for a read that was refused, which a declared read must not be.
+     */
+    it('fails on null', () => {
+      // Act / Assert
+      expect(() => answered(null)).toThrow(AssertionError)
     })
   })
 

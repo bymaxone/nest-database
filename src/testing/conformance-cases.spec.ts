@@ -33,7 +33,25 @@ const CATALOGUE_IDS: readonly string[] = [
   'outage.server-stopped-idle-connections',
   'outage.server-error-not-outage',
   'outage.recovers-after-restart',
-  'capabilities.static-and-prefixed'
+  'capabilities.static-and-prefixed',
+  'admin-budget.reads-with-application-pool-held',
+  'admin-budget.application-in-use-unchanged',
+  'admin-budget.admin-pool-bounded',
+  'admin-reads.capabilities-honoured',
+  'admin-reads.datasets-bounded',
+  'admin-reads.datasets-stable-order',
+  'admin-reads.sessions-include-self',
+  'admin-reads.slow-operations-recorded',
+  'admin-reads.text-within-cap',
+  'admin-reads.inline-constant-withheld',
+  'admin-reads.withheld-reason-consistent',
+  'admin-reads.session-clients-bounded',
+  'admin-reads.admin-access-shape',
+  'admin-reads.server-version-stable',
+  'admin-reads.timeout-frees-connection',
+  'admin-reads.pre-aborted-signal',
+  'read-only.reads-under-read-only-account',
+  'read-only.store-and-statistics-unchanged'
 ]
 
 /** What an id looks like: a group, a dot and a kebab-case name. */
