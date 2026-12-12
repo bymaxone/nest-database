@@ -2324,7 +2324,7 @@ and `insufficient_privilege`.
 
 `pg_stat_statements.track = none` leaves the view readable and empty; the library cannot read the
 setting without `pg_read_all_settings` and does not guess: the outcome is `ok` with no items, and
-the setup guide names the setting (§17.4).
+the setup guide names the setting (§17.2).
 
 ### 11.6 Engine-specific Sections
 
@@ -3571,7 +3571,7 @@ the contract by accident.
 | R4  | Outage classification relies on driver messages that are not a documented contract                   | MEDIUM | Exact-match constants, each with a test against the real driver in the end-to-end suite, so a driver upgrade that changes one fails CI |
 | R5  | Subclassing `pg.Pool` to time acquisition breaks on a driver change                                  | MEDIUM | The subclass overrides one documented method; an end-to-end test asserts both call forms and `pool.query` are measured                 |
 | R6  | An admin read is slow on a very large catalog and times out every time                               | MEDIUM | The server time limit bounds the cost; the read reports `database.read_timeout`; raising `readTimeoutMs` is the operator's choice      |
-| R7  | An application mounts the admin controller without a guard                                           | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated three times                |
+| R7  | An application mounts the admin controller without a guard                                           | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated                            |
 | R8  | A readiness probe on the application pool removes every instance from rotation during saturation     | MEDIUM | Q5; `isRequiredForReadiness` per connection                                                                                            |
 | R9  | Two pools per connection double the sessions a small server sees                                     | LOW    | The admin pool is lazy, keeps no idle connection and is capped at 5                                                                    |
 | R10 | 100% mutation score on SQL constants is costly (string mutants)                                      | LOW    | Each statement is asserted by text in a unit test and by behaviour end-to-end; `ignoreStatic` stays off, as in the family              |
