@@ -356,15 +356,15 @@ adapter's factory and passes the result, so a driver that is not installed is ne
 
 ### What every engine answers, and what only one does
 
-| Read                     | Neutral shape                                                                                | PostgreSQL source                              |
-| ------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Store size               | `totalBytes`, and `dataBytes` / `indexBytes` when the engine splits them                     | `pg_database_size`                             |
-| Largest **datasets**     | `namespace`, `name`, `kind`, bytes, `recordEstimate`                                         | `pg_stat_user_tables` + size functions         |
-| **Sessions** by state    | `total`, `limit`, `byState`, `waitingOnLock`, masked `byClient` groups with `hasExactCounts` | `pg_stat_activity`                             |
-| Slowest **operations**   | `id`, capped `text` proved free of constants, `calls`, `totalTimeMs`, `meanTimeMs`           | `pg_stat_statements`                           |
-| Admin access             | `isSuperuser`, `canWrite`, each `null` when not answered                                     | `pg_roles` and the privilege inquiry functions |
-| Pool figures             | `limit`, `open`, `inUse`, `idle`, `waiting` for both pools                                   | the driver's counters                          |
-| Engine-specific sections | Typed per adapter, declared by `describeCapabilities()`                                      | vacuum, buffer cache, activity, server         |
+| Read                     | Neutral shape                                                                                             | PostgreSQL source                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Store size               | `totalBytes`, and `dataBytes` / `indexBytes` when the engine splits them                                  | `pg_database_size`                             |
+| Largest **datasets**     | `namespace`, `name`, `kind`, bytes, `recordEstimate`                                                      | `pg_stat_user_tables` + size functions         |
+| **Sessions** by state    | `total`, `limit`, `byState`, `waitingOnLock`, masked `byClient` groups with `hasExactCounts`              | `pg_stat_activity`                             |
+| Slowest **operations**   | `id`, capped `text` proved free of constants, `calls`, `totalTimeMs`, `meanTimeMs`; `hasHiddenOperations` | `pg_stat_statements`                           |
+| Admin access             | `isSuperuser`, `canWrite`, each `null` when not answered                                                  | `pg_roles` and the privilege inquiry functions |
+| Pool figures             | `limit`, `open`, `inUse`, `idle`, `waiting` for both pools                                                | the driver's counters                          |
+| Engine-specific sections | Typed per adapter, declared by `describeCapabilities()`                                                   | vacuum, buffer cache, activity, server         |
 
 A **dataset** is the engine's unit of stored records (a table or a collection); an **operation** is a
 statement or a command; a **session** is a client connection as the server sees it.
@@ -417,7 +417,10 @@ An operation's `text` is `null` when it could not be returned, and `textWithheld
 | `possible_literal`   | The text is not proved free of constants (a string, a number, a comment) |
 | `sensitive_pattern`  | The text contains a built-in or an additional sensitive pattern          |
 
-A row without its text keeps its identifier and every figure.
+A row without its text keeps its identifier and every figure. When the source hides some operations
+from the admin role altogether (on PostgreSQL, other roles' statements without `pg_read_all_stats`),
+the list carries `hasHiddenOperations: true`; when nothing visible ranks and something is hidden,
+the read answers `not_available` with `insufficient_privilege`.
 
 ---
 

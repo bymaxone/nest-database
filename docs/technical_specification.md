@@ -1440,6 +1440,9 @@ export interface IDatabaseAdminReader {
    * text to cut it locally. An item's `text` is set only when the adapter has established that the
    * text it returns carries no constant (§13.4); otherwise it is `null` with
    * `textWithheldReason: 'possible_literal'`, and the item keeps its identifier and its figures.
+   * An operation the source hides from the account entirely is never dropped in silence: the
+   * adapter reports it through `hasHiddenOperations`, or resolves `not_available` /
+   * `insufficient_privilege` when nothing visible ranks.
    */
   readSlowOperations(
     params: {
@@ -1518,13 +1521,21 @@ export type SessionState = (typeof SESSION_STATES)[number]
 
 /** What an adapter returns; client addresses are still raw. */
 export interface RawSessions {
-  /** Sessions of this store, all states; of the whole server when the engine cannot tell. */
+  /**
+   * Sessions of this store, all states; of the whole server when the engine cannot tell. When the
+   * engine hides what a server process is from an account that may not inspect it, the adapter
+   * counts that process here and under `unknown` rather than drop it, so `total` may include
+   * background processes of the store the account could not tell from sessions (§11.4).
+   */
   total: number
   /** The server's ceiling for all stores and roles together, or `null` when not readable. */
   limit: number | null
   /** One entry per state in `capabilities.sessionStates`, zero included. */
   byState: readonly { state: SessionState; count: number }[]
-  /** Sessions waiting on a lock, or `null` when the engine does not report it. */
+  /**
+   * Sessions waiting on a lock, among those whose state the account can see, or `null` when the
+   * engine does not report it.
+   */
   waitingOnLock: number | null
   /**
    * Distinct raw client addresses with their session counts, most sessions first, at most
@@ -1611,6 +1622,14 @@ export interface RawSlowOperations {
   since: string | null
   /** Shapes the source dropped for lack of room since `since`, or `null` when it does not say. */
   evictions: number | null
+  /**
+   * True when the source holds operations of this store that it hides from the account entirely,
+   * identifier and text together: `items` then ranks the visible operations only, and an item's
+   * `calls` and times leave out the hidden executions of the same shape. False when the source hid
+   * nothing. `null` when the engine cannot tell. When nothing visible ranks and something is
+   * hidden, the read resolves `not_available` / `insufficient_privilege` instead (§11.5).
+   */
+  hasHiddenOperations: boolean | null
 }
 
 export interface SlowOperationSourceState {
@@ -2407,6 +2426,11 @@ export interface SlowOperationListResult {
   source: string
   since: string | null
   evictions: number | null
+  /**
+   * True when the ranking is partial because the source hid some operations from the admin
+   * account, so a dashboard can say so. As in `RawSlowOperations` (§6.5).
+   */
+  hasHiddenOperations: boolean | null
 }
 
 export interface DatabaseConnectionSummary {
@@ -2735,7 +2759,7 @@ SELECT a.state AS state,
        count(*) FILTER (WHERE a.wait_event_type = 'Lock')::text AS waiting_on_lock
   FROM pg_catalog.pg_stat_activity AS a
  WHERE a.datname = current_database()
-   AND a.backend_type = 'client backend'
+   AND (a.backend_type = 'client backend' OR a.backend_type IS NULL)
  GROUP BY a.state;
 ```
 
@@ -2770,8 +2794,9 @@ State mapping (the values of `pg_stat_activity.state` are from the documentation
 | `starting`, and any value not listed here              | `other`               |
 | `disabled`, `NULL`                                     | `unknown`             |
 
-- The read counts client backends of this database only. Background workers and sessions of other
-  databases are not the application's and are not counted.
+- The read counts the client backends of this database, and the rows of this database whose backend
+  type the server does not show (below). Sessions of other databases are not counted, and neither
+  is a background process whose type the server shows.
 - The library's own admin session is counted (it is a client backend); it is `active` while it runs
   this read.
 - `client_addr` is null when "the client is connected via a Unix socket on the server machine or
@@ -2782,9 +2807,31 @@ State mapping (the values of `pg_stat_activity.state` are from the documentation
   rows. The row beyond the limit is the cut's evidence and is dropped by the service (§13.5).
 - The `query` column of `pg_stat_activity` is **never selected**. It holds the last statement of
   each session with its literal values, not a normalised text.
-- A role without the privileges of `pg_read_all_stats` sees other roles' rows with "many columns …
-  null", `state` among them; those sessions are counted under `unknown`. The read still answers:
-  the total is right and the split is honest about what it could not see.
+- **Rows the role may not inspect.** "In rows about other sessions, many columns will be null.
+  Note, however, that the existence of a session and its general properties such as its sessions
+  user and database are visible to all users." The server's source names the columns: for a row the
+  role may not inspect, `pg_stat_get_activity` keeps `datid`, `pid`, `usesysid`,
+  `application_name`, `backend_xid` and `backend_xmin`, and sets `state`, `wait_event_type`,
+  `client_addr` and `backend_type` to `NULL`, among others (§25.3, U25). `datname` is joined from
+  `datid` by the view, so the condition on the database holds for such a row; the condition on
+  the type cannot, which is why the statement keeps a `NULL` type instead of comparing it.
+  - Such a row is counted under `unknown` (its `state` is `NULL`) and in `total`. It is not
+    counted in `waitingOnLock` (its `wait_event_type` is `NULL`) and has no address, so it is
+    absent from `byClient`.
+  - It is a session of another role, or a server process attached to this database that is not a
+    client backend: the server records no role for an autovacuum worker, so a role without
+    `pg_read_all_stats` cannot inspect one, and a parallel worker carries the role of the query it
+    serves. The read cannot tell these apart. With such a role, `unknown` and `total` therefore
+    count every row of this database the role may not inspect, background processes included,
+    and nothing more is claimed for them.
+  - A background worker whose type the server could not look up is also reported with a `NULL`
+    type although the role may inspect it; it is counted under the state the server reports for
+    it.
+  - A role with the privileges of `pg_read_all_stats` sees every row with its type: the read then
+    counts the client backends under their own states, plus any background worker of the case
+    above.
+  - The by-client statement keeps the plain comparison with `'client backend'`: a row the role may
+    not inspect has no address, so the condition `client_addr IS NOT NULL` would exclude it anyway.
 - `max_connections` is the server's ceiling for all databases and roles together, and it is
   reported as such in the JSDoc of `limit`.
 
@@ -2794,8 +2841,7 @@ State mapping (the values of `pg_stat_activity.state` are from the documentation
 
 ```sql
 SELECT e.extversion AS version,
-       quote_ident(n.nspname) AS quoted_schema,
-       pg_catalog.pg_has_role(current_user, 'pg_read_all_stats', 'USAGE') AS can_read_all
+       quote_ident(n.nspname) AS quoted_schema
   FROM pg_catalog.pg_extension AS e
   JOIN pg_catalog.pg_namespace AS n ON n.oid = e.extnamespace
  WHERE e.extname = 'pg_stat_statements';
@@ -2811,37 +2857,72 @@ catalog, already quoted by `quote_ident`; the adapter additionally requires it t
 This is the single place where statement text is completed at run time, and no caller-supplied
 value takes part in it.
 
-`pg_has_role(..., 'USAGE')` tells "whether the privileges of the role are immediately available
-without doing `SET ROLE`". A superuser satisfies it.
-
 **Step 2 — the read.** Three constants, one per sort key, each with the placeholder `{schema}`
 replaced by the quoted schema of step 1. `$1` is `limit + 1`, `$2` is `minCalls`, `$3` is
 `statementTextMaxLength + 1`.
 
 ```sql
 -- sortBy = 'total_time'
-SELECT s.queryid::text AS id,
-       left(min(s.query), $3) AS text,
-       sum(s.calls)::text AS calls,
-       sum(s.total_exec_time) AS total_time_ms,
-       sum(s.total_exec_time) / sum(s.calls) AS mean_time_ms,
-       sum(s.rows)::text AS records
-  FROM {schema}.pg_stat_statements AS s
- WHERE s.dbid = (SELECT d.datid
-                   FROM pg_catalog.pg_stat_database AS d
-                  WHERE d.datname = current_database())
-   AND s.queryid IS NOT NULL
- GROUP BY s.queryid
-HAVING sum(s.calls) >= $2
- ORDER BY sum(s.total_exec_time) DESC, s.queryid
+WITH s AS MATERIALIZED (
+  SELECT p.queryid, p.query, p.calls, p.total_exec_time, p.rows
+    FROM {schema}.pg_stat_statements AS p
+   WHERE p.dbid = (SELECT d.datid
+                     FROM pg_catalog.pg_stat_database AS d
+                    WHERE d.datname = current_database())
+)
+SELECT h.hidden_entries::text AS hidden_entries,
+       r.queryid::text AS id,
+       r.text,
+       r.calls::text AS calls,
+       r.total_time_ms,
+       r.total_time_ms / r.calls AS mean_time_ms,
+       r.records::text AS records
+  FROM (SELECT count(*) AS hidden_entries
+          FROM s
+         WHERE s.queryid IS NULL) AS h
+  LEFT JOIN (SELECT s.queryid,
+                    left(min(s.query), $3) AS text,
+                    sum(s.calls) AS calls,
+                    sum(s.total_exec_time) AS total_time_ms,
+                    sum(s.rows) AS records
+               FROM s
+              WHERE s.queryid IS NOT NULL
+              GROUP BY s.queryid
+             HAVING sum(s.calls) >= $2) AS r ON true
+ ORDER BY r.total_time_ms DESC, r.queryid
  LIMIT $1;
 ```
 
-The other two differ only in `ORDER BY`: `sum(s.total_exec_time) / sum(s.calls) DESC, s.queryid` for
-`mean_time`, and `sum(s.calls) DESC, s.queryid` for `calls`.
+The other two differ only in `ORDER BY`: `r.total_time_ms / r.calls DESC, r.queryid` for
+`mean_time`, and `r.calls DESC, r.queryid` for `calls`.
 
+- **Hidden entries.** "For security reasons, only superusers and roles with privileges of the
+  `pg_read_all_stats` role are allowed to see the SQL text and `queryid` of queries executed by
+  other users. Other users can see the statistics, however, if the view has been installed in their
+  database." The extension's source shows how: for such an entry it returns `userid`, `dbid` and
+  every counter, a `NULL` `queryid`, and the text `<insufficient privilege>` (§25.3, U1). A visible entry always has a `queryid`, so the entries
+  with `queryid IS NULL` are exactly the hidden entries of this database.
+- The statement reads the view once and answers two questions from that one reading, in one round
+  trip: the ranking of the visible shapes (`r`), and how many hidden entries exist (`h`). A `WITH`
+  query is "normally evaluated only once per execution of the parent query", and `MATERIALIZED`
+  forces "separate calculation of the WITH query" whatever the planner would choose, so the two
+  parts see the same entries. `h` is one row whatever the view holds, and the `LEFT JOIN … ON true`
+  puts it on every ranked row, so the statement returns at least one row and at most `limit + 1`.
+  When nothing ranks, the one row has `id` `NULL` and carries only `hidden_entries`; the adapter
+  returns no item for it. A ranked row is a row with an `id`. `hidden_entries` is the same on every
+  row.
+- A hidden entry cannot be grouped by shape, so it is counted and never listed, and its executions
+  are not added to any visible shape: when hidden entries exist, an item's `calls` and times count
+  the visible roles' executions only. Hidden entries are counted whatever their `calls`, because
+  their shapes are unknown and several of them could together reach `minCalls`. The outcome is
+  stated under "Failure mapping" below.
+- An account without `pg_read_all_stats` sees its own entries, and the library's own admin reads
+  are among them (the extension records them like any other top-level statement). Such an
+  account therefore usually resolves `ok` with its own statements and `hasHiddenOperations: true`,
+  not `not_available`.
 - `pg_stat_statements` has one row per (`userid`, `dbid`, `toplevel`, `queryid`). The read groups by
-  `queryid`, so the same statement run by two roles is one row with the times added.
+  `queryid`, so the same statement run by two roles the account can see is one row with the times
+  added.
 - `query` is the "text of a representative statement". For a constant whose value was ignored when
   matching queries, "the constant is replaced by a parameter symbol, such as `$1`", and "the rest of
   the query text is that of the first query that had the particular `queryid` hash value". That is
@@ -2851,16 +2932,18 @@ The other two differ only in `ORDER BY`: `sum(s.total_exec_time) / sum(s.calls) 
 - Only this database's statements are read (`dbid`). A monitoring role can see every database's; an
   operator of one application is shown that application's.
 - `left(text, n)` counts characters; the service applies the UTF-16 cap again (§10.5).
-- A text of exactly `<insufficient privilege>` is what the extension returns for another role's
-  statement when the reader lacks `pg_read_all_stats` (read in the extension's source, not in its
-  documentation — §25.3). It is returned as `text: null`, `textWithheldReason: 'server_withheld'`.
-  With `can_read_all` false and every row withheld, the outcome is `not_available`, reason
-  `insufficient_privilege`, instead of a list of rows with no text.
+- The extension marks a hidden entry's text `<insufficient privilege>` and hides its `queryid` in
+  the same branch of its source, so that text never reaches the ranking: the entry is counted in
+  `hidden_entries` instead. A ranked row whose text is exactly `<insufficient privilege>` would be
+  one whose identifier the server showed and whose text it withheld; the adapter returns it as
+  `text: null`, `textWithheldReason: 'server_withheld'`, so the marker is never presented as a
+  statement. The versions read (15 and 18) produce no such row.
 - `query` may be `NULL`: the extension "may choose to discard the query texts" when its text file
   grows too large. That is `text: null`, `textWithheldReason: 'not_recorded'`.
 - Any other text goes through the constant check below before it is returned. A text that fails it
   is `text: null`, `textWithheldReason: 'possible_literal'`. A withheld row keeps `id`, `calls`,
-  `totalTimeMs`, `meanTimeMs` and `records`: the ranking is complete whatever is hidden.
+  `totalTimeMs`, `meanTimeMs` and `records`: withholding a text never removes a row from the
+  ranking.
 - `target` is `null`: the extension does not attribute a statement to a table.
 
 **The constant check.** The documentation of the extension states that normalisation is not
@@ -2897,22 +2980,15 @@ backtracking and no regular expression. At each position:
 | `$` followed by one or more digits and then by no letter, `_` or `$`                           | A parameter symbol (`$1`, `$12`)                                         | Accepted |
 | `$` followed by anything else                                                                  | The opening of a dollar-quoted string (`$$`, `$tag$`)                    | Constant |
 | `'`, anywhere outside a quoted identifier                                                      | A string of any form: `'…'`, `E'…'`, `U&'…'`, `B'…'`, `X'…'`             | Constant |
-| A digit, or `.` followed by a digit, outside an identifier and outside a type modifier (below) | A numeric constant of any form: `42`, `3.5`, `.001`, `5e2`, `0x42f`      | Constant |
+| A digit, or `.` followed by a digit, outside an identifier and outside a parameter symbol      | A numeric constant of any form: `42`, `3.5`, `.001`, `5e2`, `0x42f`      | Constant |
 | `--` or `/*`, other than the list marker (below)                                               | A comment, whose content the check cannot vouch for                      | Constant |
 | Any other character (an operator, a parenthesis, a comma, a semicolon, a colon)                | Punctuation                                                              | Accepted |
 
 The function answers `true` at the first position marked "Constant" and `false` when it reaches the
 end of the text, except for the endings of a cut text named under "Truncation" below.
 
-Two constructs that contain digits or a comment are accepted, each recognised exactly:
+One construct that contains a comment is accepted, recognised exactly:
 
-- **A type modifier.** After one of the key words `varchar`, `char`, `character`, `varying`,
-  `bpchar`, `nchar`, `numeric`, `decimal`, `dec`, `float`, `bit`, `varbit`, `time`, `timetz`,
-  `timestamp`, `timestamptz` and `interval` (compared without regard to case), optional white
-  space, and `(`, a list made only of unsigned decimal integers, commas and white space, up to the
-  closing `)`, is a length or a precision: `varchar(255)`, `numeric(10, 2)`,
-  `timestamp(3)`. It describes a column type and holds no row value. Anything else inside the
-  parentheses makes the first digit a constant.
 - **The list marker.** Versions 18 and 19 show a list of constants of varying length as one
   parameter symbol followed by "a commented-out list indicator", for example `IN ($1 /*, ... */)`.
   The exact character sequence `/*, ... */`,
@@ -2920,6 +2996,8 @@ Two constructs that contain digits or a comment are accepted, each recognised ex
   constant: a comment can hold anything an application wrote into it, and whether the extension
   keeps the comments of the original statement in the representative text is not documented
   (§25.3, U19).
+
+No construct that contains a digit outside an identifier or a parameter symbol is accepted.
 
 What the check deliberately accepts, and why:
 
@@ -2931,19 +3009,29 @@ What the check deliberately accepts, and why:
 - **Parameter symbols**, including the ones the application itself wrote.
 
 What it deliberately rejects although it is harmless: an ordinal such as `ORDER BY 1`, a `LIMIT 10`
-the server left in place, an integer argument of a function, a comment that holds only a query tag.
-Each is a number or a text the function cannot tell from a datum, and the cost of withholding is one
-row without its text. **The check errs toward withholding**, and that direction is not configurable.
+the server left in place, an integer argument of a function, a comment that holds only a query tag,
+and a type modifier such as `varchar(255)`, `numeric(10, 2)` or `timestamp(3)`. Each is a number or
+a text the function cannot tell from a datum, and the cost of withholding is one row without its
+text. **The check errs toward withholding**, and that direction is not configurable.
+
+**A type modifier is withheld.** PostgreSQL also accepts a cast "using a function-like syntax:
+`typename ( expression )`", so a type modifier and a function-style cast are spelled the same way.
+In a text the server did not normalise, `numeric(123456789)` or `varchar(4111111111111111)` carries
+a row value in exactly the characters a modifier would use, and nothing in the text tells the two
+apart. A text that contains `varchar(255)` or `numeric(10, 2)` is therefore returned as `text: null`
+with `textWithheldReason: 'possible_literal'`, like any other text with a digit outside an
+identifier or a parameter symbol.
 
 **Truncation.** The check runs on the text the adapter returns, which the server already cut at
-`statementTextMaxLength + 1`, so its last construct may be incomplete. A cut text (`isTextTruncated`) is a Constant when it ends in a `$`, in a parameter
-symbol, inside a type modifier, or inside the list marker: the check cannot
-tell how that construct ends. Every other "Constant" verdict is reached within the first two
-characters of its construct (a quote, a digit, `.` and a digit, a `$` that opens a dollar-quoted string, a comment opener), so a constant
-cut after that point is still rejected and one cut before it shows no part of its value. A text
-cut inside a quoted identifier ends inside a name. The part of the statement past the cut is not
-returned and so cannot disclose anything. The service's own cap (§10.5) shortens the text further
-and never adds to it, so it shows only what the adapter accepted. `isTextTruncated` is reported as before.
+`statementTextMaxLength + 1`, so its last construct may be incomplete. A cut text
+(`isTextTruncated`) is a Constant when it ends in a `$`, in a parameter symbol, or inside the list
+marker: the check cannot tell how that construct ends. Every other "Constant" verdict is reached
+within the first two characters of its construct (a quote, a digit, `.` and a digit, a `$` that
+opens a dollar-quoted string, a comment opener), so a constant cut after that point is still
+rejected and one cut before it shows no part of its value. A text cut inside a quoted identifier
+ends inside a name. The part of the statement past the cut is not returned and so cannot disclose
+anything. The service's own cap (§10.5) shortens the text further and never adds to it, so it shows
+only what the adapter accepted. `isTextTruncated` is reported as before.
 
 **Step 3 — since when.** (Columns present in every supported version.)
 
@@ -2954,15 +3042,17 @@ SELECT i.stats_reset AS since, i.dealloc::text AS evictions
 
 **Failure mapping for this read.**
 
-| The server answers                                                            | Outcome                                              |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| No row in step 1                                                              | `not_available` / `source_not_installed`             |
-| SQLSTATE `55000` from the view (installed, not in `shared_preload_libraries`) | `not_available` / `source_not_loaded`                |
-| SQLSTATE `42501` (the role may not read the view)                             | `not_available` / `insufficient_privilege`           |
-| Every row's text is `<insufficient privilege>` and `can_read_all` false       | `not_available` / `insufficient_privilege`           |
-| A row's text fails the constant check                                         | `ok`; that row has `text: null` / `possible_literal` |
-| SQLSTATE `57014`                                                              | rejects → `database.read_timeout`                    |
-| Rows                                                                          | `ok`                                                 |
+| The server answers                                                            | Outcome                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No row in step 1                                                              | `not_available` / `source_not_installed`                                                                                                                       |
+| SQLSTATE `55000` from the view (installed, not in `shared_preload_libraries`) | `not_available` / `source_not_loaded`                                                                                                                          |
+| SQLSTATE `42501` (the role may not read the view)                             | `not_available` / `insufficient_privilege`                                                                                                                     |
+| No ranked row, `hidden_entries` above 0                                       | `not_available` / `insufficient_privilege`, remedy `postgres.grant_pg_monitor`: an empty list would hide that statements the account may not see were left out |
+| Ranked rows, `hidden_entries` above 0                                         | `ok`, `hasHiddenOperations: true`: the ranking and its figures cover the visible entries only                                                                  |
+| Ranked rows, `hidden_entries` 0                                               | `ok`, `hasHiddenOperations: false`                                                                                                                             |
+| No ranked row, `hidden_entries` 0                                             | `ok` with no items, `hasHiddenOperations: false`                                                                                                               |
+| A row's text fails the constant check                                         | `ok`; that row has `text: null` / `possible_literal`                                                                                                           |
+| SQLSTATE `57014`                                                              | rejects → `database.read_timeout`                                                                                                                              |
 
 `readSlowOperationSource` runs step 1 and, when a row exists, a probe of the view
 (`SELECT 1 FROM {schema}.pg_stat_statements LIMIT 1`) to tell `available` from `source_not_loaded`
@@ -3424,6 +3514,12 @@ withholds decides `textWithheldReason`:
 A row whose text is withheld keeps its identifier and every figure. Withholding removes a text, never
 a row.
 
+Rule 1 concerns a row whose identifier and figures the server shows and whose text it does not. An
+operation the server hides from the account entirely, identifier and text together, is not a row the
+library can return: it is counted, and the result says so through `hasHiddenOperations`, or the
+read resolves `not_available` / `insufficient_privilege` when nothing visible ranks (§6.5). The
+PostgreSQL source hides another role's statement in that second way (§11.5).
+
 **Rule 3 — the constant check. DECISION (D38).** A source that normalises statements is not taken
 on trust. For PostgreSQL the documentation says in so many words that a text on which normalisation
 can be applied "may be observed with constant values", and before version 16 a utility command's
@@ -3558,23 +3654,25 @@ Each case below is a testable statement. "Read" means an admin read unless state
 
 ### 14.1 The Source of Slow Operations is Absent
 
-| Case                                                 | Behaviour                                                                                                                 |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `pg_stat_statements` not created in the database     | Boot succeeds. `listSlowOperations` resolves `not_available` / `source_not_installed`, remedy `postgres.create_extension` |
-| Created, but not in `shared_preload_libraries`       | `not_available` / `source_not_loaded`, remedy `postgres.preload_library`                                                  |
-| Loaded, role lacks `pg_read_all_stats`               | `not_available` / `insufficient_privilege`, remedy `postgres.grant_pg_monitor`                                            |
-| Loaded, `pg_stat_statements.track = none`            | `ok` with no items (§11.5)                                                                                                |
-| Loaded and readable, no statement reached `minCalls` | `ok` with no items                                                                                                        |
-| Any of the above                                     | Every other read is unaffected; `describeConfig()` reports the state; nothing throws at boot                              |
+| Case                                                                                                               | Behaviour                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `pg_stat_statements` not created in the database                                                                   | Boot succeeds. `listSlowOperations` resolves `not_available` / `source_not_installed`, remedy `postgres.create_extension` |
+| Created, but not in `shared_preload_libraries`                                                                     | `not_available` / `source_not_loaded`, remedy `postgres.preload_library`                                                  |
+| Loaded, role lacks `pg_read_all_stats`, none of its own statements reaches `minCalls`, another role's are recorded | `not_available` / `insufficient_privilege`, remedy `postgres.grant_pg_monitor`                                            |
+| Loaded, role lacks `pg_read_all_stats`, some of its own statements rank, another role's are recorded               | `ok` with the role's own statements (the library's admin reads among them), `hasHiddenOperations: true` (§11.5)           |
+| Loaded, role lacks `pg_read_all_stats`, no other role's statement is recorded in this database                     | As for a role that holds it: `hasHiddenOperations: false`                                                                 |
+| Loaded, `pg_stat_statements.track = none`                                                                          | `ok` with no items, `hasHiddenOperations: false` (§11.5)                                                                  |
+| Loaded and readable, no statement reached `minCalls`, none hidden                                                  | `ok` with no items, `hasHiddenOperations: false`                                                                          |
+| Any of the above                                                                                                   | Every other read is unaffected; `describeConfig()` reports the state; nothing throws at boot                              |
 
 ### 14.2 Insufficient Privilege
 
-| Case                                                           | Behaviour                                                                                                                                                                    |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Role without `pg_read_all_stats` reads sessions                | `ok`; other roles' sessions are counted under `unknown`; `byClient` groups only what was visible                                                                             |
-| Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: `database.unavailable` is **not** used (an authentication or permission failure is not an outage); the read rejects with `database.admin_read_failed` |
-| Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit)                                                       |
-| SQLSTATE `42501` on any common read other than slow operations | `not_available` / `insufficient_privilege`                                                                                                                                   |
+| Case                                                           | Behaviour                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role without `pg_read_all_stats` reads sessions                | `ok`; every row of this database the role may not inspect (another role's session, an autovacuum worker, a parallel worker of another role) is counted under `unknown` and in `total`; `waitingOnLock` and `byClient` count only what was visible (§11.4) |
+| Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: `database.unavailable` is **not** used (an authentication or permission failure is not an outage); the read rejects with `database.admin_read_failed`                                                                              |
+| Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit)                                                                                                                                    |
+| SQLSTATE `42501` on any common read other than slow operations | `not_available` / `insufficient_privilege`                                                                                                                                                                                                                |
 
 ### 14.3 PostgreSQL Version Differences
 
@@ -3704,24 +3802,25 @@ option because it needs none.
 
 ### 14.11 Operation Text
 
-| Case                                                                          | Behaviour                                                                               |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                                |
-| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                                  |
-| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | Returned: type modifiers                                                                |
-| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                                  |
-| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                        |
-| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                        |
-| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                        |
-| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                        |
-| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                         |
-| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                       |
-| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                       |
-| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`, unless its cut ends as §11.5 rejects |
-| A text whose only constant lies beyond the cap                                | Returned, cut at the cap: what is returned holds no constant                            |
-| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character is before the cut      |
-| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`                  |
-| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                         |
+| Case                                                                          | Behaviour                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                                                                                                                                                  |
+| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                                                                                                                                                    |
+| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | `text: null`, `possible_literal`: a type modifier is spelled as a function-style cast (§11.5)                                                                                                             |
+| `SELECT numeric(123456789)`, `SELECT varchar(4111111111111111)`               | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                                                                                                                                                    |
+| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                                                                                                                                          |
+| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                                                                                                                                           |
+| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
+| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
+| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`, unless its cut ends as §11.5 rejects                                                                                                                   |
+| A text whose only constant lies beyond the cap                                | Returned, cut at the cap, `isTextTruncated: true`: what is returned holds no constant. Withheld as `possible_literal` when the cut ends in a `$`, in a parameter symbol or inside the list marker (§11.5) |
+| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character (a quote, a digit) is before the cut. A dollar-quoted string cut right after its opening `$` is withheld by the cut endings of §11.5     |
+| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`                                                                                                                                    |
+| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                                                                                                                                           |
 
 ### 14.12 The Result Cache
 
@@ -3927,25 +4026,26 @@ Consequences for the contract:
 
 **Slow operations.**
 
-| Aspect             | PostgreSQL                                                                                      | MongoDB                                                                                        | MySQL                                                                                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Source             | `pg_stat_statements` (extension)                                                                | The database profiler (`system.profile`); `$currentOp` for operations still running            | `performance_schema.events_statements_summary_by_digest`                                                                                 |
-| `isAggregated`     | `true`                                                                                          | `false`: one document per operation that crossed `slowms`                                      | `true`                                                                                                                                   |
-| `id`               | `queryid`                                                                                       | `queryShapeHash` (8.0 and later) or `planCacheShapeHash`                                       | `DIGEST`                                                                                                                                 |
-| `text`             | `query`, constants usually replaced by `$n`; the documentation says constants "may be observed" | `command`, a document **with its literal values**                                              | `DIGEST_TEXT`: "Literal values are converted to parameter markers", "Comments are removed and whitespace is adjusted", the marker is `?` |
-| Constant check     | `hasPostgresConstant` (§11.5)                                                                   | None needed: the adapter builds the shape itself and puts no value in it                       | A function for MySQL's syntax, specified with that adapter; the digest page does not say that every literal is always replaced           |
-| `calls`            | `calls`                                                                                         | `1` per document                                                                               | `COUNT_STAR`                                                                                                                             |
-| `totalTimeMs`      | `total_exec_time` (ms)                                                                          | `millis`                                                                                       | `SUM_TIMER_WAIT`, in picoseconds, divided by 10⁹                                                                                         |
-| `meanTimeMs`       | computed                                                                                        | `millis`                                                                                       | `AVG_TIMER_WAIT` / 10⁹                                                                                                                   |
-| `records`          | `rows`                                                                                          | `nreturned`                                                                                    | `SUM_ROWS_SENT` (**UNVERIFIED** on the summary table's own page; the page gives the generic `SUM_xxx` rule)                              |
-| `target`           | `null`                                                                                          | `ns` (database and collection)                                                                 | `SCHEMA_NAME`                                                                                                                            |
-| `since`            | `pg_stat_statements_info.stats_reset`                                                           | The oldest `ts` still in the capped collection                                                 | `FIRST_SEEN` of the oldest row; a truncate resets it                                                                                     |
-| `evictions`        | `pg_stat_statements_info.dealloc`                                                               | `null` (a capped collection overwrites silently)                                               | The status variable `Performance_schema_digest_lost`                                                                                     |
-| Sort keys          | `total_time`, `mean_time`, `calls`                                                              | `total_time` only (each row is one execution)                                                  | `total_time`, `mean_time`, `calls`                                                                                                       |
-| Text length limit  | None in the source; capped by the library                                                       | The document's size; capped by the library                                                     | `max_digest_length` (1024 bytes by default); a longer text ends in `...`                                                                 |
-| Server setup       | Preload the library, restart, `CREATE EXTENSION`                                                | Enable the profiler per database at run time (level 1); it is **off by default**               | None: the Performance Schema and the `statements_digest` consumer are on by default                                                      |
-| Cost               | Shared memory and a small per-statement overhead                                                | "The database profiler can degrade MongoDB performance"; a 1 MB capped collection per database | The Performance Schema's own overhead                                                                                                    |
-| Not available when | Not installed / not loaded / no privilege                                                       | Profiling level 0; the server is a `mongos` (profiling cannot be enabled there)                | `performance_schema` is `OFF` (needs a restart to enable)                                                                                |
+| Aspect                | PostgreSQL                                                                                                                                             | MongoDB                                                                                                                                    | MySQL                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source                | `pg_stat_statements` (extension)                                                                                                                       | The database profiler (`system.profile`); `$currentOp` for operations still running                                                        | `performance_schema.events_statements_summary_by_digest`                                                                                         |
+| `isAggregated`        | `true`                                                                                                                                                 | `false`: one document per operation that crossed `slowms`                                                                                  | `true`                                                                                                                                           |
+| `id`                  | `queryid`                                                                                                                                              | `queryShapeHash` (8.0 and later) or `planCacheShapeHash`                                                                                   | `DIGEST`                                                                                                                                         |
+| `text`                | `query`, constants usually replaced by `$n`; the documentation says constants "may be observed"                                                        | `command`, a document **with its literal values**                                                                                          | `DIGEST_TEXT`: "Literal values are converted to parameter markers", "Comments are removed and whitespace is adjusted", the marker is `?`         |
+| Constant check        | `hasPostgresConstant` (§11.5)                                                                                                                          | None needed: the adapter builds the shape itself and puts no value in it                                                                   | A function for MySQL's syntax, specified with that adapter; the digest page does not say that every literal is always replaced                   |
+| `calls`               | `calls`                                                                                                                                                | `1` per document                                                                                                                           | `COUNT_STAR`                                                                                                                                     |
+| `totalTimeMs`         | `total_exec_time` (ms)                                                                                                                                 | `millis`                                                                                                                                   | `SUM_TIMER_WAIT`, in picoseconds, divided by 10⁹                                                                                                 |
+| `meanTimeMs`          | computed                                                                                                                                               | `millis`                                                                                                                                   | `AVG_TIMER_WAIT` / 10⁹                                                                                                                           |
+| `records`             | `rows`                                                                                                                                                 | `nreturned`                                                                                                                                | `SUM_ROWS_SENT` (**UNVERIFIED** on the summary table's own page; the page gives the generic `SUM_xxx` rule)                                      |
+| `target`              | `null`                                                                                                                                                 | `ns` (database and collection)                                                                                                             | `SCHEMA_NAME`                                                                                                                                    |
+| `since`               | `pg_stat_statements_info.stats_reset`                                                                                                                  | The oldest `ts` still in the capped collection                                                                                             | `FIRST_SEEN` of the oldest row; a truncate resets it                                                                                             |
+| `evictions`           | `pg_stat_statements_info.dealloc`                                                                                                                      | `null` (a capped collection overwrites silently)                                                                                           | The status variable `Performance_schema_digest_lost`                                                                                             |
+| `hasHiddenOperations` | Another role's entry has a `NULL` `queryid` and the text `<insufficient privilege>` without `pg_read_all_stats`; counted in the same statement (§11.5) | `false` if reading `system.profile` is all or nothing for an account (**UNVERIFIED**); `null` until the adapter's specification settles it | `false` if the digest table shows every row to an account that may read it (**UNVERIFIED**); `null` until the adapter's specification settles it |
+| Sort keys             | `total_time`, `mean_time`, `calls`                                                                                                                     | `total_time` only (each row is one execution)                                                                                              | `total_time`, `mean_time`, `calls`                                                                                                               |
+| Text length limit     | None in the source; capped by the library                                                                                                              | The document's size; capped by the library                                                                                                 | `max_digest_length` (1024 bytes by default); a longer text ends in `...`                                                                         |
+| Server setup          | Preload the library, restart, `CREATE EXTENSION`                                                                                                       | Enable the profiler per database at run time (level 1); it is **off by default**                                                           | None: the Performance Schema and the `statements_digest` consumer are on by default                                                              |
+| Cost                  | Shared memory and a small per-statement overhead                                                                                                       | "The database profiler can degrade MongoDB performance"; a 1 MB capped collection per database                                             | The Performance Schema's own overhead                                                                                                            |
+| Not available when    | Not installed / not loaded / no privilege                                                                                                              | Profiling level 0; the server is a `mongos` (profiling cannot be enabled there)                                                            | `performance_schema` is `OFF` (needs a restart to enable)                                                                                        |
 
 Consequences for the contract:
 
@@ -3971,6 +4071,10 @@ Consequences for the contract:
   restart). One engine alone would have produced one of the two.
 - Times arrive in milliseconds, in milliseconds per document, and in picoseconds. The neutral unit
   is milliseconds as a `number`, converted by the adapter.
+- `hasHiddenOperations` exists because of PostgreSQL, whose source shows another role's statistics
+  and hides that statement's identifier and text, so a ranking can be silently partial. It is
+  nullable so that an engine that cannot tell whether its source hides operations says so instead
+  of answering `false`.
 
 **Admin access.**
 
@@ -4108,7 +4212,9 @@ and the tests are the same.
 9. **Implement `IDatabaseAdminReader`** on the admin pool: a row limit and the server-side time
    limit on every read, the `signal` honoured, every statement or command static (§10.7). Return
    client addresses raw and at most `clientAddressLimit + 1` of them; answer `readAdminAccess` from
-   the engine's own catalogs, or declare `commonReads.admin_access` `false`.
+   the engine's own catalogs, or declare `commonReads.admin_access` `false`. Never drop in silence
+   what the engine hides from the account: a session whose kind is hidden is counted under
+   `unknown`, and an operation hidden entirely sets `hasHiddenOperations` (§6.5).
 10. **Return operation text only when you have proved it free of constants** (§13.4, §15.4). Write
     the check as a pure, linear function over the returned text and whether it was cut, for the engine's syntax; treat what
     it cannot classify as a constant; withhold with `possible_literal`. Where the engine does not
@@ -4268,6 +4374,10 @@ ALTER ROLE app_monitor CONNECTION LIMIT 5;
 ```
 
 - `pg_monitor` is a member of `pg_read_all_settings`, `pg_read_all_stats` and `pg_stat_scan_tables`.
+- `pg_read_all_stats` is what lets the role see other roles' sessions and statements. Without it,
+  the session read counts every row it may not inspect under `unknown`, and the slow-operation read
+  is partial (`hasHiddenOperations: true`) or `not_available` / `insufficient_privilege` (§11.4,
+  §11.5). With it, `hasHiddenOperations` is `false`.
 - Grant nothing on the application's schemas.
 - The connection limit caps what a misconfigured dashboard can open; keep it at or above
   `admin.maxConnections` times the number of application instances.
@@ -4325,11 +4435,11 @@ For the application pool use `statementTimeoutMs`, or set it on the application'
 `not_available` carries a `remedy` code. A dashboard maps each to its own instructions; the README
 carries the English text.
 
-| Remedy code                 | Meaning                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `postgres.create_extension` | Run `CREATE EXTENSION pg_stat_statements` in this database (§17.2, step 3)   |
-| `postgres.preload_library`  | Add the library to `shared_preload_libraries` and restart (§17.2, steps 1–2) |
-| `postgres.grant_pg_monitor` | Grant `pg_monitor` to the admin role (§17.1)                                 |
+| Remedy code                 | Meaning                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `postgres.create_extension` | Run `CREATE EXTENSION pg_stat_statements` in this database (§17.2, step 3)                      |
+| `postgres.preload_library`  | Add the library to `shared_preload_libraries` and restart (§17.2, steps 1–2)                    |
+| `postgres.grant_pg_monitor` | Grant `pg_monitor` to the admin role (§17.1). The same grant clears `hasHiddenOperations: true` |
 
 ---
 
@@ -4370,12 +4480,13 @@ carries the English text.
   `$tag$…$tag$`, a lone `$`; an integer, a decimal, `.5`, an exponent, `0x`, `0o` and `0b` forms, a
   number with underscores, a negative number; `$1` and `$12` against `$1a`; an identifier ending in
   digits, an identifier containing `$`, a quoted identifier holding a quote, a digit and a doubled
-  `""`, `U&"…"`; every type key word with a valid modifier and with an invalid one
-  (`numeric(10, x)`, `left(name, 3)`); the list marker exactly, with one character changed, and
-  without a preceding parameter symbol; `--` and `/* */` comments. A second table proves the cut
-  property on texts marked as cut: one ending in a `$`, in a parameter symbol, inside a type
-  modifier, or inside the list marker is rejected, and every text rejected for
-  another construct is rejected when cut two or more characters after that construct begins.
+  `""`, `U&"…"`; type key words followed by a parenthesised list of integers (`varchar(255)`,
+  `numeric(10, 2)`, `timestamp(3)`, `bit(8)`) and function-style casts (`numeric(123456789)`,
+  `varchar(4111111111111111)`), every one of them rejected; the list marker exactly, with one
+  character changed, and without a preceding parameter symbol; `--` and `/* */` comments. A second
+  table proves the cut property on texts marked as cut: one ending in a `$`, in a parameter symbol,
+  or inside the list marker is rejected, and every text rejected for another construct is rejected
+  when cut two or more characters after that construct begins.
 - Sensitive patterns: each built-in pattern in lower, upper and mixed case; an additional pattern;
   a text one character short of a pattern; every validation rule of `additionalSensitivePatterns` on
   each side of its bound, with an assertion that the rejected entry is absent from `details`.
@@ -4388,6 +4499,10 @@ carries the English text.
   §14.13 that needs no server, with an assertion of identity where an error must pass through.
 - `PostgresAdminRole` and `AdminAccess`: every combination of the scan table of §11.7, and the three
   outcomes of `canWrite` (`true` with one `true` among `null`s, `false`, `null`).
+- The slow-operation reader, against the double: each row of the failure mapping of §11.5, with
+  `hidden_entries` 0 and above, with ranked rows and with the single row whose `id` is `NULL`; a
+  ranked row whose text is `<insufficient privilege>` (`server_withheld`).
+- The session reader, against the double: a state of `NULL` counts under `unknown` and in `total`.
 
 ### 18.3 The Secrets Test
 
@@ -4402,29 +4517,29 @@ sentinel as an additional sensitive pattern and asserts that it appears in no ou
 
 Against a real PostgreSQL container, **pinned by digest**, started by the suite (Testcontainers).
 
-| Suite                 | Proves                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                                                |
-| Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                                           |
-| Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                                               |
-| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                                                    |
-| Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                                       |
-| Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                                             |
-| Privilege             | A role without `pg_monitor`: `insufficient_privilege`; sessions counted as `unknown`                                                                                                                                                                                                                                                                                                                                                       |
-| Admin access          | One role per condition of §11.7 (a superuser, `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one table, `UPDATE` on one column) reports that member `true` and `canWrite: true`; the role of §17.1 reports every member `false`; a catalog the suite fills past the scan limit with empty schemas and no grant reports `null` |
-| Operation text        | On 15: a utility statement with a constant is in the view and is returned with `text: null` / `possible_literal`. On 19: a list of constants of varying length is returned with its marker. On both: a statement with a bound parameter is returned, and a statement with an inline constant never shows the constant. The suite reports the share of texts withheld on its workload                                                       |
-| Client addresses      | Sessions from more distinct addresses than a lowered `clientAddressLimit`: `hasExactCounts: false`; from fewer: `true`, and each count equals the sessions opened                                                                                                                                                                                                                                                                          |
-| Cache                 | Two identical reads within the lifetime produce one statement in the server's log; a read after it produces a second                                                                                                                                                                                                                                                                                                                       |
-| Automatic translation | A real NestJS application with `@bymax-one/nest-core`'s envelope: with the server stopped, a route with no `guard` answers 503 with the code `database.unavailable` inside the envelope, no `details`, and the unexpected-error sink receives the exception with the driver's error on `cause`; a route that throws its own `HttpException` is unchanged                                                                                   |
-| Read-only role        | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                                                                                                                                                                                                                                  |
-| Write refusal         | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                                                                                                                                                                                                                                |
-| Time limit            | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                                                                                                                                                                                                                          |
-| Budget                | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                                                                                                                                                                                                                    |
-| Injection             | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11                                                                                                                                                                                                     |
-| Pooler                | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                                                                                                                                                                                                                      |
-| Module                | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                                                                                                                                                                                                                            |
-| Observability         | The indicator and the metrics through the real `@bymax-one/nest-core` modules and `@prometheus-io/client`; a scrape shows every series                                                                                                                                                                                                                                                                                                     |
-| Published artifact    | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                                                                                                                                                                                                                                  |
+| Suite                 | Proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Privilege             | A role without `pg_monitor`, while a second role holds an open session on the database: that session is counted under `unknown` and in `total`, and absent from `byClient`; with `pg_monitor` the same session is counted under its own state. Slow operations, after the suite resets the statistics as a superuser and the second role runs a statement `n` times: with `minCalls` above every count of the reading role's own statements, `not_available` / `insufficient_privilege` with the remedy `postgres.grant_pg_monitor` (only hidden); with `minCalls: 1`, `ok` with the reading role's own statements and `hasHiddenOperations: true` (mixed); with `pg_monitor`, `ok`, the second role's statement ranked and `hasHiddenOperations: false` |
+| Admin access          | One role per condition of §11.7 (a superuser, `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one table, `UPDATE` on one column) reports that member `true` and `canWrite: true`; the role of §17.1 reports every member `false`; a catalog the suite fills past the scan limit with empty schemas and no grant reports `null`                                                                                                                                                                                                                                                                                                               |
+| Operation text        | On 15: a utility statement with a constant is in the view and is returned with `text: null` / `possible_literal`. On 19: a list of constants of varying length is returned with its marker. On both: a statement with a bound parameter is returned, and a statement with an inline constant never shows the constant. The suite reports the share of texts withheld on its workload                                                                                                                                                                                                                                                                                                                                                                     |
+| Client addresses      | Sessions from more distinct addresses than a lowered `clientAddressLimit`: `hasExactCounts: false`; from fewer: `true`, and each count equals the sessions opened                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Cache                 | Two identical reads within the lifetime produce one statement in the server's log; a read after it produces a second                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Automatic translation | A real NestJS application with `@bymax-one/nest-core`'s envelope: with the server stopped, a route with no `guard` answers 503 with the code `database.unavailable` inside the envelope, no `details`, and the unexpected-error sink receives the exception with the driver's error on `cause`; a route that throws its own `HttpException` is unchanged                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Read-only role        | The whole admin API as a role with `default_transaction_read_only` and no write privilege                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Write refusal         | A statement that writes, sent through the admin envelope by the test, is refused by the server with `25006`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Time limit            | A read made slow on purpose is cancelled by the server at `readTimeoutMs` and reported as `database.read_timeout`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Budget                | With the application pool fully held, admin reads still answer; with the admin pool held, the application is unaffected                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Injection             | A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string passed through every parameter are refused by validation; with statement logging on, the server's log shows only the constant texts of §11                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Pooler                | The admin reads through PgBouncer in transaction mode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Module                | `forRoot` and `forRootAsync`, two named connections, `isLazy`, the boot failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Observability         | The indicator and the metrics through the real `@bymax-one/nest-core` modules and `@prometheus-io/client`; a scrape shows every series                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Published artifact    | A dogfood smoke test installs the packed tarball in a scratch project, in ESM and in CommonJS, and resolves every subpath                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Mutation testing does not run per pull request; it runs after merge on `main` and in a weekly cold
 run, and before a release.
@@ -4608,22 +4723,22 @@ the contract by accident.
 
 ### 23.1 Risks
 
-| #   | Risk                                                                                                     | Level  | Mitigation                                                                                                                                                                                                                                                                                |
-| --- | -------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | The neutral model fits PostgreSQL and is wrong for the second engine                                     | HIGH   | The paper validation of §15 and the changes listed in §15.8; the conformance kit; the contract version for what remains                                                                                                                                                                   |
-| R2  | The library launches on NestJS 12 and Node.js 26, and an application still on NestJS 11 cannot adopt it  | MEDIUM | Decided (D21): the library follows the line `nest-core` and `nest-config` publish on; an application migrates the family together                                                                                                                                                         |
-| R3  | Statement text exposes data despite normalisation                                                        | MEDIUM | Fail-closed: the constant check withholds any text not proved clean (§11.5), then the cap, the sensitive patterns, `statementTextMaxLength: 0` and an operator-only surface (§13.4)                                                                                                       |
-| R4  | Outage classification relies on driver messages that are not a documented contract                       | MEDIUM | Exact-match constants, each with a test against the real driver in the end-to-end suite, so a driver upgrade that changes one fails CI                                                                                                                                                    |
-| R5  | Subclassing `pg.Pool` to time acquisition breaks on a driver change                                      | MEDIUM | The subclass overrides one documented method; an end-to-end test asserts both call forms and `pool.query` are measured                                                                                                                                                                    |
-| R6  | An admin read is slow on a very large catalog and times out every time                                   | MEDIUM | The server time limit bounds the cost; the read reports `database.read_timeout`; raising `readTimeoutMs` is the operator's choice                                                                                                                                                         |
-| R7  | An application mounts the admin controller without a guard                                               | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated                                                                                                                                                                               |
-| R8  | A readiness probe on the application pool removes every instance from rotation during saturation         | MEDIUM | Decided (D25); `isRequiredForReadiness` per connection                                                                                                                                                                                                                                    |
-| R11 | The constant check withholds so many texts that the slow-operation screen is of little use               | MEDIUM | The figures and the identifier are always returned; the check accepts parameter symbols and list markers (§11.5); the end-to-end suite measures the share withheld on a realistic workload, and a form found to be common and provably value-free is added to the function with its tests |
-| R12 | The interceptor does not cover database work in a guard or a middleware, and a developer assumes it does | MEDIUM | Stated in §8.5 and in the README; `guard` covers those places                                                                                                                                                                                                                             |
-| R13 | A cached result is read as live during an incident                                                       | LOW    | `isCached` and `readAt` on every result; rejections are never cached; `shouldBypassCache`; five seconds by default                                                                                                                                                                        |
-| R14 | The admin-access scan is cut on a very large catalog and reports `null`                                  | LOW    | `null` is the honest answer; the wide grants (superuser, `pg_write_all_data`, `CREATE` on the database) do not depend on the scan                                                                                                                                                         |
-| R9  | Two pools per connection double the sessions a small server sees                                         | LOW    | The admin pool is lazy, keeps no idle connection and is capped at 5                                                                                                                                                                                                                       |
-| R10 | 100% mutation score on SQL constants is costly (string mutants)                                          | LOW    | Each statement is asserted by text in a unit test and by behaviour end-to-end; `ignoreStatic` stays off, as in the family                                                                                                                                                                 |
+| #   | Risk                                                                                                     | Level  | Mitigation                                                                                                                                                                                                                                                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | The neutral model fits PostgreSQL and is wrong for the second engine                                     | HIGH   | The paper validation of §15 and the changes listed in §15.8; the conformance kit; the contract version for what remains                                                                                                                                                                                                                                                       |
+| R2  | The library launches on NestJS 12 and Node.js 26, and an application still on NestJS 11 cannot adopt it  | MEDIUM | Decided (D21): the library follows the line `nest-core` and `nest-config` publish on; an application migrates the family together                                                                                                                                                                                                                                             |
+| R3  | Statement text exposes data despite normalisation                                                        | MEDIUM | Fail-closed: the constant check withholds any text not proved clean (§11.5), then the cap, the sensitive patterns, `statementTextMaxLength: 0` and an operator-only surface (§13.4)                                                                                                                                                                                           |
+| R4  | Outage classification relies on driver messages that are not a documented contract                       | MEDIUM | Exact-match constants, each with a test against the real driver in the end-to-end suite, so a driver upgrade that changes one fails CI                                                                                                                                                                                                                                        |
+| R5  | Subclassing `pg.Pool` to time acquisition breaks on a driver change                                      | MEDIUM | The subclass overrides one documented method; an end-to-end test asserts both call forms and `pool.query` are measured                                                                                                                                                                                                                                                        |
+| R6  | An admin read is slow on a very large catalog and times out every time                                   | MEDIUM | The server time limit bounds the cost; the read reports `database.read_timeout`; raising `readTimeoutMs` is the operator's choice                                                                                                                                                                                                                                             |
+| R7  | An application mounts the admin controller without a guard                                               | MEDIUM | Outside the library by design; the README's example carries the guard and "does not authenticate" is stated                                                                                                                                                                                                                                                                   |
+| R8  | A readiness probe on the application pool removes every instance from rotation during saturation         | MEDIUM | Decided (D25); `isRequiredForReadiness` per connection                                                                                                                                                                                                                                                                                                                        |
+| R11 | The constant check withholds so many texts that the slow-operation screen is of little use               | MEDIUM | The figures and the identifier are always returned; the check accepts parameter symbols and list markers (§11.5); the end-to-end suite measures the share withheld on a realistic workload, and a form found to be common and provably value-free is added to the function with its tests; a type modifier is not one, because it is spelled as a function-style cast (§11.5) |
+| R12 | The interceptor does not cover database work in a guard or a middleware, and a developer assumes it does | MEDIUM | Stated in §8.5 and in the README; `guard` covers those places                                                                                                                                                                                                                                                                                                                 |
+| R13 | A cached result is read as live during an incident                                                       | LOW    | `isCached` and `readAt` on every result; rejections are never cached; `shouldBypassCache`; five seconds by default                                                                                                                                                                                                                                                            |
+| R14 | The admin-access scan is cut on a very large catalog and reports `null`                                  | LOW    | `null` is the honest answer; the wide grants (superuser, `pg_write_all_data`, `CREATE` on the database) do not depend on the scan                                                                                                                                                                                                                                             |
+| R9  | Two pools per connection double the sessions a small server sees                                         | LOW    | The admin pool is lazy, keeps no idle connection and is capped at 5                                                                                                                                                                                                                                                                                                           |
+| R10 | 100% mutation score on SQL constants is costly (string mutants)                                          | LOW    | Each statement is asserted by text in a unit test and by behaviour end-to-end; `ignoreStatic` stays off, as in the family                                                                                                                                                                                                                                                     |
 
 ### 23.2 Known Limitations
 
@@ -4646,8 +4761,8 @@ the contract by accident.
    and the README states the result (§25.3).
 10. **L10 — `max_connections` is the server's ceiling**, shared by every database and role; the
     library cannot know the share available to one application.
-11. **L11 — Some harmless texts are withheld.** A statement with a number or a comment the server
-    left in place is returned without its text (§11.5).
+11. **L11 — Some harmless texts are withheld.** A statement with a number, a type modifier
+    (`varchar(255)`) or a comment the server left in place is returned without its text (§11.5).
 12. **L12 — The cache is per process.** Each instance of an application keeps its own; ten instances
     behind a load balancer cost the server up to ten reads per lifetime, not one.
 13. **L13 — `canWrite: false` is not a proof.** It means none of the conditions of §11.7 holds; it
@@ -4884,32 +4999,33 @@ the slow-operation source states. All of them are stated in the body of the docu
 
 ### 25.3 Facts Not Confirmed in Official Documentation
 
-| #   | Statement in this document                                                                                                                                                                                                                                                                   | Status                                                                                                                                                                                           |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| U1  | `pg_stat_statements` returns the text `<insufficient privilege>` for a statement the role may not see                                                                                                                                                                                        | Read in the extension's source (`pg_stat_statements.c`), not on its documentation page, which only states who may see the text                                                                   |
-| U2  | The view raises SQLSTATE `55000` with "must be loaded via shared_preload_libraries" when created but not preloaded                                                                                                                                                                           | Read in the extension's source; the documentation states the requirement, not the error                                                                                                          |
-| U3  | The driver's error messages used by the classifier (§8.3)                                                                                                                                                                                                                                    | Read in the driver's source (`pg` and `pg-pool`); they are not part of its documented API                                                                                                        |
-| U4  | `pool.query` obtains its client through `connect`; the pool exposes `expiredCount`                                                                                                                                                                                                           | Read in the driver's source; the documentation lists `totalCount`, `idleCount` and `waitingCount` only                                                                                           |
-| U5  | The `release` event of the pool is emitted with `(err, client)`                                                                                                                                                                                                                              | As documented and as in the source; not used by this design                                                                                                                                      |
-| U6  | Which `pg` 8.x release introduced the `min` pool option                                                                                                                                                                                                                                      | Not established; the peer floor is the version the facts were read against                                                                                                                       |
-| U7  | `quote_ident`, `left`, `host`, the `FILTER` clause, `pg_namespace.nspname`, `current_setting('max_connections')` readable by any role, `ALTER ROLE … CONNECTION LIMIT`                                                                                                                       | Standard PostgreSQL, used from knowledge; their documentation pages were not read for this document. The end-to-end suite exercises each                                                         |
-| U8  | `compute_query_id` defaults to `auto`                                                                                                                                                                                                                                                        | The extension's page says identifiers are computed "automatically if `compute_query_id` is set to `auto` or `on`"; the default itself was not read                                               |
-| U9  | Whether partitioned parents and materialized views appear in `pg_stat_user_tables`                                                                                                                                                                                                           | Not established (L9)                                                                                                                                                                             |
-| U10 | A read cancelled by a recovery conflict on a standby reports SQLSTATE class `40`                                                                                                                                                                                                             | From knowledge; not read                                                                                                                                                                         |
-| U11 | Which PostgreSQL version introduced the `starting` session state                                                                                                                                                                                                                             | Present in the version 19 documentation; the introducing version was not checked. The mapping does not depend on it                                                                              |
-| U12 | MongoDB: a "too many connections" condition as a distinct error; the meaning of the driver's error labels; `MaxTimeMSExpired` tied to `maxTimeMS` on the option's own page; the privilege statements of individual command pages (taken from the privilege-actions and built-in-roles pages) | Marked UNVERIFIED in §15                                                                                                                                                                         |
-| U13 | MySQL: `SUM_ROWS_SENT` on the digest summary table's own page; whether the `replication_*` tables need `REPLICATION CLIENT`; the version that introduced `performance_schema.processlist`; the server error reference for 9.x (8.4 was read)                                                 | Marked UNVERIFIED in §15                                                                                                                                                                         |
-| U14 | What the privilege inquiry functions return for an OID that no longer exists (a table dropped between the scan and the call)                                                                                                                                                                 | Not stated on the functions page. Statements B and C aggregate with `bool_or`, which a `NULL` does not affect; if the server raises an error instead, the read fails and `adminAccess` is `null` |
-| U15 | That the privilege inquiry functions count a privilege held through `PUBLIC`, through role membership or through ownership, and answer `true` for a superuser                                                                                                                                | Not stated on the functions page. `isSuperuser` is read from `rolsuper` and does not depend on it; the end-to-end suite grants through each route and asserts the answer                         |
-| U16 | The versions that introduced `pg_write_server_files` and `pg_execute_server_program`                                                                                                                                                                                                         | Not checked. Statement A looks the roles up by name, so a check whose roles are all absent yields `null`                                                                                         |
-| U17 | NestJS 12: guards run before interceptors and pipes after them; a provider under `APP_INTERCEPTOR` applies to every handler whichever module declares it                                                                                                                                     | The order was read in the source of `@nestjs/core` 12.6.3 (`router-execution-context`); the NestJS documentation pages were not read for version 12. The end-to-end suite asserts both           |
-| U18 | `@prometheus-io/client`: a `Histogram` accepts observations only; `collect`, `registers`, `reset` and `inc` with a value exist on the collectors                                                                                                                                             | Read in the typings shipped with 0.16.1, not in its documentation                                                                                                                                |
-| U19 | Whether `pg_stat_statements` keeps the comments of the original statement in the representative text                                                                                                                                                                                         | Not stated. The constant check withholds a text with any comment other than the list marker, so the answer cannot cause a disclosure                                                             |
-| U20 | Whether `pg_stat_statements` replaces `TRUE`, `FALSE` and `NULL`                                                                                                                                                                                                                             | Not stated; the page says "values of literal constants". The check accepts the three key words either way                                                                                        |
-| U21 | That a version 15 server can show constants in the text of a plannable query                                                                                                                                                                                                                 | The warning is on the pages of versions 16 to 19 and absent from the version 15 page. The check is applied on every version                                                                      |
-| U22 | Which constructs a server leaves as numbers in a normalised text (an ordinal in `ORDER BY`, for instance), and how often a text is withheld for one                                                                                                                                          | Not documented. Measured by the end-to-end suite (§23, R11)                                                                                                                                      |
-| U23 | MongoDB: the access `connectionStatus` requires. MySQL: which rows of the three `information_schema` privilege tables an account sees                                                                                                                                                        | Marked UNVERIFIED in §15.4                                                                                                                                                                       |
-| U24 | `bool_or`, `coalesce`, `count(*)` over a subquery with `ORDER BY … LIMIT`, and the cast `::text` of `current_database()`                                                                                                                                                                     | Standard PostgreSQL, used from knowledge, like the items of U7. The end-to-end suite exercises each                                                                                              |
+| #   | Statement in this document                                                                                                                                                                                                                                                                                                                                                                                            | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U1  | `pg_stat_statements` returns, for another role's statement the reader may not see, a `NULL` `queryid` and the text `<insufficient privilege>` together, with `userid`, `dbid` and every counter shown, so the entries with a `NULL` `queryid` are exactly the hidden ones                                                                                                                                             | The documentation states that only superusers and roles with the privileges of `pg_read_all_stats` "are allowed to see the SQL text and `queryid` of queries executed by other users" and that others "can see the statistics". The `NULL`, the marker text and that both are set in one branch were read in the extension's source (`pg_stat_statements_internal`, `REL_15_STABLE` and `REL_18_STABLE`). The end-to-end suite asserts the outcomes (§18.4, Privilege)                                                           |
+| U2  | The view raises SQLSTATE `55000` with "must be loaded via shared_preload_libraries" when created but not preloaded                                                                                                                                                                                                                                                                                                    | Read in the extension's source; the documentation states the requirement, not the error                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| U3  | The driver's error messages used by the classifier (§8.3)                                                                                                                                                                                                                                                                                                                                                             | Read in the driver's source (`pg` and `pg-pool`); they are not part of its documented API                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| U4  | `pool.query` obtains its client through `connect`; the pool exposes `expiredCount`                                                                                                                                                                                                                                                                                                                                    | Read in the driver's source; the documentation lists `totalCount`, `idleCount` and `waitingCount` only                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| U5  | The `release` event of the pool is emitted with `(err, client)`                                                                                                                                                                                                                                                                                                                                                       | As documented and as in the source; not used by this design                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| U6  | Which `pg` 8.x release introduced the `min` pool option                                                                                                                                                                                                                                                                                                                                                               | Not established; the peer floor is the version the facts were read against                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| U7  | `quote_ident`, `left`, `host`, the `FILTER` clause, `pg_namespace.nspname`, `current_setting('max_connections')` readable by any role, `ALTER ROLE … CONNECTION LIMIT`                                                                                                                                                                                                                                                | Standard PostgreSQL, used from knowledge; their documentation pages were not read for this document. The end-to-end suite exercises each                                                                                                                                                                                                                                                                                                                                                                                         |
+| U8  | `compute_query_id` defaults to `auto`                                                                                                                                                                                                                                                                                                                                                                                 | The extension's page says identifiers are computed "automatically if `compute_query_id` is set to `auto` or `on`"; the default itself was not read                                                                                                                                                                                                                                                                                                                                                                               |
+| U9  | Whether partitioned parents and materialized views appear in `pg_stat_user_tables`                                                                                                                                                                                                                                                                                                                                    | Not established (L9)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| U10 | A read cancelled by a recovery conflict on a standby reports SQLSTATE class `40`                                                                                                                                                                                                                                                                                                                                      | From knowledge; not read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| U11 | Which PostgreSQL version introduced the `starting` session state                                                                                                                                                                                                                                                                                                                                                      | Present in the version 19 documentation; the introducing version was not checked. The mapping does not depend on it                                                                                                                                                                                                                                                                                                                                                                                                              |
+| U12 | MongoDB: a "too many connections" condition as a distinct error; the meaning of the driver's error labels; `MaxTimeMSExpired` tied to `maxTimeMS` on the option's own page; the privilege statements of individual command pages (taken from the privilege-actions and built-in-roles pages); whether `system.profile` shows every document to an account that may read it                                            | Marked UNVERIFIED in §15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| U13 | MySQL: `SUM_ROWS_SENT` on the digest summary table's own page; whether the `replication_*` tables need `REPLICATION CLIENT`; the version that introduced `performance_schema.processlist`; the server error reference for 9.x (8.4 was read); whether the digest summary table shows every row to an account that may read it                                                                                         | Marked UNVERIFIED in §15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| U14 | What the privilege inquiry functions return for an OID that no longer exists (a table dropped between the scan and the call)                                                                                                                                                                                                                                                                                          | Not stated on the functions page. Statements B and C aggregate with `bool_or`, which a `NULL` does not affect; if the server raises an error instead, the read fails and `adminAccess` is `null`                                                                                                                                                                                                                                                                                                                                 |
+| U15 | That the privilege inquiry functions count a privilege held through `PUBLIC`, through role membership or through ownership, and answer `true` for a superuser                                                                                                                                                                                                                                                         | Not stated on the functions page. `isSuperuser` is read from `rolsuper` and does not depend on it; the end-to-end suite grants through each route and asserts the answer                                                                                                                                                                                                                                                                                                                                                         |
+| U16 | The versions that introduced `pg_write_server_files` and `pg_execute_server_program`                                                                                                                                                                                                                                                                                                                                  | Not checked. Statement A looks the roles up by name, so a check whose roles are all absent yields `null`                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| U17 | NestJS 12: guards run before interceptors and pipes after them; a provider under `APP_INTERCEPTOR` applies to every handler whichever module declares it                                                                                                                                                                                                                                                              | The order was read in the source of `@nestjs/core` 12.6.3 (`router-execution-context`); the NestJS documentation pages were not read for version 12. The end-to-end suite asserts both                                                                                                                                                                                                                                                                                                                                           |
+| U18 | `@prometheus-io/client`: a `Histogram` accepts observations only; `collect`, `registers`, `reset` and `inc` with a value exist on the collectors                                                                                                                                                                                                                                                                      | Read in the typings shipped with 0.16.1, not in its documentation                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| U19 | Whether `pg_stat_statements` keeps the comments of the original statement in the representative text                                                                                                                                                                                                                                                                                                                  | Not stated. The constant check withholds a text with any comment other than the list marker, so the answer cannot cause a disclosure                                                                                                                                                                                                                                                                                                                                                                                             |
+| U20 | Whether `pg_stat_statements` replaces `TRUE`, `FALSE` and `NULL`                                                                                                                                                                                                                                                                                                                                                      | Not stated; the page says "values of literal constants". The check accepts the three key words either way                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| U21 | That a version 15 server can show constants in the text of a plannable query                                                                                                                                                                                                                                                                                                                                          | The warning is on the pages of versions 16 to 19 and absent from the version 15 page. The check is applied on every version                                                                                                                                                                                                                                                                                                                                                                                                      |
+| U22 | Which constructs a server leaves as numbers in a normalised text (an ordinal in `ORDER BY`, a type modifier such as `varchar(255)`), and how often a text is withheld for one                                                                                                                                                                                                                                         | Not documented. Measured by the end-to-end suite (§23, R11)                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| U23 | MongoDB: the access `connectionStatus` requires. MySQL: which rows of the three `information_schema` privilege tables an account sees                                                                                                                                                                                                                                                                                 | Marked UNVERIFIED in §15.4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| U24 | `bool_or`, `coalesce`, `count(*)` over a subquery with `ORDER BY … LIMIT`, the cast `::text` of `current_database()`, and `LEFT JOIN … ON true` with an `ORDER BY … LIMIT` over the joined rows                                                                                                                                                                                                                       | Standard PostgreSQL, used from knowledge, like the items of U7. The end-to-end suite exercises each                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| U25 | For a row of `pg_stat_activity` the reader may not inspect, the server keeps `datid` (so `datname`), `pid`, `usesysid` and `application_name`, and sets `state`, `wait_event_type`, `client_addr` and `backend_type` to `NULL`; an autovacuum worker records no role, so a reader without `pg_read_all_stats` cannot inspect it; a background worker whose type the server cannot look up has a `NULL` `backend_type` | The documentation states that "many columns will be null" and that "the existence of a session and its general properties such as its sessions user and database are visible to all users"; it does not list the columns. The columns were read in the server's source (`pg_stat_get_activity` in `pgstatfuncs.c`, the view in `system_views.sql`, `pgstat_bestart` (15) and `pgstat_bestart_final` (18) in `backend_status.c`, `REL_15_STABLE` and `REL_18_STABLE`). The end-to-end suite asserts the counts (§18.4, Privilege) |
 
 Every item above that the first version depends on has an end-to-end
 test in §18.4 that would fail if the statement were false.
@@ -4971,6 +5087,9 @@ test in §18.4 that would fail if the statement were false.
 - [ ] No pattern reaches a statement, a bind parameter or the server's log
 - [ ] `hasPostgresConstant` gives the verdict of §11.5 for every construct of its table and satisfies the cut property; every case of §14.11 behaves as stated
 - [ ] A text with a constant is returned as `text: null` with `possible_literal`, and its row keeps `id` and every figure; on PostgreSQL 15 a recorded utility statement with a constant is withheld
+- [ ] The session read keeps the rows whose backend type is `NULL`: under a role without `pg_read_all_stats`, another role's session is counted under `unknown` and in `total`
+- [ ] `listSlowOperations` resolves `not_available` / `insufficient_privilege` when nothing visible ranks and the source hides another role's statements, `ok` with `hasHiddenOperations: true` when some rank and some are hidden, and `hasHiddenOperations: false` when nothing is hidden; the slow-operation statement is one round trip
+- [ ] A text with a type modifier (`varchar(255)`, `numeric(10, 2)`) or a function-style cast is returned as `text: null` with `possible_literal`
 - [ ] Every client address in a result is masked; masking precedes grouping
 - [ ] The session read takes at most `clientAddressLimit + 1` addresses in one statement; `hasExactCounts` and `isTruncated` are set as in §13.5, and with `hasExactCounts: true` a count is exact for the sessions whose address the admin account can see
 - [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries the eight members
@@ -5093,6 +5212,12 @@ test in §18.4 that would fail if the statement were false.
 - `pg_extension` — <https://www.postgresql.org/docs/current/catalog-pg-extension.html>
 - Versioning policy — <https://www.postgresql.org/support/versioning/>
 - `pg_stat_statements.c` (source) — <https://github.com/postgres/postgres/blob/REL_18_STABLE/contrib/pg_stat_statements/pg_stat_statements.c>
+- Value expressions (the function-like cast syntax) — <https://www.postgresql.org/docs/current/sql-expressions.html#SQL-SYNTAX-TYPE-CASTS>
+- `WITH` queries (evaluation once, `MATERIALIZED`) — <https://www.postgresql.org/docs/current/queries-with.html>
+- `pg_stat_statements_internal` hides `queryid` and text together (source) — <https://github.com/postgres/postgres/blob/REL_18_STABLE/contrib/pg_stat_statements/pg_stat_statements.c#L1821-L1872>, <https://github.com/postgres/postgres/blob/REL_15_STABLE/contrib/pg_stat_statements/pg_stat_statements.c>
+- `pg_stat_get_activity`, the columns a reader without privilege sees (source) — <https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/utils/adt/pgstatfuncs.c#L361-L676>, <https://github.com/postgres/postgres/blob/REL_15_STABLE/src/backend/utils/adt/pgstatfuncs.c>
+- The `pg_stat_activity` view definition (source) — <https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/catalog/system_views.sql>
+- Which processes record a role (`pgstat_bestart_final`, source) — <https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/utils/activity/backend_status.c>
 
 **node-postgres**
 

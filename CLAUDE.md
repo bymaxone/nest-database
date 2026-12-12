@@ -48,7 +48,7 @@
 - Injection tokens: `Symbol()` — never strings (`BYMAX_DATABASE_*`).
 - `@Inject(TOKEN)` must be explicit on every provider (the build strips decorator metadata — implicit DI breaks in the published package).
 - Dynamic module via `ConfigurableModuleBuilder` — `forRoot()` and `forRootAsync()`. Global by default through `setExtras`.
-- Outage translation is automatic: the core binds `DatabaseOutageInterceptor` under `APP_INTERCEPTOR`. It rethrows and never renders; the library ships no exception filter.
+- Outage translation is automatic for route handlers: the core binds its interceptor under `APP_INTERCEPTOR`. It rethrows and never renders a response; the library ships no exception filter. `guard()` covers code outside interceptors.
 - No `Scope.REQUEST`. Pools are built while the module's providers are constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
 - A subpath imports the core by **package specifier** (`@bymax-one/nest-database`), never relatively, so the published bundles share one copy of the classes and tokens.
 
