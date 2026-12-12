@@ -499,7 +499,7 @@ export list of `./shared`.
 - [x] A type test imports every type name from `@bymax-one/nest-database/shared`.
 - [x] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
       within its budget, and `pnpm check:core-driver-free` passes.
-- [x] `pnpm mutation` on `src/shared/` reports a 100% score.
+- [x] `pnpm mutation` on `src/shared/` passes the 100% break threshold.
 
 #### Files to create / modify
 
@@ -593,7 +593,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-- 1.1 ✅ 2026-12-12 — the ten closed sets, their union types and the two name types, frozen and pinned by tests
-- 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the thirteen frozen codes of the specification
+- 1.1 ✅ 2026-12-12 — the closed sets, their union types and the two name types, frozen and pinned by tests
+- 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the frozen codes of the specification
 - 1.3 ✅ 2026-12-12 — the pool, tally, capability, read-model, pool-option, adapter-description and admin-result types as type-only modules, with type tests
-- 1.4 ✅ 2026-12-12 — the ./shared entry publishes its eleven constants and 45 types, with an import-free proof and export-surface tests; `pnpm mutation` passes the break threshold with no mutant generated, because the sources are literals only
+- 1.4 ✅ 2026-12-12 — the ./shared entry publishes its constants and types, with an import-free proof and export-surface tests; `pnpm mutation` passes the break threshold with no mutant generated, because the sources are literals only
