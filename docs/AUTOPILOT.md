@@ -103,16 +103,17 @@ grep -rnE "from '(pg|pg-[a-z-]+|mongodb|mysql2)'|require\('(pg|mongodb|mysql2)'\
 # nest-core and the metrics client only under ./observability; rxjs only in the outage interceptor.
 grep -rnE "from '(@bymax-one/nest-core|@prometheus-io/client)" src --include='*.ts' | grep -v '^src/observability/'
 grep -rnE "from 'rxjs" src --include='*.ts' | grep -v '^src/server/outage/'
-# No suppression directive anywhere in source, scripts or tests.
-grep -rnE '@ts-ignore|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore' src scripts test --include='*.ts' --include='*.mjs'
+# No suppression directive in source or tests. `pnpm check:hygiene` covers `scripts`, where the
+# gate's own scanner, tests and fixtures hold these strings by design.
+grep -rnE '@ts-ignore|@ts-expect-error|eslint-disable|istanbul ignore|c8 ignore' src test --include='*.ts' --include='*.mjs'
 # No explicit any.
 grep -rnE ':\s*any(\[\])?\s*[,;)=>|]|<any>|\bas any\b' src --include='*.ts'
 # No environment read and no request scope in library source.
 grep -rnE 'process\.env|Scope\.REQUEST' src --include='*.ts'
 # A subpath imports the core by package specifier, never relatively.
 grep -rnE "from '(\.\./)+server" src/admin src/observability src/postgres src/testing --include='*.ts'
-# No placeholder files.
-find . -name .gitkeep -not -path './node_modules/*'
+# No placeholder files outside installed packages, the hygiene gate's fixtures and agent worktrees.
+find . -name .gitkeep -not -path '*/node_modules/*' -not -path './scripts/__fixtures__/*' -not -path './.claude/*'
 # Comments are timeless: no phase or task numbers in source.
 grep -rnE '//.*\b([Pp]hase|[Tt]ask) ?[0-9]|\*.*\b([Pp]hase|[Tt]ask) ?[0-9]' src --include='*.ts'
 ```
