@@ -10,22 +10,15 @@
 export const MAX_CAUSE_CHAIN_LINKS = 8
 
 /**
- * Tells whether a value can carry a `cause`.
- *
- * @param value - Any value.
- * @returns `true` for an object or a function; every other value ends a walk after itself.
- */
-function isLinked(value: unknown): value is object {
-  return (typeof value === 'object' && value !== null) || typeof value === 'function'
-}
-
-/**
  * Reads the `cause` of a value without ever throwing.
  *
- * @param value - An object or a function.
+ * A primitive has no `cause` of its own, and `null` and `undefined` cannot be read at all: each
+ * answers `undefined`, which ends the walk after the value itself.
+ *
+ * @param value - Any value.
  * @returns The `cause`, or `undefined` when there is none or reading it threw.
  */
-function readCause(value: object): unknown {
+function readCause(value: unknown): unknown {
   try {
     return (value as { cause?: unknown }).cause
   } catch {
@@ -50,9 +43,6 @@ export function walkCauseChain(error: unknown): readonly unknown[] {
   while (links.length < MAX_CAUSE_CHAIN_LINKS && !visited.has(current)) {
     links.push(current)
     visited.add(current)
-    if (!isLinked(current)) {
-      break
-    }
     const cause = readCause(current)
     if (cause === undefined || cause === null) {
       break
