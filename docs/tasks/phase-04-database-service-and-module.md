@@ -173,9 +173,12 @@ DELIVERABLES
      is guarded the same way, although the contract forbids it to throw (§6.7 rule 7).
    - `toUnavailableException(error, connection, emit)`: step 1 of §8.2 (a `DatabaseException`
      returns itself when its code is `database.unavailable`, else `null`), else steps 2 to 5. When
-     a reason is found, build
-     `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection: name, reason }, undefined, { cause: error })`
-     and emit `unavailable` with `{ connection: name, engine, reason, error }`.
+     a reason is found, return `buildUnavailable(reason, error, connection, emit)`.
+   - `buildUnavailable(reason, error, connection, emit)`: build
+     `new DatabaseException(DATABASE_ERROR_CODES.UNAVAILABLE, { connection: name, reason }, undefined, { cause: error })`,
+     emit `unavailable` once with `{ connection: name, engine, reason, error }`, and return the
+     exception. It asks no classifier: it is for a caller that already knows the reason, such as
+     the service's own ping deadline (task 4.2), whose error no adapter recognises.
    - `translateAcrossConnections(error, connections, emit)`: step 1, then steps 2 to 5 for each
      registered connection in declaration order; collect the connections that found a reason. One
      → the exception names it. Several → the first reason found, `details` is `{ reason }` only,
@@ -287,7 +290,7 @@ CURRENT PHASE: 4 (database-service-and-module) — Task 4.2 of 4 (MIDDLE of this
 
 PRECONDITIONS
 - Task 4.1 is ✅ Done: `src/server/outage/classify.ts` exports `toUnavailableException`,
-  `translateAcrossConnections` and `findOutageReason`; the registry's boot ping uses them.
+  `buildUnavailable`, `translateAcrossConnections` and `findOutageReason`; the registry's boot ping uses them.
 - The registry (task 3.4, `src/server/connection/`), the tally and observer (task 3.3,
   `src/server/tally/`), the resolved options (task 3.1, `src/server/config/`) and the event hook
   wrapper (task 3.2) exist. Read each before writing code; find their internal injection tokens
@@ -330,9 +333,10 @@ DELIVERABLES
      calling the adapter. Otherwise build one `AbortController`, combine it with the caller's signal,
      start a `setTimeout(timeoutMs)` that aborts it, and call
      `adapter.ping({ timeoutMs, signal })`. Outcomes: resolve → resolve; the caller aborted → reject
-     with the caller's `signal.reason`; the deadline passed first → reject with the outage
-     exception built by `toUnavailableException` from a `DOMException('…', 'TimeoutError')` with
-     `reason: 'timeout'` (one `unavailable` event); the adapter rejected → `toUnavailableException`:
+     with the caller's `signal.reason`; the deadline passed first → reject with
+     `buildUnavailable('timeout', new DOMException('…', 'TimeoutError'), connection, emit)` (one
+     `unavailable` event), built directly and never through the classifiers: the deadline is the
+     service's own, and neither the adapter nor a connection's classifiers recognise that error; the adapter rejected → `toUnavailableException`:
      an outage rejects with the built exception, a `DatabaseException` (for example
      `database.not_ready`) passes through by identity, any other error passes through by identity
      (an authentication failure is not an outage, D13). Clear the timer and remove listeners in a
@@ -368,7 +372,9 @@ DELIVERABLES
    default and a named connection; every error code each method may throw; the not-ready states of
    §6.6 before open and after shutdown began; `ping` on each side of 100 and 60000, a non-integer,
    an unknown property, a pre-aborted signal (adapter not called), a caller abort mid-ping, the
-   deadline (Jest fake timers; assert `jest.getTimerCount()` is 0 afterwards), an outage
+   deadline on a fake adapter whose `classifyError` answers `null` for every error (Jest fake
+   timers; `database.unavailable` with `reason: 'timeout'`, one event; assert
+   `jest.getTimerCount()` is 0 afterwards), an outage
    rejection (code, `cause` identity, one event), a `database.not_ready` and a non-outage
    rejection (identity); `isHealthy` on each path; `guard` resolving, failing with an outage,
    failing with a non-outage (identity, `toBe`), the unknown name (work not called), work called

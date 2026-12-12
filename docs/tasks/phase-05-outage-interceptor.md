@@ -132,9 +132,11 @@ DELIVERABLES
    }
    ```
 
-   `intercept` returns `next.handle().pipe(catchError((error: unknown) => throwError(() => decide(error))))`
-   where `decide`: a `DatabaseException` → the same object; any other `HttpException` → the same
-   object, without reading its `cause`; otherwise `this.database.translateOutage(error) ?? error`.
+   `intercept` returns
+   `defer(() => next.handle()).pipe(catchError((error: unknown) => throwError(() => decide(error))))`,
+   so a handler that throws synchronously inside `handle()` is caught by the same `catchError` as
+   one whose stream errors; `decide`: a `DatabaseException` → the same object; any other
+   `HttpException` → the same object, without reading its `cause`; otherwise `this.database.translateOutage(error) ?? error`.
    `context` is not inspected. Import `DatabaseService` by relative path inside the core (this file
    is part of `.`). Copy the JSDoc of §8.5 onto the class and the method, and add a class-level
    paragraph saying what it does not reach (middleware, guards, non-request work: use `guard`).
