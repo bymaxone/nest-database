@@ -14,6 +14,7 @@ import { readPlans, readSessions } from './reads'
 import {
   assertDatabaseError,
   attempt,
+  closeEach,
   closeQuietly,
   openRecorded,
   readContext,
@@ -99,8 +100,7 @@ const OPEN_OPENS_NO_SOCKET = defineCase(
       await adapter.ping(readContext())
       assertSessionsGrew(before, await sessionTotal(observer))
     } finally {
-      await closeQuietly(adapter)
-      await closeQuietly(observer)
+      await closeEach(adapter, observer)
     }
   }
 )
@@ -128,8 +128,7 @@ const CLOSE_IDLE_GRACEFUL = defineCase(
       }
       assert.strictEqual(await sessionTotal(observer), before)
     } finally {
-      await closeQuietly(adapter)
-      await closeQuietly(observer)
+      await closeEach(adapter, observer)
     }
   }
 )
@@ -168,8 +167,7 @@ const CLOSE_IDEMPOTENT = defineCase(
       assert.strictEqual(adapter.close({ deadlineMs: SHORT_DEADLINE_MS }), first)
       await closeQuietly(unopened)
     } finally {
-      await closeQuietly(adapter)
-      await closeQuietly(unopened)
+      await closeEach(adapter, unopened)
     }
   }
 )

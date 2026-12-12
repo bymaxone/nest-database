@@ -12,7 +12,15 @@ import { DatabaseException } from '@bymax-one/nest-database'
 
 import { defineCase, defineGroup } from './define'
 import { readPlans } from './reads'
-import { attempt, closeQuietly, openRecorded, readContext, settle, type Settled } from './support'
+import {
+  attempt,
+  closeEach,
+  closeQuietly,
+  openRecorded,
+  readContext,
+  settle,
+  type Settled
+} from './support'
 
 import type { Recording } from './support'
 import type { IDatabaseAdapter } from '@bymax-one/nest-database'
@@ -91,12 +99,17 @@ class Output {
   /**
    * Asserts that no secret is in any collected text.
    *
+   * The texts are JSON, which writes a quote, a backslash and a control character as an escape
+   * sequence, so each secret is searched for in that form: it is the raw secret when nothing in it
+   * needs an escape.
+   *
    * @param secrets - Every secret the harness configured.
    */
   assertNone(secrets: readonly string[]): void {
     for (const secret of secrets) {
+      const written = JSON.stringify(secret).slice(1, -1)
       for (const text of this.texts) {
-        assert.ok(!text.includes(secret))
+        assert.ok(!text.includes(written))
       }
     }
   }
@@ -149,8 +162,7 @@ const NONE_IN_ANY_OUTPUT = defineCase(
       output.addRecording(unreachableRecording)
       output.assertNone(harness.secrets)
     } finally {
-      await closeQuietly(adapter)
-      await closeQuietly(unreachable)
+      await closeEach(adapter, unreachable)
     }
   }
 )

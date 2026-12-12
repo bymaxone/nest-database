@@ -12,7 +12,12 @@ import { AssertionError } from 'node:assert'
 
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
-import { readerPatchFor, resolvingPatch, runCase } from '../../../test/support/case-helpers'
+import {
+  readerPatchFor,
+  rejectingCloseAt,
+  resolvingPatch,
+  runCase
+} from '../../../test/support/case-helpers'
 import { SCRIPTED_SECRETS } from '../../../test/support/scripted-harness'
 import { SECRETS_CASES } from './secrets-cases'
 
@@ -193,6 +198,32 @@ describe('SECRETS_CASES', () => {
 
       // Assert
       expect(error).toBeInstanceOf(AssertionError)
+    })
+
+    /**
+     * A secret JSON writes as an escape.
+     *
+     * The collected text is JSON, which writes a newline, a double quote and a backslash as escape
+     * sequences; a secret holding one is still found, and one that leaks nothing still passes.
+     */
+    it.each([
+      ['a newline', '-----BEGIN KEY-----\nabc\n-----END KEY-----'],
+      ['a double quote', 'pass"word'],
+      ['a backslash', 'pass\\word'],
+      ['a tab', 'pass\tword']
+    ])('finds a secret holding %s', async (_label, secret) => {
+      // Arrange
+      const leaking: NonNullable<ScriptedOptions['patch']> = (base) => ({
+        describe: () => Object.assign({}, base.describe(), { leaked: secret })
+      })
+
+      // Act
+      const leaked = await run({ patch: leaking }, [SECRET, secret])
+      const clean = await run({}, [SECRET, secret])
+
+      // Assert
+      expect(leaked).toBeInstanceOf(AssertionError)
+      expect(clean).toBeUndefined()
     })
 
     /**
@@ -564,5 +595,21 @@ describe('SECRETS_CASES', () => {
       expect(error).toBeInstanceOf(AssertionError)
       expect(new Set(closed).size).toBe(2)
     })
+
+    /**
+     * A close that rejects.
+     *
+     * When the close of one adapter rejects, the other is still closed.
+     */
+    it.each([0, 1])(
+      'closes the other adapter when the close of adapter %i rejects',
+      async (position) => {
+        // Act
+        const error = await run({ patch: rejectingCloseAt(position) })
+
+        // Assert
+        expect(error).toEqual(new Error('broken close'))
+      }
+    )
   })
 })

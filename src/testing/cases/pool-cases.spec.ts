@@ -8,7 +8,7 @@
  */
 import { AssertionError } from 'node:assert'
 
-import { failureOf, findCase, runCase } from '../../../test/support/case-helpers'
+import { failureOf, findCase, rejectingCloseAt, runCase } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { SimulatedDriverError } from '../../../test/support/simulated-server'
 import { POOL_CASES } from './pool-cases'
@@ -363,6 +363,22 @@ describe('POOL_CASES', () => {
       // Act / Assert
       expect(await run(id)).toBeUndefined()
     })
+
+    /**
+     * A close that rejects.
+     *
+     * When the close of one adapter rejects, the other adapter of the case is still closed.
+     */
+    it.each([0, 1])(
+      'closes the other adapter when the close of adapter %i rejects',
+      async (position) => {
+        // Act
+        const error = await run(id, { patch: rejectingCloseAt(position) })
+
+        // Assert
+        expect(error).toEqual(new Error('broken close'))
+      }
+    )
 
     /**
      * Only the application pool is counted.

@@ -198,3 +198,28 @@ export function resolvingPatch(
 ): (base: IDatabaseAdapter, kind: AdapterKind) => Partial<IDatabaseAdapter> {
   return readerPatchFor(kinds, () => ({ [method]: (): Promise<unknown> => Promise.resolve(value) }))
 }
+
+/**
+ * Builds a patch under which the adapter built at one position closes its server side and then
+ * rejects, as a non-conformant `close` does.
+ *
+ * @param position - The zero-based position, in build order, of the adapter whose `close` rejects.
+ * @returns A patch for `createScriptedHarness`; use one patch for one run.
+ */
+export function rejectingCloseAt(
+  position: number
+): (base: IDatabaseAdapter) => Partial<IDatabaseAdapter> {
+  let built = 0
+  return (base) => {
+    const isRejecting = built === position
+    built += 1
+    return isRejecting
+      ? {
+          close: async (options): Promise<DatabaseCloseResult> => {
+            await base.close(options)
+            throw new Error('broken close')
+          }
+        }
+      : {}
+  }
+}

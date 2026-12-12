@@ -16,7 +16,8 @@ import {
   failureOf,
   runCase,
   findCase,
-  readerPatch
+  readerPatch,
+  rejectingCloseAt
 } from '../../../test/support/case-helpers'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { LIFECYCLE_CASES } from './lifecycle-cases'
@@ -102,6 +103,29 @@ describe('LIFECYCLE_CASES', () => {
       'lifecycle.reads-after-close-rejected'
     ])
     expect(Object.isFrozen(LIFECYCLE_CASES)).toBe(true)
+  })
+
+  describe('every adapter a case opened', () => {
+    /**
+     * A close that rejects.
+     *
+     * When the close of one adapter rejects, the other adapter of the case is still closed. The
+     * idempotence case calls `close` of its first adapter without awaiting it, so only its second
+     * adapter, the one never opened, is made to reject there.
+     */
+    it.each([
+      ['lifecycle.open-opens-no-socket', [0, 1]],
+      ['lifecycle.close-idle-graceful', [0, 1]],
+      ['lifecycle.close-idempotent', [1]]
+    ] as const)('is closed in %s when the other close rejects', async (id, positions) => {
+      for (const position of positions) {
+        // Act
+        const error = await run(id, { patch: rejectingCloseAt(position) })
+
+        // Assert
+        expect(error).toEqual(new Error('broken close'))
+      }
+    })
   })
 
   describe('lifecycle.handle-before-open', () => {

@@ -12,6 +12,7 @@ import { validatePoolOptions } from '@bymax-one/nest-database'
 import { defineCase, defineGroup } from './define'
 import {
   classifyChain,
+  closeEach,
   closeQuietly,
   openRecorded,
   readContext,
@@ -162,8 +163,7 @@ const ACQUIRE_OBSERVED = defineCase(
       }
       assert.strictEqual(applicationAcquires[0]?.outcome, 'acquired')
     } finally {
-      await closeQuietly(adapter)
-      await closeQuietly(exhausted)
+      await closeEach(adapter, exhausted)
     }
   }
 )

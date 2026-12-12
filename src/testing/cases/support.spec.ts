@@ -21,6 +21,7 @@ import {
   assertDatabaseError,
   attempt,
   classifyChain,
+  closeEach,
   closeQuietly,
   openRecorded,
   poll,
@@ -573,6 +574,83 @@ describe('support helpers', () => {
 
       // Act / Assert
       await expect(closeQuietly(adapter)).rejects.toThrow('broken')
+    })
+  })
+
+  describe('closeEach', () => {
+    /**
+     * All close.
+     *
+     * Every adapter is asked to close and the call resolves when all of them did.
+     */
+    it('closes every adapter and resolves when all close', async () => {
+      // Arrange
+      const closes = [0, 1, 2].map(() =>
+        jest.fn(() => Promise.resolve({ isGraceful: true, destroyedConnections: 0 }))
+      )
+      const adapters = closes.map((close) => ({ ...createFakeAdapter(), close }))
+
+      // Act
+      await closeEach(...adapters)
+
+      // Assert
+      for (const close of closes) {
+        expect(close).toHaveBeenCalledTimes(1)
+        expect(close).toHaveBeenCalledWith({ deadlineMs: CLOSE_DEADLINE_MS })
+      }
+    })
+
+    /**
+     * One failure.
+     *
+     * An adapter whose close rejects does not keep the others open.
+     */
+    it('closes every adapter when the first close rejects', async () => {
+      // Arrange
+      const close = jest.fn(() => Promise.resolve({ isGraceful: true, destroyedConnections: 0 }))
+      const failing = {
+        ...createFakeAdapter(),
+        close: (): Promise<never> => Promise.reject(new Error('first'))
+      }
+      const other = { ...createFakeAdapter(), close }
+
+      // Act
+      const outcome = await settle(closeEach(failing, other))
+
+      // Assert
+      expect(outcome.isRejected).toBe(true)
+      expect(close).toHaveBeenCalledTimes(1)
+    })
+
+    /**
+     * Which failure.
+     *
+     * The first rejection in argument order is the one rethrown.
+     */
+    it('rethrows the first rejection', async () => {
+      // Arrange
+      const rejecting = (message: string): ReturnType<typeof createFakeAdapter> => ({
+        ...createFakeAdapter(),
+        close: (): Promise<never> => Promise.reject(new Error(message))
+      })
+
+      // Act
+      const outcome = await settle(
+        closeEach(createFakeAdapter(), rejecting('first'), rejecting('second'))
+      )
+
+      // Assert
+      expect(outcome).toEqual({ isRejected: true, reason: new Error('first') })
+    })
+
+    /**
+     * Nothing to close.
+     *
+     * With no adapter the call resolves.
+     */
+    it('resolves when given no adapter', async () => {
+      // Act / Assert
+      await expect(closeEach()).resolves.toBeUndefined()
     })
   })
 

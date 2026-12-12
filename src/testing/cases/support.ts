@@ -299,6 +299,24 @@ export function closeQuietly(
 }
 
 /**
+ * Closes every adapter a case opened, whichever of them fails to close.
+ *
+ * Every adapter is asked to close, so one that rejects or hangs does not leave another open. The
+ * first failure, in argument order, is rethrown once all of them settled.
+ *
+ * @param adapters - The adapters to close, in any state.
+ * @returns Resolves when every adapter closed; rejects with the first failure otherwise.
+ */
+export async function closeEach(...adapters: IDatabaseAdapter[]): Promise<void> {
+  const outcomes = await Promise.all(adapters.map((adapter) => settle(closeQuietly(adapter))))
+  for (const outcome of outcomes) {
+    if (outcome.isRejected) {
+      throw outcome.reason
+    }
+  }
+}
+
+/**
  * Runs work while sampling on every turn of the event loop, then once more after it settled.
  *
  * @param work - The pending work to observe.
