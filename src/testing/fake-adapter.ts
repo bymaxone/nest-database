@@ -303,7 +303,11 @@ function readScriptedFigures(
   options: FakeAdapterOptions
 ): Pick<DatabasePoolSnapshot, 'application' | 'admin'> | undefined {
   try {
-    return options.poolFigures?.()
+    const figures = options.poolFigures?.()
+    // Copied inside the guard: a getter or a proxy trap that throws is part of a faulty script.
+    return figures === undefined
+      ? undefined
+      : { application: { ...figures.application }, admin: { ...figures.admin } }
   } catch {
     return undefined
   }

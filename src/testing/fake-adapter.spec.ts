@@ -18,7 +18,13 @@ import {
   thrownBy
 } from '../../test/support/fake-adapter-helpers'
 
-import type { DatabaseCloseResult } from '@bymax-one/nest-database'
+import type { DatabaseCloseResult, DatabasePoolSnapshot } from '@bymax-one/nest-database'
+
+/** Pool figures with every count at zero, for scripted snapshots. */
+const CLOSED_FIGURES = { limit: 1, open: 0, inUse: 0, idle: 0, waiting: 0 }
+
+/** What a pool-figures script returns. */
+type ScriptedFigures = Pick<DatabasePoolSnapshot, 'application' | 'admin'>
 
 describe('createFakeAdapter identity and defaults', () => {
   /**
@@ -489,6 +495,69 @@ describe('createFakeAdapter pool snapshot', () => {
     // Assert
     expect(snapshot.application).toEqual({ limit: 10, open: 0, inUse: 0, idle: 0, waiting: 0 })
     expect(snapshot.admin).toEqual({ limit: 2, open: 0, inUse: 0, idle: 0, waiting: 0 })
+  })
+
+  /**
+   * Faulty figures.
+   *
+   * Figures whose getter throws, or a pool object whose enumeration throws, are a faulty script
+   * too: the snapshot still answers with the defaults.
+   */
+  it.each<[string, () => ScriptedFigures]>([
+    [
+      'a throwing getter',
+      (): ScriptedFigures =>
+        Object.defineProperty({ admin: { ...CLOSED_FIGURES } }, 'application', {
+          enumerable: true,
+          get: (): never => {
+            throw new Error('broken getter')
+          }
+        }) as ScriptedFigures
+    ],
+    [
+      'a throwing enumeration trap',
+      (): ScriptedFigures => ({
+        application: new Proxy(
+          { ...CLOSED_FIGURES },
+          {
+            ownKeys: (): never => {
+              throw new Error('broken trap')
+            }
+          }
+        ),
+        admin: { ...CLOSED_FIGURES }
+      })
+    ]
+  ])('falls back to the default figures when the figures have %s', async (_label, poolFigures) => {
+    // Arrange
+    const adapter = await openAdapter({
+      poolFigures
+    })
+
+    // Act
+    const snapshot = adapter.poolSnapshot()
+
+    // Assert
+    expect(snapshot.application).toEqual({ limit: 10, open: 0, inUse: 0, idle: 0, waiting: 0 })
+    expect(snapshot.admin).toEqual({ limit: 2, open: 0, inUse: 0, idle: 0, waiting: 0 })
+  })
+
+  /**
+   * Scripted figures are copied.
+   *
+   * A script that edits its figures after a snapshot does not change the snapshot already taken.
+   */
+  it('copies the scripted figures into the snapshot', async () => {
+    // Arrange
+    const figures = { application: { ...CLOSED_FIGURES, open: 3 }, admin: { ...CLOSED_FIGURES } }
+    const adapter = await openAdapter({ poolFigures: () => figures })
+
+    // Act
+    const snapshot = adapter.poolSnapshot()
+    figures.application.open = 9
+
+    // Assert
+    expect(snapshot.application.open).toBe(3)
   })
 
   /**
