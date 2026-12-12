@@ -83,6 +83,7 @@ const EXPECTED_EXPORTS: readonly string[] = [
   'DATABASE_POOL_EVENT_NAMES',
   'DEFAULT_DATABASE_CONNECTION',
   'DatabaseException',
+  'DatabaseOutageInterceptor',
   'DatabaseService',
   'MAX_DATABASE_CONNECTIONS',
   'validatePoolOptions'

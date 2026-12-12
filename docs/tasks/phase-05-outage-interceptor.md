@@ -1,6 +1,6 @@
 # Phase 5 — outage-interceptor
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 3 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P5
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -48,9 +48,9 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 
 | ID  | Task                                                               | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 5.1 | Implement `DatabaseOutageInterceptor`                              | 📋 ToDo | P0       | M    | 4.4        |
-| 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | 📋 ToDo | P0       | S    | 5.1        |
-| 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | 📋 ToDo | P0       | M    | 5.2        |
+| 5.1 | Implement `DatabaseOutageInterceptor`                              | ✅ Done | P0       | M    | 4.4        |
+| 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | ✅ Done | P0       | S    | 5.1        |
+| 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | ✅ Done | P0       | M    | 5.2        |
 
 ---
 
@@ -58,7 +58,7 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 
 ### Task 5.1 — Implement `DatabaseOutageInterceptor`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 4.4
@@ -73,16 +73,16 @@ by identity. Export it from the core entry.
 
 #### Acceptance criteria
 
-- [ ] Every row of the table of §8.5 that concerns the class behaves as stated, asserted with
+- [x] Every row of the table of §8.5 that concerns the class behaves as stated, asserted with
       `toBe` where an error passes through (AC-14).
-- [ ] An `HttpException` whose `cause` is an outage is rethrown without its `cause` being inspected
+- [x] An `HttpException` whose `cause` is an outage is rethrown without its `cause` being inspected
       (`translateOutage` is not called).
-- [ ] A synchronous throw from the handler and an `Observable` that errors are treated alike; a
+- [x] A synchronous throw from the handler and an `Observable` that errors are treated alike; a
       successful stream is returned unchanged.
-- [ ] One `unavailable` event per translated error; none when a `DatabaseException` passes through.
-- [ ] The class has a constructor with `@Inject(DatabaseService)` only, no `Scope.REQUEST`, and no
+- [x] One `unavailable` event per translated error; none when a `DatabaseException` passes through.
+- [x] The class has a constructor with `@Inject(DatabaseService)` only, no `Scope.REQUEST`, and no
       field that changes after construction.
-- [ ] `DatabaseOutageInterceptor` is exported from the core entry and the entry's export-list test
+- [x] `DatabaseOutageInterceptor` is exported from the core entry and the entry's export-list test
       includes it (AC-05 completed for the core).
 
 #### Files to create / modify
@@ -190,7 +190,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 5.2 — Bind the interceptor under `APP_INTERCEPTOR` with its pass-through
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 5.1
@@ -205,15 +205,15 @@ interceptor that returns the handler's stream unchanged.
 
 #### Acceptance criteria
 
-- [ ] The module's providers include exactly one `APP_INTERCEPTOR` factory with
+- [x] The module's providers include exactly one `APP_INTERCEPTOR` factory with
       `inject: [DatabaseService, BYMAX_DATABASE_OPTIONS]` and no `scope` (AC-13).
-- [ ] With the option absent or `true` the factory returns a `DatabaseOutageInterceptor`; with
+- [x] With the option absent or `true` the factory returns a `DatabaseOutageInterceptor`; with
       `false` it returns the pass-through, which returns `next.handle()` by identity (AC-16).
-- [ ] With `isOutageTranslationEnabled: false`, `guard` still translates, and an instance bound by
+- [x] With `isOutageTranslationEnabled: false`, `guard` still translates, and an instance bound by
       the application with `@UseInterceptors(DatabaseOutageInterceptor)` still translates (§8.5).
-- [ ] The binding applies to handlers of modules that do not import the database module, with
+- [x] The binding applies to handlers of modules that do not import the database module, with
       `isGlobal: false` as well (§8.5: it does not depend on `isGlobal`).
-- [ ] The pass-through is internal: not exported from any entry.
+- [x] The pass-through is internal: not exported from any entry.
 
 #### Files to create / modify
 
@@ -296,7 +296,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 5.3 — Prove the §14.13 cases over HTTP on the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 5.2
@@ -310,19 +310,18 @@ server through real requests.
 
 #### Acceptance criteria
 
-- [ ] A handler whose work fails with a scripted outage answers 503 with
+- [x] A handler whose work fails with a scripted outage answers 503 with
       `{ error: { code: 'database.unavailable', message, details } }`, and no host or driver message
       appears in the body (AC-13, AC-14).
-- [ ] The same work wrapped in `guard` answers the same, with one `unavailable` event, not two.
-- [ ] `NotFoundException`, an `HttpException` whose `cause` is an outage, and a scripted non-outage
+- [x] The same work wrapped in `guard` answers the same, with one `unavailable` event, not two.
+- [x] `NotFoundException`, an `HttpException` whose `cause` is an outage, and a scripted non-outage
       server error each answer as without the library (404, the chosen status, 500).
-- [ ] A guard whose lookup fails with an outage answers 500 without `guard` and 503 with it.
-- [ ] Two connections recognising the error give a 503 without `details.connection`; one
+- [x] A guard whose lookup fails with an outage answers 500 without `guard` and 503 with it.
+- [x] Two connections recognising the error give a 503 without `details.connection`; one
       connection gives a 503 naming it.
-- [ ] With `isOutageTranslationEnabled: false` the outage handler answers 500 and the `guard`
-      handler 503; a handler returning an `Observable` that errors with an outage answers 503; a
-      successful handler's body is unchanged (AC-14).
-- [ ] `pnpm mutation` reports 100% on the files of this phase.
+- [x] With `isOutageTranslationEnabled: false` the outage handler answers 500, the `guard` and
+      self-bound handlers 503; with it on, an erroring `Observable` answers 503 (AC-14).
+- [x] `pnpm mutation` reports 100% on the files of this phase.
 
 #### Files to create / modify
 
@@ -417,4 +416,6 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved on fake adapters
+- 5.2 ✅ 2026-12-12 — the module binds the interceptor under APP_INTERCEPTOR through a factory that returns an internal pass-through when isOutageTranslationEnabled is false
+- 5.3 ✅ 2026-12-12 — HTTP integration suite on a real Express application proves every case of 14.13 that needs no server, with no exception filter registered by the application

@@ -12,10 +12,12 @@
 import 'reflect-metadata'
 
 import { Inject, Injectable, Module } from '@nestjs/common'
+import { APP_INTERCEPTOR, DiscoveryModule, DiscoveryService } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
+import { ScriptedOutageError, recognisingAdapter } from '../../test/support/outage-helpers'
 import {
   BYMAX_DATABASE_EVENTS,
   BYMAX_DATABASE_OPTIONS,
@@ -24,6 +26,7 @@ import {
 import { BymaxDatabaseModule } from './bymax-database.module'
 import { DATABASE_ERROR_CODES } from './errors/database-error-codes'
 import { DatabaseException } from './errors/database.exception'
+import { DatabaseOutageInterceptor } from './outage/database-outage.interceptor'
 import { DatabaseService } from './services/database.service'
 
 import type { DatabaseEventName } from '../shared'
@@ -895,5 +898,182 @@ describe('boot failure', () => {
     // Assert
     expect(error).toBe(failure)
     expect(log).toStrictEqual(['open:a', 'close:a'])
+  })
+})
+
+describe('outage interceptor binding', () => {
+  /**
+   * Reads the interceptors NestJS applies to every handler of the compiled application: the
+   * instances of the providers whose factory injects the service and the options.
+   *
+   * @param moduleRef - The compiled module, which imports `DiscoveryModule`.
+   * @returns The bound instances, in registration order.
+   */
+  function globalInterceptors(moduleRef: TestingModule): unknown[] {
+    return moduleRef
+      .get(DiscoveryService)
+      .getProviders()
+      .filter(
+        (wrapper) =>
+          wrapper.inject?.length === 2 &&
+          wrapper.inject[0] === DatabaseService &&
+          wrapper.inject[1] === BYMAX_DATABASE_OPTIONS
+      )
+      .map((wrapper) => wrapper.instance as unknown)
+  }
+
+  /**
+   * Compiles a registration beside `DiscoveryModule`, which lists the providers.
+   *
+   * @param registration - The dynamic module.
+   * @returns The compiled module.
+   */
+  function compileWithDiscovery(registration: DynamicModule): Promise<TestingModule> {
+    return Test.createTestingModule({ imports: [registration, DiscoveryModule] }).compile()
+  }
+
+  /**
+   * Builds the options of one recognising connection.
+   *
+   * @param extra - Further options.
+   * @returns The options.
+   */
+  function recognisingOptions(
+    extra: Partial<BymaxDatabaseModuleOptions> = {}
+  ): BymaxDatabaseModuleOptions {
+    return { connections: [{ adapter: recognisingAdapter() }], ...extra }
+  }
+
+  /** The module lists the binding among its providers and does not export it. */
+  it('lists exactly one APP_INTERCEPTOR factory among the providers, not the exports', () => {
+    // Arrange
+    const providers = Reflect.getMetadata('providers', BymaxDatabaseModule) as readonly unknown[]
+    const exported = Reflect.getMetadata('exports', BymaxDatabaseModule) as readonly unknown[]
+
+    // Act
+    const bound = providers.filter(
+      (provider) =>
+        typeof provider === 'object' &&
+        provider !== null &&
+        'provide' in provider &&
+        provider.provide === APP_INTERCEPTOR
+    )
+
+    // Assert
+    expect(bound).toHaveLength(1)
+    expect(bound[0]).toMatchObject({
+      inject: [DatabaseService, BYMAX_DATABASE_OPTIONS]
+    })
+    expect(bound[0]).not.toHaveProperty('scope')
+    expect(exported).not.toContain(APP_INTERCEPTOR)
+  })
+
+  /** Option absent: one global interceptor, the translating class. */
+  it('binds the translating interceptor when forRoot gives no option', async () => {
+    // Arrange / Act
+    const moduleRef = await compileWithDiscovery(BymaxDatabaseModule.forRoot(recognisingOptions()))
+
+    // Assert
+    const [bound, ...others] = globalInterceptors(moduleRef)
+    expect(bound).toBeInstanceOf(DatabaseOutageInterceptor)
+    expect(others).toStrictEqual([])
+  })
+
+  /** Option `true`. */
+  it('binds the translating interceptor when the option is true', async () => {
+    // Arrange / Act
+    const moduleRef = await compileWithDiscovery(
+      BymaxDatabaseModule.forRoot(recognisingOptions({ isOutageTranslationEnabled: true }))
+    )
+
+    // Assert
+    expect(globalInterceptors(moduleRef)).toHaveLength(1)
+    expect(globalInterceptors(moduleRef)[0]).toBeInstanceOf(DatabaseOutageInterceptor)
+  })
+
+  /** Option `false`: still one global interceptor, but not the translating class. */
+  it('binds a pass-through when the option is false', async () => {
+    // Arrange / Act
+    const moduleRef = await compileWithDiscovery(
+      BymaxDatabaseModule.forRoot(recognisingOptions({ isOutageTranslationEnabled: false }))
+    )
+
+    // Assert
+    expect(globalInterceptors(moduleRef)).toHaveLength(1)
+    expect(globalInterceptors(moduleRef)[0]).not.toBeInstanceOf(DatabaseOutageInterceptor)
+  })
+
+  /** The option a factory resolves is the one that decides. */
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, true]
+  ])(
+    'binds by the option %s that forRootAsync resolves (translating: %s)',
+    async (isEnabledOption, isTranslating) => {
+      // Arrange
+      const registration = BymaxDatabaseModule.forRootAsync({
+        useFactory: () =>
+          recognisingOptions(
+            isEnabledOption === undefined ? {} : { isOutageTranslationEnabled: isEnabledOption }
+          )
+      })
+
+      // Act
+      const moduleRef = await compileWithDiscovery(registration)
+
+      // Assert
+      expect(globalInterceptors(moduleRef)).toHaveLength(1)
+      expect(globalInterceptors(moduleRef)[0] instanceof DatabaseOutageInterceptor).toBe(
+        isTranslating
+      )
+    }
+  )
+
+  /** The binding is NestJS's global one: it does not depend on `isGlobal`. */
+  it.each([true, false])('binds one interceptor with isGlobal %s', async (isGlobal) => {
+    // Arrange / Act
+    const moduleRef = await compileWithDiscovery(
+      BymaxDatabaseModule.forRoot({ ...recognisingOptions(), isGlobal })
+    )
+
+    // Assert
+    expect(globalInterceptors(moduleRef)).toHaveLength(1)
+    expect(globalInterceptors(moduleRef)[0]).toBeInstanceOf(DatabaseOutageInterceptor)
+  })
+
+  /** The same for the asynchronous form, where the flag is read at the call site. */
+  it('binds one interceptor with forRootAsync and isGlobal false', async () => {
+    // Arrange
+    const registration = BymaxDatabaseModule.forRootAsync({
+      isGlobal: false,
+      useFactory: () => recognisingOptions()
+    })
+
+    // Act
+    const moduleRef = await compileWithDiscovery(registration)
+
+    // Assert
+    expect(globalInterceptors(moduleRef)).toHaveLength(1)
+    expect(globalInterceptors(moduleRef)[0]).toBeInstanceOf(DatabaseOutageInterceptor)
+  })
+
+  /** Turning the global translation off leaves `guard` as it was. */
+  it('still translates through guard when the option is false', async () => {
+    // Arrange
+    const moduleRef = await compileWithDiscovery(
+      BymaxDatabaseModule.forRoot(recognisingOptions({ isOutageTranslationEnabled: false }))
+    )
+    const driverError = new ScriptedOutageError('driver down')
+
+    // Act
+    const error = await rejectionOf(
+      moduleRef.get(DatabaseService).guard(() => Promise.reject(driverError))
+    )
+
+    // Assert
+    expect(error).toBeInstanceOf(DatabaseException)
+    expect((error as DatabaseException).code).toBe(DATABASE_ERROR_CODES.UNAVAILABLE)
+    expect((error as DatabaseException).cause).toBe(driverError)
   })
 })

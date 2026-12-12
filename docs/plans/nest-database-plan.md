@@ -26,9 +26,9 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 4 / 19 phases done (21%)
-**Tasks done**: 24 / 86
-**Active phase**: P4 — database-service-and-module
+**Overall progress**: 🔄 5 / 19 phases done (26%)
+**Tasks done**: 27 / 86
+**Active phase**: P5 — outage-interceptor
 **Blocked**: —
 
 ---
@@ -41,8 +41,8 @@
 | P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done   | 4/4      | S    | 2026-12-12   |
 | P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done   | 6/6      | L    | 2026-12-12   |
 | P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done   | 4/4      | M    | 2026-12-12   |
-| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | 👀 Review | 4/4      | L    | 2026-12-12   |
-| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | 📋 ToDo   | 0/3      | M    | —            |
+| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done   | 4/4      | L    | 2026-12-12   |
+| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | 👀 Review | 3/3      | M    | 2026-12-12   |
 | P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | 📋 ToDo   | 0/5      | L    | —            |
 | P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | 📋 ToDo   | 0/6      | L    | —            |
 | P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | 📋 ToDo   | 0/4      | M    | —            |
