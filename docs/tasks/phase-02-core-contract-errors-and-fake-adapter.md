@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -49,7 +49,7 @@ the module arrive in phases 3 and 4.
 
 | ID  | Task                                                                | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 2.1 | Implement `DatabaseException`, its messages and its statuses        | 📋 ToDo | P0       | M    | 1.4        |
+| 2.1 | Implement `DatabaseException`, its messages and its statuses        | ✅ Done | P0       | M    | 1.4        |
 | 2.2 | Define the tokens, the limits and the module option and event types | 📋 ToDo | P0       | S    | 2.1        |
 | 2.3 | Define the adapter contract interfaces                              | 📋 ToDo | P0       | S    | 2.2        |
 | 2.4 | Implement `validatePoolOptions`                                     | 📋 ToDo | P0       | M    | 2.2        |
@@ -68,7 +68,7 @@ the module arrive in phases 3 and 4.
 
 ### Task 2.1 — Implement `DatabaseException`, its messages and its statuses
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 1.4
@@ -83,17 +83,17 @@ and `DatabaseErrorCode` from `./shared` (roadmap G10).
 
 #### Acceptance criteria
 
-- [ ] `new DatabaseException(code)` for each of the 13 codes has `getStatus()` equal to the HTTP
+- [x] `new DatabaseException(code)` for each of the 13 codes has `getStatus()` equal to the HTTP
       column of §12.2 and `getResponse()` equal to `{ error: { code, message, details: null } }`.
-- [ ] An explicit `statusCode` overrides the map; `options.cause` is kept on `cause` and never in
+- [x] An explicit `statusCode` overrides the map; `options.cause` is kept on `cause` and never in
       the response body or `details`.
-- [ ] `DATABASE_ERROR_MESSAGES` is a `ReadonlyMap` with exactly one fixed English sentence per code;
+- [x] `DATABASE_ERROR_MESSAGES` is a `ReadonlyMap` with exactly one fixed English sentence per code;
       no message contains a placeholder or interpolates a value.
-- [ ] `DATABASE_ERROR_STATUS` is internal (not exported from the entry) and covers all 13 codes.
-- [ ] `DatabaseExceptionDetails` lists exactly the keys of §12.1 (`connection`, `engine`, `reason`,
+- [x] `DATABASE_ERROR_STATUS` is internal (not exported from the entry) and covers all 13 codes.
+- [x] `DatabaseExceptionDetails` lists exactly the keys of §12.1 (`connection`, `engine`, `reason`,
       `option`, `rule`, `parameter`, `limit`, `maxLimit`, `section`, `expected`, `received`), and
       `DATABASE_EXCEPTION_DETAIL_KEYS` holds the same names at run time for the secrets test.
-- [ ] An unknown code (cast through `unknown` in the test) falls back to the message
+- [x] An unknown code (cast through `unknown` in the test) falls back to the message
       `'Database error'` and status 500, as §12.1 writes it.
 
 #### Files to create / modify
@@ -895,5 +895,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 2.1 ✅ 2026-12-12 — DatabaseException, its fixed messages and statuses, and the details allowlist
 
 <!-- entries will be added as tasks complete -->
