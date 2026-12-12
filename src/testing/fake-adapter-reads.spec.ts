@@ -17,7 +17,7 @@ import {
 } from '../../test/support/fake-adapter-helpers'
 
 import type { AdminReadOutcome } from '@bymax-one/nest-database'
-import type { RawDatasets, RawSessions } from '@bymax-one/nest-database/shared'
+import type { RawDatasets, RawSessions, RawSlowOperations } from '@bymax-one/nest-database/shared'
 
 describe('createFakeAdapter admin reader', () => {
   /**
@@ -415,6 +415,34 @@ describe('createFakeAdapter datasets bound', () => {
     const outcome = await adapter
       .admin()
       .readDatasets({ limit: 5, sortBy: 'total_bytes' }, readContext())
+
+    // Assert
+    expect(outcome).toBe(unavailable)
+  })
+
+  /**
+   * Other slow-operation outcomes.
+   *
+   * A slow-operation script that resolves `not_available` is passed through untouched.
+   */
+  it('passes a not_available slow-operation outcome through untouched', async () => {
+    // Arrange
+    const unavailable: AdminReadOutcome<RawSlowOperations> = {
+      status: 'not_available',
+      reason: 'insufficient_privilege',
+      remedy: null
+    }
+    const adapter = await openAdapter({
+      reads: { slowOperations: () => Promise.resolve(unavailable) }
+    })
+
+    // Act
+    const outcome = await adapter
+      .admin()
+      .readSlowOperations(
+        { limit: 5, sortBy: 'calls', minCalls: 0, textMaxLength: 100 },
+        readContext()
+      )
 
     // Assert
     expect(outcome).toBe(unavailable)
