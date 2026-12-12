@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ exist. Nothing is published.
 
 | ID  | Task                                                                             | Status  | Priority | Size | Depends on |
 | --- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 0.1 | Verify the platform line and write `package.json`                                | 📋 ToDo | P0       | M    | —          |
+| 0.1 | Verify the platform line and write `package.json`                                | ✅ Done | P0       | M    | —          |
 | 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | 📋 ToDo | P0       | M    | 0.1        |
 | 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | 📋 ToDo | P0       | M    | 0.2        |
 | 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | 📋 ToDo | P0       | M    | 0.3        |
@@ -66,7 +66,7 @@ exist. Nothing is published.
 
 ### Task 0.1 — Verify the platform line and write `package.json`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: —
@@ -81,21 +81,21 @@ published files.
 
 #### Acceptance criteria
 
-- [ ] `node --version` reports a 26.x or later release, and `npm view` resolves `pnpm@12.28.0`,
+- [x] `node --version` reports a 26.x or later release, and `npm view` resolves `pnpm@12.28.0`,
       `@nestjs/common@^12.6.0`, `@nestjs/core@^12.6.0`, `rxjs@^7.0.0`, `reflect-metadata@^0.2.0`,
       `pg@8.23.0`, `@bymax-one/nest-core@1.8.0` and `@prometheus-io/client@0.16.1`; the output is
       pasted in the pull request description.
-- [ ] `dependencies` is `{}`; `peerDependencies` and `peerDependenciesMeta` equal §19.2 exactly
+- [x] `dependencies` is `{}`; `peerDependencies` and `peerDependenciesMeta` equal §19.2 exactly
       (`pg`, `@bymax-one/nest-core`, `@prometheus-io/client` optional; NestJS, `reflect-metadata`
       and `rxjs` required) (AC-01, AC-02). The `pg` floor stays `^8.23.0`; it is lowered only with
       proof that an older release has every behaviour the adapter uses (U6).
-- [ ] `engines.node` is `>=26.0.0` and `packageManager` is `pnpm@12.28.0` (§19.4).
-- [ ] `"type"` is `"module"`; `exports` has one entry per subpath equal to
+- [x] `engines.node` is `>=26.0.0` and `packageManager` is `pnpm@12.28.0` (§19.4).
+- [x] `"type"` is `"module"`; `exports` has one entry per subpath equal to
       `{ "types": "./dist/<dir>/index.d.ts", "default": "./dist/<dir>/index.mjs" }` plus
       `"./package.json"`; the top-level `types`, `sideEffects: false` and `files` equal the manifest
       of roadmap G15; `main`, `module` and `typesVersions` are absent; neither `./mongodb` nor
       `./mysql` appears (AC-06).
-- [ ] `pnpm install` produces a committed `pnpm-lock.yaml`.
+- [x] `pnpm install` produces a committed `pnpm-lock.yaml`.
 
 #### Files to create / modify
 
@@ -848,5 +848,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
 
 <!-- entries will be added as tasks complete -->

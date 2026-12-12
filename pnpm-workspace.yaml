@@ -1,0 +1,4 @@
+# Peers are declared by the manifest and are not installed on its behalf: the optional drivers
+# (`pg`) and the optional observability peers must be absent from a tree that has not asked for
+# them, because the engine-neutral core is proved to load without a driver.
+autoInstallPeers: false
