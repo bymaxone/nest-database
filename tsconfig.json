@@ -4,7 +4,7 @@
     "lib": ["ES2024"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
-    "types": ["node"],
+    "types": ["node", "jest"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,

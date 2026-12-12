@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 📋 0 / 19 phases done (0%)
-**Tasks done**: 3 / 86
+**Tasks done**: 4 / 86
 **Active phase**: P0 — scaffold-and-gates
 **Blocked**: —
 
@@ -37,7 +37,7 @@
 
 | ID  | Phase                                                                                                       | Status         | Progress | Size | Last updated |
 | --- | ----------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- | ------------ |
-| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | 🔄 In Progress | 3/6      | L    | 2026-12-12   |
+| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | 🔄 In Progress | 4/6      | L    | 2026-12-12   |
 | P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | 📋 ToDo        | 0/4      | S    | —            |
 | P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | 📋 ToDo        | 0/6      | L    | —            |
 | P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | 📋 ToDo        | 0/4      | M    | —            |

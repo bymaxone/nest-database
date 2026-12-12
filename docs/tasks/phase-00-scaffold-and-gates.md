@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ exist. Nothing is published.
 | 0.1 | Verify the platform line and write `package.json`                                | ✅ Done | P0       | M    | —          |
 | 0.2 | Configure TypeScript, ESLint, Prettier and commit tooling                        | ✅ Done | P0       | M    | 0.1        |
 | 0.3 | Build the six subpath entries as ECMAScript modules with `attw` and size budgets | ✅ Done | P0       | M    | 0.2        |
-| 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | 📋 ToDo | P0       | M    | 0.3        |
+| 0.4 | Configure unit, coverage, end-to-end and mutation test tooling                   | ✅ Done | P0       | M    | 0.3        |
 | 0.5 | Write the `check:core-driver-free` gate with planted violations                  | 📋 ToDo | P0       | M    | 0.4        |
 | 0.6 | Wire CI, the `pnpm verify` aggregate and the repository verification section     | 📋 ToDo | P0       | M    | 0.5        |
 
@@ -446,7 +446,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 0.4 — Configure unit, coverage, end-to-end and mutation test tooling
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 0.3
@@ -461,21 +461,21 @@ package manifest.
 
 #### Acceptance criteria
 
-- [ ] `pnpm test:cov` enforces 100% statements, branches, functions and lines over every
+- [x] `pnpm test:cov` enforces 100% statements, branches, functions and lines over every
       `src/**/*.ts` file except specs and declaration files, with no other exclusion (AC-61).
-- [ ] The Jest module mapper resolves the six package specifiers to `src/`, so tests import the
+- [x] The Jest module mapper resolves the six package specifiers to `src/`, so tests import the
       library the way consumers do.
-- [ ] `stryker.config.json` has `thresholds.break: 100`, `ignoreStatic: false`, incremental mode
+- [x] `stryker.config.json` has `thresholds.break: 100`, `ignoreStatic: false`, incremental mode
       and the TypeScript checker (AC-62).
-- [ ] `pnpm check:mutants` fails on a `Stryker disable` comment without a reason and passes on one
+- [x] `pnpm check:mutants` fails on a `Stryker disable` comment without a reason and passes on one
       with a reason.
-- [ ] `src/<dir>/index.spec.ts` asserts that each entry loads and that its runtime export list
+- [x] `src/<dir>/index.spec.ts` asserts that each entry loads and that its runtime export list
       equals an expected list (empty for now).
-- [ ] `scripts/__tests__/package-manifest.spec.ts` asserts the manifest of roadmap G15 and
+- [x] `scripts/__tests__/package-manifest.spec.ts` asserts the manifest of roadmap G15 and
       §19.1–§19.4 on `package.json` (`"type": "module"`, exports keys, each subpath entry exactly
       `{ types, default }`, no `main`, `module` or `typesVersions`, no reserved subpath, empty
       `dependencies`, peers and optional flags, engines, `packageManager`) (AC-01, AC-02, AC-06).
-- [ ] The scripts `test`, `test:cov` and `test:e2e` start Jest as
+- [x] The scripts `test`, `test:cov` and `test:e2e` start Jest as
       `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js`,
       and `stryker.config.json` sets `testRunnerNodeArgs` to
       `["--experimental-vm-modules", "--disable-warning=ExperimentalWarning"]`, because NestJS 12
@@ -852,5 +852,6 @@ Completion Protocol (after the agent reports done):
 - 0.1 ✅ 2026-12-12 — package.json with the ESM-only exports map, empty dependencies, the §19.2 peers and the pnpm 12.28.0 lockfile
 - 0.2 ✅ 2026-12-12 — TypeScript, ESLint, Prettier, commitlint and Husky configured; lint planted violations fail
 - 0.3 ✅ 2026-12-12 — six empty subpath entries, ESM-only tsup build (12 files), attw esm-only check and brotli size budgets
+- 0.4 ✅ 2026-12-12 — Jest unit and e2e configs, 100% coverage thresholds, Stryker break 100, mutation-directive gate, entry, manifest, size and lint planted-violation tests
 
 <!-- entries will be added as tasks complete -->

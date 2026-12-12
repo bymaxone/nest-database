@@ -52,7 +52,7 @@ export function checkSizes(distDir, budgets = BUDGETS_KIB) {
       const kib = measureBrotliKib(join(distDir, name, 'index.mjs'))
       return { name, kib, budget, isWithin: kib <= budget }
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      if (typeof error === 'object' && error !== null && error.code === 'ENOENT') {
         return { name, kib: null, budget, isWithin: false }
       }
       throw error

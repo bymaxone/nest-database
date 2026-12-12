@@ -8,3 +8,7 @@ autoInstallPeers: false
 # that must run.
 allowBuilds:
   esbuild: true
+  # File watcher reached through jest-haste-map. Denied: its install script only compiles from
+  # source when explicitly asked, because a prebuilt addon ships for each platform; no script
+  # here runs watch mode.
+  '@parcel/watcher': false
