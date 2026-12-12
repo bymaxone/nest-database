@@ -37,7 +37,7 @@ export interface FakeReads {
   slowOperationSource: IDatabaseAdminReader['readSlowOperationSource']
   /** Replaces `readServerVersion`: a string, or `null` when the engine reports none. */
   serverVersion: IDatabaseAdminReader['readServerVersion']
-  /** Replaces `readSlowOperations`. */
+  /** Replaces `readSlowOperations`; the adapter cuts its items to `limit + 1`. */
   slowOperations: IDatabaseAdminReader['readSlowOperations']
   /** Replaces `readSection`. */
   section: IDatabaseAdminReader['readSection']

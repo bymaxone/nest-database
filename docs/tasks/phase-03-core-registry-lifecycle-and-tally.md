@@ -1,6 +1,6 @@
 # Phase 3 — core-registry-lifecycle-and-tally
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P3
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -50,10 +50,10 @@ test runs on `createFakeAdapter`.
 
 | ID  | Task                                                | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 3.1 | Validate and resolve the module options             | 📋 ToDo | P0       | M    | 2.6        |
-| 3.2 | Wrap the event hook so a faulty hook is absorbed    | 📋 ToDo | P0       | S    | 3.1        |
-| 3.3 | Implement the tally and the adapter observer        | 📋 ToDo | P0       | M    | 3.2        |
-| 3.4 | Implement the connection registry and its lifecycle | 📋 ToDo | P0       | L    | 3.3        |
+| 3.1 | Validate and resolve the module options             | ✅ Done | P0       | M    | 2.6        |
+| 3.2 | Wrap the event hook so a faulty hook is absorbed    | ✅ Done | P0       | S    | 3.1        |
+| 3.3 | Implement the tally and the adapter observer        | ✅ Done | P0       | M    | 3.2        |
+| 3.4 | Implement the connection registry and its lifecycle | ✅ Done | P0       | L    | 3.3        |
 
 ---
 
@@ -61,7 +61,7 @@ test runs on `createFakeAdapter`.
 
 ### Task 3.1 — Validate and resolve the module options
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.6
@@ -75,22 +75,22 @@ registry and the service read. `isGlobal` is the module's (task 4.3) and is not 
 
 #### Acceptance criteria
 
-- [ ] Every rule of §4.6 throws `DatabaseException` with its code: `database.invalid_options` for
+- [x] Every rule of §4.6 throws `DatabaseException` with its code: `database.invalid_options` for
       the connection list, names, adapter members, a shared adapter instance,
       `shutdownTimeoutMs`, `outageClassifiers` and `isOutageTranslationEnabled`;
       `database.adapter_incompatible` for another `contractVersion`, with `expected`, `received`
       and `engine` in `details` (AC-08, AC-09).
-- [ ] `details` carries `option` (the path, for example `connections[1].name`) and `rule` (a fixed
+- [x] `details` carries `option` (the path, for example `connections[1].name`) and `rule` (a fixed
       sentence); a test plants a sentinel value in each refused field and asserts it appears in no
       part of the exception (AC-08).
-- [ ] Each bound is tested on both sides: 0, 1, 8 and 9 connections; a 32- and a 33-character name;
+- [x] Each bound is tested on both sides: 0, 1, 8 and 9 connections; a 32- and a 33-character name;
       `shutdownTimeoutMs` 99, 100, 2147483647, 2147483648 and a fraction.
-- [ ] One unnamed connection resolves to `default`; two connections that resolve to the same name
+- [x] One unnamed connection resolves to `default`; two connections that resolve to the same name
       are refused.
-- [ ] The resolved options are frozen, with the defaults of §4.3 applied (`isLazy: false`,
+- [x] The resolved options are frozen, with the defaults of §4.3 applied (`isLazy: false`,
       `isRequiredForReadiness: true`, `outageClassifiers: []`, `shutdownTimeoutMs: 5000`,
       `isOutageTranslationEnabled: true`).
-- [ ] `isLazy`, `isRequiredForReadiness` and `events.onEvent` of the wrong type are refused (a
+- [x] `isLazy`, `isRequiredForReadiness` and `events.onEvent` of the wrong type are refused (a
       reading recorded in the prompt).
 
 #### Files to create / modify
@@ -206,7 +206,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 3.2 — Wrap the event hook so a faulty hook is absorbed
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 3.1
@@ -220,18 +220,18 @@ and leaving a returned promise to the host.
 
 #### Acceptance criteria
 
-- [ ] `emit(event, data)` calls `onEvent(event, frozenData)` synchronously; without a hook it does
+- [x] `emit(event, data)` calls `onEvent(event, frozenData)` synchronously; without a hook it does
       nothing.
-- [ ] A throw is absorbed: `emit` never throws, and what the caller was doing continues.
-- [ ] After a throw, the next `emit` first delivers `hook_failed`, then the event itself: the
+- [x] A throw is absorbed: `emit` never throws, and what the caller was doing continues.
+- [x] After a throw, the next `emit` first delivers `hook_failed`, then the event itself: the
       report always arrives on the hook's next call (§9.3). The data of `hook_failed` carries
       `connection` and `engine` and nothing else, neither the thrown value nor the failed event's
       name (§9.3, roadmap G26): those of the event whose delivery threw, or, when that event
       carried none, those of the event the report precedes; when neither carries them, the report
       carries neither and its data is empty.
-- [ ] A run of throwing calls is reported once; reporting starts again only after a call that
+- [x] A run of throwing calls is reported once; reporting starts again only after a call that
       returned normally, so a hook that always throws cannot loop.
-- [ ] A hook that returns a rejected promise is not awaited and its rejection is not caught
+- [x] A hook that returns a rejected promise is not awaited and its rejection is not caught
       (§9.3).
 
 #### Files to create / modify
@@ -333,7 +333,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 3.3 — Implement the tally and the adapter observer
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 3.2
@@ -348,20 +348,20 @@ into the tally, notifies listeners and emits the three pool events through the h
 
 #### Acceptance criteria
 
-- [ ] A new tally's snapshot holds every member of every closed set at zero: both pools ×
+- [x] A new tally's snapshot holds every member of every closed set at zero: both pools ×
       `DATABASE_ACQUIRE_OUTCOMES` (`count` and `totalMs`) and `DATABASE_POOL_EVENT_NAMES`, and
       `DATABASE_ADMIN_READ_NAMES` × `DATABASE_ADMIN_READ_OUTCOMES`, plus `adminCacheHits` per read
       (AC-17).
-- [ ] `snapshot()` returns a new deeply frozen object each call, never updated afterwards (§5.3).
-- [ ] An admin read with `isCached: true` adds to `adminCacheHits` only; with `false` it adds to
+- [x] `snapshot()` returns a new deeply frozen object each call, never updated afterwards (§5.3).
+- [x] An admin read with `isCached: true` adds to `adminCacheHits` only; with `false` it adds to
       `adminReads[read][outcome]` only (§5.3).
-- [ ] A pool, outcome, event, read or admin outcome outside its closed set, or a duration that is
+- [x] A pool, outcome, event, read or admin outcome outside its closed set, or a duration that is
       negative, `NaN` or infinite, is refused and changes nothing (AC-17).
-- [ ] The observer never throws, even for a hostile observation object (a throwing getter, a
+- [x] The observer never throws, even for a hostile observation object (a throwing getter, a
       Proxy); a refused observation is dropped.
-- [ ] `observer.event` emits `connection_opened`, `connection_closed` and `idle_error` with
+- [x] `observer.event` emits `connection_opened`, `connection_closed` and `idle_error` with
       `{ connection, engine, pool }`, plus the raw `error` for `idle_error` only, and counts them.
-- [ ] Acquisition listeners receive a frozen `DatabaseAcquireObservation` synchronously; a listener
+- [x] Acquisition listeners receive a frozen `DatabaseAcquireObservation` synchronously; a listener
       that throws is absorbed; the remover is idempotent.
 
 #### Files to create / modify
@@ -465,7 +465,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 3.4 — Implement the connection registry and its lifecycle
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 3.3
@@ -480,25 +480,25 @@ connection that is not lazy (`verifyConnectionsAtBoot`); `closeConnections` in r
 
 #### Acceptance criteria
 
-- [ ] `openConnections(registry)` calls each adapter's `open({ connectionName, observer })` once,
+- [x] `openConnections(registry)` calls each adapter's `open({ connectionName, observer })` once,
       in declaration order, and emits `pool_opened` with `{ connection, engine }` after each.
-- [ ] If an adapter's `open` rejects, the connections already opened are closed in reverse order
+- [x] If an adapter's `open` rejects, the connections already opened are closed in reverse order
       and the original error is rethrown by identity (for example `database.driver_missing`).
-- [ ] `verifyConnectionsAtBoot(registry, { ping, translate })` pings every connection with
+- [x] `verifyConnectionsAtBoot(registry, { ping, translate })` pings every connection with
       `isLazy: false` in declaration order, skips lazy ones, emits `ready` after each success, and
       on a failure throws `translate(error, name)` when it returns an exception, else the original
       error by identity (roadmap G14).
-- [ ] `closeConnections(registry)` closes in reverse declaration order with the remaining share of
+- [x] `closeConnections(registry)` closes in reverse declaration order with the remaining share of
       `shutdownTimeoutMs`, emits `closing` before and `closed` after each connection, emits
       `shutdown_timeout` with `destroyedConnections` when a close was not graceful, never rejects,
       and returns the same promise on a second call (AC-10).
-- [ ] An adapter whose `close` rejects or never settles is awaited to the deadline plus grace; the
+- [x] An adapter whose `close` rejects or never settles is awaited to the deadline plus grace; the
       core reports `shutdown_timeout` for it with `destroyedConnections: null` (the count is
       unknown).
-- [ ] `resolve(name?)` returns the entry; an omitted name means `default`; an unknown name throws
+- [x] `resolve(name?)` returns the entry; an omitted name means `default`; an unknown name throws
       `database.connection_not_found` with no caller-supplied value in `details`; `state` reports
       `created`, `open`, `closing` or `closed`.
-- [ ] Every test uses `createFakeAdapter` and Jest fake timers; no timer is left pending.
+- [x] Every test uses `createFakeAdapter` and Jest fake timers; no timer is left pending.
 
 #### Files to create / modify
 
@@ -622,4 +622,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 3.1 ✅ 2026-12-12 — validateOptions refuses a broken option with its code and path, never the value, and returns frozen resolved options with the defaults applied
+- 3.2 ✅ 2026-12-12 — the event hook wrapper delivers a frozen copy synchronously, absorbs a throw and reports it once per run as hook_failed on the next call, carrying connection and engine only
+- 3.3 ✅ 2026-12-12 — the per-connection tally starts every closed-set member at zero and refuses values outside the sets, the listeners absorb a throwing listener, and the adapter observer never throws and emits the pool events through the hook
+- 3.4 ✅ 2026-12-12 — the connection registry opens adapters in declaration order, stops the boot on the first failed ping with the translated or the original error, and closes in reverse order within one deadline plus one grace, never rejecting
