@@ -1,6 +1,6 @@
 # Phase 1 — shared-types-and-constants
 
-> **Status**: 🔄 &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P1
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -58,7 +58,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 | 1.1 | Define the closed sets and their union types                                    | ✅ Done | P0       | S    | 0.6        |
 | 1.2 | Define the error-code catalog                                                   | ✅ Done | P0       | XS   | 1.1        |
 | 1.3 | Define the pool, tally, read-model and result types                             | ✅ Done | P0       | M    | 1.1        |
-| 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | 📋 ToDo | P0       | S    | 1.2, 1.3   |
+| 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | ✅ Done | P0       | S    | 1.2, 1.3   |
 
 ---
 
@@ -474,7 +474,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.4 — Publish the `./shared` entry with its import-free proof and export-surface test
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 1.2, 1.3
@@ -489,17 +489,17 @@ export list of `./shared`.
 
 #### Acceptance criteria
 
-- [ ] `src/shared/index.ts` exports the 11 runtime constants and every type of tasks 1.1–1.3, using
+- [x] `src/shared/index.ts` exports the 11 runtime constants and every type of tasks 1.1–1.3, using
       `export type` for types (AC-05).
-- [ ] `src/shared/index.spec.ts` asserts the sorted runtime export list equals exactly the 11
+- [x] `src/shared/index.spec.ts` asserts the sorted runtime export list equals exactly the 11
       constant names, nothing more (AC-05).
-- [ ] A test proves every import and export-from specifier under `src/shared/` is relative and
+- [x] A test proves every import and export-from specifier under `src/shared/` is relative and
       resolves inside `src/shared/`, and that no file references `process`, `Buffer`, `require`,
       `__dirname` or `globalThis`.
-- [ ] A type test imports every type name from `@bymax-one/nest-database/shared`.
-- [ ] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
+- [x] A type test imports every type name from `@bymax-one/nest-database/shared`.
+- [x] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
       within its budget, and `pnpm check:core-driver-free` passes.
-- [ ] `pnpm mutation` on `src/shared/` reports a 100% score.
+- [x] `pnpm mutation` on `src/shared/` reports a 100% score.
 
 #### Files to create / modify
 
@@ -596,3 +596,4 @@ Completion Protocol (after the agent reports done):
 - 1.1 ✅ 2026-12-12 — the ten closed sets, their union types and the two name types, frozen and pinned by tests
 - 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the thirteen frozen codes of the specification
 - 1.3 ✅ 2026-12-12 — the pool, tally, capability, read-model, pool-option, adapter-description and admin-result types as type-only modules, with type tests
+- 1.4 ✅ 2026-12-12 — the ./shared entry publishes its eleven constants and 45 types, with an import-free proof and export-surface tests; `pnpm mutation` passes the break threshold with no mutant generated, because the sources are literals only
