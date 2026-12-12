@@ -1,6 +1,6 @@
 # Phase 0 — scaffold-and-gates
 
-> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: ✅ Done &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P0
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 

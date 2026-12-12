@@ -26,9 +26,9 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 📋 0 / 19 phases done (0%)
-**Tasks done**: 6 / 86
-**Active phase**: P0 — scaffold-and-gates
+**Overall progress**: 🔄 1 / 19 phases done (5%)
+**Tasks done**: 10 / 86
+**Active phase**: P1 — shared-types-and-constants
 **Blocked**: —
 
 ---
@@ -37,8 +37,8 @@
 
 | ID  | Phase                                                                                                       | Status    | Progress | Size | Last updated |
 | --- | ----------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- | ------------ |
-| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | 👀 Review | 6/6      | L    | 2026-12-12   |
-| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | 📋 ToDo   | 0/4      | S    | —            |
+| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done   | 6/6      | L    | 2026-12-12   |
+| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | 👀 Review | 4/4      | S    | 2026-12-12   |
 | P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | 📋 ToDo   | 0/6      | L    | —            |
 | P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | 📋 ToDo   | 0/4      | M    | —            |
 | P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | 📋 ToDo   | 0/4      | L    | —            |
@@ -937,6 +937,8 @@ When a phase moves status:
 ## Completion log
 
 > Append-only. One line per phase completion.
+
+- P0 ✅ 2026-12-12 — scaffold-and-gates merged to main as #6: empty package, ESM-only build and every gate
 
 <!-- entries will be added as phases complete -->
 

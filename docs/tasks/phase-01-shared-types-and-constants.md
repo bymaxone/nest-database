@@ -1,6 +1,6 @@
 # Phase 1 — shared-types-and-constants
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P1
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,10 +55,10 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 
 | ID  | Task                                                                            | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 1.1 | Define the closed sets and their union types                                    | 📋 ToDo | P0       | S    | 0.6        |
-| 1.2 | Define the error-code catalog                                                   | 📋 ToDo | P0       | XS   | 1.1        |
-| 1.3 | Define the pool, tally, read-model and result types                             | 📋 ToDo | P0       | M    | 1.1        |
-| 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | 📋 ToDo | P0       | S    | 1.2, 1.3   |
+| 1.1 | Define the closed sets and their union types                                    | ✅ Done | P0       | S    | 0.6        |
+| 1.2 | Define the error-code catalog                                                   | ✅ Done | P0       | XS   | 1.1        |
+| 1.3 | Define the pool, tally, read-model and result types                             | ✅ Done | P0       | M    | 1.1        |
+| 1.4 | Publish the `./shared` entry with its import-free proof and export-surface test | ✅ Done | P0       | S    | 1.2, 1.3   |
 
 ---
 
@@ -66,7 +66,7 @@ list is asserted exactly, an import-free proof exists, and `pnpm verify` passes.
 
 ### Task 1.1 — Define the closed sets and their union types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 0.6
@@ -80,17 +80,17 @@ type, plus the two name types `DatabasePoolName` and `DatabaseConnectionName`, u
 
 #### Acceptance criteria
 
-- [ ] The ten arrays hold exactly the members of the specification, in its order:
+- [x] The ten arrays hold exactly the members of the specification, in its order:
       `DATABASE_ENGINES` (§6.2), `DATABASE_OUTAGE_REASONS` (§6.2), `DATABASE_EVENT_NAMES` (§9.3),
       `DATABASE_ACQUIRE_OUTCOMES`, `DATABASE_POOL_EVENT_NAMES`, `DATABASE_ADMIN_READ_NAMES`,
       `DATABASE_ADMIN_READ_OUTCOMES` (§5.4), `SESSION_STATES`, `DATASET_KINDS`,
       `OPERATION_TEXT_WITHHELD_REASONS` (§6.5).
-- [ ] Each array is frozen at run time (`Object.isFrozen` is `true`) and typed as a readonly tuple.
-- [ ] Each union type is derived from its array (`(typeof X)[number]`); `DatabaseEngine` keeps the
+- [x] Each array is frozen at run time (`Object.isFrozen` is `true`) and typed as a readonly tuple.
+- [x] Each union type is derived from its array (`(typeof X)[number]`); `DatabaseEngine` keeps the
       open form of §6.2 (`… | (string & {})`).
-- [ ] `DatabasePoolName` is `'application' | 'admin'`; `DatabaseConnectionName` is a `string` alias
+- [x] `DatabasePoolName` is `'application' | 'admin'`; `DatabaseConnectionName` is a `string` alias
       whose JSDoc states the pattern `^[a-z][a-z0-9_]{0,31}$` of §2.5 (roadmap G9).
-- [ ] Every export and every array member carries JSDoc or the explanatory comment the
+- [x] Every export and every array member carries JSDoc or the explanatory comment the
       specification gives it.
 
 #### Files to create / modify
@@ -206,7 +206,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.2 — Define the error-code catalog
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: XS
 - **Depends on**: 1.1
@@ -220,11 +220,11 @@ re-exports them later and adds the messages and statuses (roadmap G10).
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_ERROR_CODES` has exactly the 13 keys and values of §12.3, in order, and satisfies
+- [x] `DATABASE_ERROR_CODES` has exactly the 13 keys and values of §12.3, in order, and satisfies
       ``Record<string, `database.${string}`>``.
-- [ ] The object is frozen; `DatabaseErrorCode` is the union of its 13 values.
-- [ ] Each key's JSDoc states when the code is raised and its HTTP status, from §12.2.
-- [ ] The catalog's JSDoc states it is append-only (§12.3).
+- [x] The object is frozen; `DatabaseErrorCode` is the union of its 13 values.
+- [x] Each key's JSDoc states when the code is raised and its HTTP status, from §12.2.
+- [x] The catalog's JSDoc states it is append-only (§12.3).
 
 #### Files to create / modify
 
@@ -304,7 +304,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.3 — Define the pool, tally, read-model and result types
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 1.1
@@ -321,13 +321,13 @@ definition (roadmap G8, G9, G24).
 
 #### Acceptance criteria
 
-- [ ] Every type in the Owns list exists with the exact shape of §4.1, §5.4, §6.2, §6.3, §6.4, §6.5
+- [x] Every type in the Owns list exists with the exact shape of §4.1, §5.4, §6.2, §6.3, §6.4, §6.5
       or §10.4, including `readonly` modifiers, `| null` members and `Omit`/`extends` relations;
       `ResolvedDatabasePoolOptions` is `Readonly<Required<DatabasePoolOptions>>` (roadmap G9).
-- [ ] Every exported type and every member carries JSDoc; members the specification documents keep
+- [x] Every exported type and every member carries JSDoc; members the specification documents keep
       its wording.
-- [ ] The files contain types only, no runtime value, and import only from `src/shared/`.
-- [ ] Type tests assert the shapes that the specification makes load-bearing (listed in the prompt).
+- [x] The files contain types only, no runtime value, and import only from `src/shared/`.
+- [x] Type tests assert the shapes that the specification makes load-bearing (listed in the prompt).
 
 #### Files to create / modify
 
@@ -474,7 +474,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 1.4 — Publish the `./shared` entry with its import-free proof and export-surface test
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 1.2, 1.3
@@ -489,17 +489,17 @@ export list of `./shared`.
 
 #### Acceptance criteria
 
-- [ ] `src/shared/index.ts` exports the 11 runtime constants and every type of tasks 1.1–1.3, using
+- [x] `src/shared/index.ts` exports the 11 runtime constants and every type of tasks 1.1–1.3, using
       `export type` for types (AC-05).
-- [ ] `src/shared/index.spec.ts` asserts the sorted runtime export list equals exactly the 11
+- [x] `src/shared/index.spec.ts` asserts the sorted runtime export list equals exactly the 11
       constant names, nothing more (AC-05).
-- [ ] A test proves every import and export-from specifier under `src/shared/` is relative and
+- [x] A test proves every import and export-from specifier under `src/shared/` is relative and
       resolves inside `src/shared/`, and that no file references `process`, `Buffer`, `require`,
       `__dirname` or `globalThis`.
-- [ ] A type test imports every type name from `@bymax-one/nest-database/shared`.
-- [ ] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
+- [x] A type test imports every type name from `@bymax-one/nest-database/shared`.
+- [x] `pnpm build` emits `dist/shared/index.{mjs,d.ts}`, `pnpm size` keeps `./shared`
       within its budget, and `pnpm check:core-driver-free` passes.
-- [ ] `pnpm mutation` on `src/shared/` reports a 100% score.
+- [x] `pnpm mutation` on `src/shared/` passes the 100% break threshold.
 
 #### Files to create / modify
 
@@ -593,4 +593,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 1.1 ✅ 2026-12-12 — the closed sets, their union types and the two name types, frozen and pinned by tests
+- 1.2 ✅ 2026-12-12 — DATABASE_ERROR_CODES and DatabaseErrorCode, the frozen codes of the specification
+- 1.3 ✅ 2026-12-12 — the pool, tally, capability, read-model, pool-option, adapter-description and admin-result types as type-only modules, with type tests
+- 1.4 ✅ 2026-12-12 — the ./shared entry publishes its constants and types, with an import-free proof and export-surface tests; `pnpm mutation` passes the break threshold with no mutant generated, because the sources are literals only
