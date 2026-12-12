@@ -1,6 +1,6 @@
 # Phase 2 — core-contract-errors-and-fake-adapter
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P2
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ the module arrive in phases 3 and 4.
 | 2.1 | Implement `DatabaseException`, its messages and its statuses        | ✅ Done | P0       | M    | 1.4        |
 | 2.2 | Define the tokens, the limits and the module option and event types | ✅ Done | P0       | S    | 2.1        |
 | 2.3 | Define the adapter contract interfaces                              | ✅ Done | P0       | S    | 2.2        |
-| 2.4 | Implement `validatePoolOptions`                                     | 📋 ToDo | P0       | M    | 2.2        |
+| 2.4 | Implement `validatePoolOptions`                                     | ✅ Done | P0       | M    | 2.2        |
 | 2.5 | Implement `createFakeAdapter`                                       | 📋 ToDo | P0       | L    | 2.3, 2.4   |
 | 2.6 | Publish the core and `./testing` entry export lists                 | 📋 ToDo | P0       | S    | 2.5        |
 
@@ -474,7 +474,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 2.4 — Implement `validatePoolOptions`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.2
@@ -488,17 +488,17 @@ neutral pool options and to refuse a non-default value of an option the adapter 
 
 #### Acceptance criteria
 
-- [ ] `validatePoolOptions(undefined)` returns the frozen defaults (§4.1, §15.1): `max` 10, `min`
+- [x] `validatePoolOptions(undefined)` returns the frozen defaults (§4.1, §15.1): `max` 10, `min`
       0, `acquireTimeoutMs` 10000, `idleTimeoutMs` 10000, `maxLifetimeMs` 0.
-- [ ] Each option is refused when it is not an integer or is outside its bound — `max` 1 to 1000,
+- [x] Each option is refused when it is not an integer or is outside its bound — `max` 1 to 1000,
       `min` 0 to `max`, `acquireTimeoutMs` 100 to 2147483647, `idleTimeoutMs` 0 to 2147483647,
       `maxLifetimeMs` 0 to 2147483647 — with a test on each side of every bound (§18.2).
-- [ ] `min` greater than the resolved `max` is refused naming `pool.min`.
-- [ ] An option listed in `constraints.unsupported` is refused when given a value other than its
+- [x] `min` greater than the resolved `max` is refused naming `pool.min`.
+- [x] An option listed in `constraints.unsupported` is refused when given a value other than its
       default, and accepted when omitted or given its default (roadmap G5).
-- [ ] `details` is `{ option: 'pool.<name>', rule: <fixed sentence> }`; a test asserts that the
+- [x] `details` is `{ option: 'pool.<name>', rule: <fixed sentence> }`; a test asserts that the
       offending value appears in neither `details` nor the message.
-- [ ] A non-object `options` (`null`, a number, an array) is refused naming `pool`.
+- [x] A non-object `options` (`null`, a number, an array) is refused naming `pool`.
 
 #### Files to create / modify
 
@@ -901,5 +901,7 @@ Completion Protocol (after the agent reports done):
 - 2.2 ✅ 2026-12-12 — Tokens, limits, module option, event and classifier types, with a type test of the async factory
 
 - 2.3 ✅ 2026-12-12 — The adapter contract of the specification, its supporting types and a type test pinning every member
+
+- 2.4 ✅ 2026-12-12 — validatePoolOptions: defaults, bounds, min against max and unsupported options, never printing a value
 
 <!-- entries will be added as tasks complete -->
