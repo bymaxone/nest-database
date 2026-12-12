@@ -1,6 +1,6 @@
 # Phase 3 — core-registry-lifecycle-and-tally
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P3
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -51,7 +51,7 @@ test runs on `createFakeAdapter`.
 | ID  | Task                                                | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 3.1 | Validate and resolve the module options             | ✅ Done | P0       | M    | 2.6        |
-| 3.2 | Wrap the event hook so a faulty hook is absorbed    | 📋 ToDo | P0       | S    | 3.1        |
+| 3.2 | Wrap the event hook so a faulty hook is absorbed    | ✅ Done | P0       | S    | 3.1        |
 | 3.3 | Implement the tally and the adapter observer        | 📋 ToDo | P0       | M    | 3.2        |
 | 3.4 | Implement the connection registry and its lifecycle | 📋 ToDo | P0       | L    | 3.3        |
 
@@ -206,7 +206,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 3.2 — Wrap the event hook so a faulty hook is absorbed
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 3.1
@@ -220,18 +220,18 @@ and leaving a returned promise to the host.
 
 #### Acceptance criteria
 
-- [ ] `emit(event, data)` calls `onEvent(event, frozenData)` synchronously; without a hook it does
+- [x] `emit(event, data)` calls `onEvent(event, frozenData)` synchronously; without a hook it does
       nothing.
-- [ ] A throw is absorbed: `emit` never throws, and what the caller was doing continues.
-- [ ] After a throw, the next `emit` first delivers `hook_failed`, then the event itself: the
+- [x] A throw is absorbed: `emit` never throws, and what the caller was doing continues.
+- [x] After a throw, the next `emit` first delivers `hook_failed`, then the event itself: the
       report always arrives on the hook's next call (§9.3). The data of `hook_failed` carries
       `connection` and `engine` and nothing else, neither the thrown value nor the failed event's
       name (§9.3, roadmap G26): those of the event whose delivery threw, or, when that event
       carried none, those of the event the report precedes; when neither carries them, the report
       carries neither and its data is empty.
-- [ ] A run of throwing calls is reported once; reporting starts again only after a call that
+- [x] A run of throwing calls is reported once; reporting starts again only after a call that
       returned normally, so a hook that always throws cannot loop.
-- [ ] A hook that returns a rejected promise is not awaited and its rejection is not caught
+- [x] A hook that returns a rejected promise is not awaited and its rejection is not caught
       (§9.3).
 
 #### Files to create / modify
@@ -623,3 +623,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 3.1 ✅ 2026-12-12 — validateOptions refuses every rule of the option table with its code and path, never a value, and returns frozen resolved options with the defaults applied
+- 3.2 ✅ 2026-12-12 — the event hook wrapper delivers a frozen copy synchronously, absorbs a throw and reports it once per run as hook_failed on the next call with the failed event's connection and engine only
