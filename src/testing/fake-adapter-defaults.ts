@@ -13,7 +13,7 @@ import type {
   IDatabaseAdminReader,
   SlowOperationSourceState
 } from '@bymax-one/nest-database'
-import type { RawSlowOperations } from '@bymax-one/nest-database/shared'
+import type { RawDatasets, RawSlowOperations } from '@bymax-one/nest-database/shared'
 
 /** Capabilities a test may override: everything except what identifies the adapter. */
 export type FakeCapabilities = Partial<Omit<DatabaseCapabilities, 'engine' | 'contractVersion'>>
@@ -133,6 +133,60 @@ function capText(item: FixedOperation, textMaxLength: number): RawSlowOperations
     : { ...item, text: item.text.slice(0, textMaxLength), isTextTruncated: true }
 }
 
+/** The figures of a fixed dataset, before the capabilities decide which ones are reported. */
+interface FixedFigures {
+  totalBytes: number
+  dataBytes: number
+  indexBytes: number
+  recordEstimate: number
+}
+
+/**
+ * Builds a fixed dataset as the capabilities describe the engine: the first dataset kind, a
+ * namespace only when the engine has one, and `null` for every figure it does not report.
+ *
+ * @param capabilities - The resolved capabilities of the adapter.
+ * @param name - The dataset's name.
+ * @param figures - Every figure, before the capabilities filter them.
+ * @returns The dataset a conforming adapter with these capabilities could return.
+ */
+function fixedDataset(
+  capabilities: DatabaseCapabilities,
+  name: string,
+  figures: FixedFigures
+): RawDatasets['items'][number] {
+  const { datasetFigures } = capabilities
+  return {
+    namespace: capabilities.datasetNamespaceKind === null ? null : 'public',
+    name,
+    kind: capabilities.datasetKinds[0] ?? 'table',
+    totalBytes: figures.totalBytes,
+    dataBytes: datasetFigures.dataBytes ? figures.dataBytes : null,
+    indexBytes: datasetFigures.indexBytes ? figures.indexBytes : null,
+    recordEstimate: datasetFigures.recordEstimate ? figures.recordEstimate : null
+  }
+}
+
+/**
+ * Reports a fixed operation as the source describes itself: one execution per row when it does not
+ * aggregate, and no record count when it has none.
+ *
+ * @param item - A fixed operation of the fake.
+ * @param source - The slow-operation capabilities of the adapter.
+ * @returns The operation a conforming adapter with this source could return.
+ */
+function asReported(
+  item: FixedOperation,
+  source: DatabaseCapabilities['slowOperations']
+): FixedOperation {
+  return {
+    ...item,
+    calls: source.isAggregated ? item.calls : 1,
+    meanTimeMs: source.isAggregated ? item.meanTimeMs : item.totalTimeMs,
+    records: source.hasRecordCount ? item.records : null
+  }
+}
+
 /**
  * Builds the reads every unscripted fake resolves, each with small fixed data of the declared
  * shape.
@@ -154,24 +208,18 @@ export function createDefaultReads(capabilities: DatabaseCapabilities): FakeRead
     datasets: () =>
       ok({
         items: [
-          {
-            namespace: 'public',
-            name: 'alpha',
-            kind: 'table',
+          fixedDataset(capabilities, 'alpha', {
             totalBytes: 2048,
             dataBytes: 1536,
             indexBytes: 512,
             recordEstimate: 120
-          },
-          {
-            namespace: 'public',
-            name: 'beta',
-            kind: 'table',
+          }),
+          fixedDataset(capabilities, 'beta', {
             totalBytes: 1024,
             dataBytes: 512,
             indexBytes: 512,
             recordEstimate: 40
-          }
+          })
         ],
         isScanTruncated: false
       }),
@@ -181,14 +229,18 @@ export function createDefaultReads(capabilities: DatabaseCapabilities): FakeRead
         limit: 100,
         byState: capabilities.sessionStates.map((state) => ({ state, count: 1 })),
         waitingOnLock: 0,
-        byClient: [{ address: '192.0.2.1', count: capabilities.sessionStates.length }]
+        byClient: capabilities.hasSessionClients
+          ? [{ address: '192.0.2.1', count: capabilities.sessionStates.length }]
+          : null
       }),
     adminAccess: () => ok({ isSuperuser: false, canWrite: false }),
     slowOperationSource: () => Promise.resolve(source),
     serverVersion: () => Promise.resolve('fake-1.0.0'),
     slowOperations: (params) =>
       ok({
-        items: SLOW_OPERATIONS.map((item) => capText(item, params.textMaxLength)),
+        items: SLOW_OPERATIONS.map((item) => asReported(item, capabilities.slowOperations))
+          .filter((item) => item.calls >= params.minCalls)
+          .map((item) => capText(item, params.textMaxLength)),
         since: null,
         evictions: null,
         hasHiddenOperations: false

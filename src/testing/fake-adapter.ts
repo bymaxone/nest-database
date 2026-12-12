@@ -252,7 +252,15 @@ function createReader(runtime: FakeRuntime, config: FakeConfig): IDatabaseAdminR
       guarded(context, () => reads.slowOperationSource(context)),
     readServerVersion: (context) => guarded(context, () => reads.serverVersion(context)),
     readSlowOperations: (params, context) =>
-      common('slow_operations', context, () => reads.slowOperations(params, context)),
+      common('slow_operations', context, async () => {
+        const outcome = await reads.slowOperations(params, context)
+        return outcome.status === 'ok'
+          ? {
+              status: 'ok',
+              data: { ...outcome.data, items: outcome.data.items.slice(0, params.limit + 1) }
+            }
+          : outcome
+      }),
     readSection: (sectionId, params, context) =>
       guarded(context, () =>
         capabilities.sections.some((section) => section.id === sectionId)

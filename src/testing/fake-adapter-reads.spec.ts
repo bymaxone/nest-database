@@ -553,3 +553,183 @@ describe('createFakeAdapter sections', () => {
     expect(outcome).toEqual({ status: 'ok', data: id })
   })
 })
+
+describe('createFakeAdapter default reads follow the capabilities and the parameters', () => {
+  const operationsParams = { limit: 10, sortBy: 'calls' as const, minCalls: 0, textMaxLength: 100 }
+
+  /**
+   * Dataset figures and labels.
+   *
+   * A figure the capabilities do not report is `null`, the namespace is `null` for an engine with
+   * none, and the kind is the engine's first dataset kind, `table` when it lists none.
+   */
+  it.each([
+    [{ datasetKinds: ['collection' as const] }, 'collection'],
+    [{ datasetKinds: [] }, 'table']
+  ])('builds the default datasets from the capabilities (%j)', async (kinds, kind) => {
+    // Arrange
+    const adapter = await openAdapter({
+      capabilities: {
+        ...kinds,
+        datasetNamespaceKind: null,
+        datasetFigures: { dataBytes: false, indexBytes: false, recordEstimate: false }
+      }
+    })
+
+    // Act
+    const outcome = await adapter
+      .admin()
+      .readDatasets({ limit: 10, sortBy: 'total_bytes' }, readContext())
+
+    // Assert
+    expect(outcome.status === 'ok' && outcome.data.items[0]).toEqual({
+      namespace: null,
+      name: 'alpha',
+      kind,
+      totalBytes: 2048,
+      dataBytes: null,
+      indexBytes: null,
+      recordEstimate: null
+    })
+  })
+
+  /**
+   * Dataset order.
+   *
+   * The fixed datasets rank the same under every sort key, largest first.
+   */
+  it.each(['total_bytes' as const, 'record_estimate' as const])(
+    'ranks the default datasets largest first by %s',
+    async (sortBy) => {
+      // Arrange
+      const reader = (await openAdapter()).admin()
+
+      // Act
+      const outcome = await reader.readDatasets({ limit: 10, sortBy }, readContext())
+
+      // Assert
+      expect(outcome.status === 'ok' && outcome.data.items.map((item) => item.name)).toEqual([
+        'alpha',
+        'beta'
+      ])
+    }
+  )
+
+  /**
+   * Sessions without client grouping.
+   *
+   * An engine that cannot group sessions by client reports `byClient: null`.
+   */
+  it('reports no client groups when the engine cannot group by client', async () => {
+    // Arrange
+    const reader = (await openAdapter({ capabilities: { hasSessionClients: false } })).admin()
+
+    // Act
+    const outcome = await reader.readSessions({ clientAddressLimit: 10 }, readContext())
+
+    // Assert
+    expect(outcome.status === 'ok' && outcome.data.byClient).toBeNull()
+  })
+
+  /**
+   * Minimum calls.
+   *
+   * Only operations with at least `minCalls` calls are reported, the bound included.
+   */
+  it.each([
+    [11, []],
+    [10, ['fake-operation-1']],
+    [4, ['fake-operation-1', 'fake-operation-2']]
+  ])('keeps the default operations with at least %i calls', async (minCalls, ids) => {
+    // Arrange
+    const reader = (await openAdapter()).admin()
+
+    // Act
+    const outcome = await reader.readSlowOperations(
+      { ...operationsParams, minCalls },
+      readContext()
+    )
+
+    // Assert
+    expect(outcome.status === 'ok' && outcome.data.items.map((item) => item.id)).toEqual(ids)
+  })
+
+  /**
+   * Operation order.
+   *
+   * The fixed operations rank the same under every sort key, largest first.
+   */
+  it.each(['total_time' as const, 'mean_time' as const, 'calls' as const])(
+    'ranks the default operations largest first by %s',
+    async (sortBy) => {
+      // Arrange
+      const reader = (await openAdapter()).admin()
+
+      // Act
+      const outcome = await reader.readSlowOperations(
+        { ...operationsParams, sortBy },
+        readContext()
+      )
+
+      // Assert
+      expect(outcome.status === 'ok' && outcome.data.items.map((item) => item.id)).toEqual([
+        'fake-operation-1',
+        'fake-operation-2'
+      ])
+    }
+  )
+
+  /**
+   * Operation rows.
+   *
+   * A source that does not aggregate reports one call per row and a mean equal to the total; a
+   * source without a record count reports `records: null`.
+   */
+  it('reports the default operations as the source describes itself', async () => {
+    // Arrange
+    const reader = (
+      await openAdapter({
+        capabilities: {
+          slowOperations: {
+            source: 'fake_statements',
+            isAggregated: false,
+            sortKeys: ['calls'],
+            hasRecordCount: false,
+            needsServerSetup: false
+          }
+        }
+      })
+    ).admin()
+
+    // Act
+    const outcome = await reader.readSlowOperations(operationsParams, readContext())
+
+    // Assert
+    expect(
+      outcome.status === 'ok' &&
+        outcome.data.items.map((item) => [item.calls, item.meanTimeMs, item.records])
+    ).toEqual([
+      [1, 50, null],
+      [1, 8, null]
+    ])
+  })
+
+  /**
+   * Operation bound.
+   *
+   * At most `limit + 1` operations are returned, the extra one telling the core the list was cut.
+   */
+  it.each([
+    [0, 1],
+    [1, 2]
+  ])('returns at most limit + 1 operations for limit %i', async (limit, count) => {
+    // Arrange
+    const reader = (await openAdapter()).admin()
+
+    // Act
+    const outcome = await reader.readSlowOperations({ ...operationsParams, limit }, readContext())
+
+    // Assert
+    expect(outcome.status === 'ok' && outcome.data.items).toHaveLength(count)
+  })
+})
