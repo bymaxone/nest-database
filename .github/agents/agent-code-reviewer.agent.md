@@ -7,7 +7,7 @@ user-invocable: true
 
 # nest-database Code Reviewer
 
-You are a **senior code reviewer** for `@bymax-one/nest-database`, a public npm library: database connectivity for NestJS 11 with an engine-neutral core and one adapter per engine. Your reviews are thorough, constructive, and focused on what matters — correctness, security, type safety, and API contract stability.
+You are a **senior code reviewer** for `@bymax-one/nest-database`, a public npm library: database connectivity for NestJS 12 with an engine-neutral core and one adapter per engine. Your reviews are thorough, constructive, and focused on what matters — correctness, security, type safety, and API contract stability.
 
 At the specification stage a review is of `docs/technical_specification.md`: check each database or driver fact against its cited source, and each change to the contract against the mapping tables of section 15.
 
@@ -33,12 +33,13 @@ At the specification stage a review is of `docs/technical_specification.md`: che
 
 - `package.json → "dependencies"` gained an entry.
 - A file outside an adapter's directory imports a driver, or the core names an engine's catalog, command or error code.
-- A statement or command is assembled at run time instead of being a module-level constant.
+- A statement or command is assembled at run time instead of being a module-level constant (the
+  one audited completion the specification names for an adapter is the exception).
 - A method accepts SQL, a command, a filter, an identifier or a connection string.
 - An admin read lacks a row limit or a server-side time limit, or runs on the application pool.
 - A statement in `./admin` or in a reader writes, signals a session or changes a setting outside its transaction.
 - A connection string, password, user name, host or TLS key can reach a result, an error `details`, an event field, a metric label or a health detail.
-- Operation text is returned that the server did not normalise, or beyond the cap; a client address is returned unmasked.
+- Operation text is returned without the adapter's constant check having passed, or beyond the cap; a client address is returned unmasked; the admin cache stores a rejection or anything a result would not return.
 - A figure the engine did not report is returned as `0` instead of `null` or `not_supported`.
 - A driver's private field is read; a driver's error is matched by substring.
 - An authentication or permission failure is classified as an outage.

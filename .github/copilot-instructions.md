@@ -1,6 +1,6 @@
 # nest-database — Repository Instructions
 
-`@bymax-one/nest-database` is a public npm library: database connectivity for NestJS 11, with an engine-neutral core and one adapter per engine (PostgreSQL first; MongoDB and MySQL planned). Runtime: Node 24+. Package manager: pnpm.
+`@bymax-one/nest-database` is a public npm library: database connectivity for NestJS 12, with an engine-neutral core and one adapter per engine (PostgreSQL first; MongoDB and MySQL planned). Runtime: Node 26+. Package manager: pnpm.
 
 **Status:** specification stage. The repository holds the design in `docs/technical_specification.md` and no source code. The rules below bind the implementation from its first commit.
 
@@ -28,7 +28,7 @@ src/
 
 1. **`package.json → "dependencies"` must remain empty** — every runtime requirement is a peer; every database driver is an optional peer.
 2. **The core imports no driver** and names no engine's catalog, command or error code.
-3. **No method accepts a query.** No SQL, command, filter, identifier or connection string from a caller; every statement is a module-level constant.
+3. **No method accepts a query.** No SQL, command, filter, identifier or connection string from a caller; every statement is a module-level constant, except the one audited completion the specification names for an adapter.
 4. **`./admin` is read-only and bounded** — a row limit, a server-side time limit and the admin pool on every read.
 5. **No secret in any output** — results, error `details`, event fields, metric labels, health details.
 6. **Error codes are namespaced `database.*`** via `DATABASE_ERROR_CODES` (append-only). Throw `DatabaseException`, never raw errors.

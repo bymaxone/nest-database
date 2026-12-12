@@ -2,7 +2,7 @@
 
 > **Type:** npm public library (NOT an application)
 > **Package:** `@bymax-one/nest-database` — database connectivity for NestJS: an engine-neutral core with one adapter per engine (PostgreSQL first; MongoDB and MySQL planned)
-> **Runtime:** Node.js 24+ | Zero direct dependencies (functionality via peer deps)
+> **Runtime:** Node.js 26+ | NestJS 12 | Zero direct dependencies (functionality via peer deps)
 > **Status:** Specification stage. The repository holds the design and no source code; the package is not published. Every rule below binds the implementation from its first commit.
 
 ---
@@ -36,10 +36,11 @@
 
 **5. Security — Non-Negotiable**
 
-- **No free-form query.** No method accepts SQL, a command, a filter, an identifier or a connection string. Every statement is a module-level constant; caller values are bind parameters; sort keys select among constants.
+- **No free-form query.** No method accepts SQL, a command, a filter, an identifier or a connection string. Every statement is a module-level constant; caller values are bind parameters; sort keys select among constants. The one exception is the audited completion the specification names for an adapter, where a value that is not a caller's completes a constant.
 - **`./admin` is read-only.** No statement that writes, signals a session or changes a setting. Every read runs on the admin pool, never the application pool, with a row limit and a server-side time limit.
 - **No secret in any output.** A connection string, password, user name, host or TLS key never appears in a result, an error `details`, an event field other than the raw `error`, a metric label or a health detail.
-- **Statement text** is returned only when the server normalised it, capped, and withheld on a sensitive pattern. **Client addresses** are masked before grouping.
+- **Statement text** is returned only when the adapter's deterministic check finds no constant in it (the server's normalisation is not trusted), capped, and withheld on a sensitive pattern. The pattern check cannot be disabled; the list is extended, never shortened. **Client addresses** are masked before grouping.
+- **The admin cache** holds finished results only: nothing a result would not return, and never a rejection.
 - **Metric labels** are members of closed sets.
 
 **6. NestJS Patterns**
@@ -47,7 +48,8 @@
 - Injection tokens: `Symbol()` — never strings (`BYMAX_DATABASE_*`).
 - `@Inject(TOKEN)` must be explicit on every provider (the build strips decorator metadata — implicit DI breaks in the published package).
 - Dynamic module via `ConfigurableModuleBuilder` — `forRoot()` and `forRootAsync()`. Global by default through `setExtras`.
-- No `Scope.REQUEST`. Pools open at `OnModuleInit` and close at `OnApplicationShutdown`.
+- Outage translation is automatic for route handlers: the core binds its interceptor under `APP_INTERCEPTOR`. It rethrows and never renders a response; the library ships no exception filter. `guard()` covers code outside interceptors.
+- No `Scope.REQUEST`. Pools are built while the module's providers are constructed, checked at `OnModuleInit` and closed at `OnApplicationShutdown`.
 - A subpath imports the core by **package specifier** (`@bymax-one/nest-database`), never relatively, so the published bundles share one copy of the classes and tokens.
 
 **7. Code Style**
@@ -66,14 +68,14 @@
 
 ## Subpaths
 
-| Subpath           | Purpose                                                        | Peer deps                                            |
-| ----------------- | -------------------------------------------------------------- | ---------------------------------------------------- |
-| `.` (core)        | NestJS module, `DatabaseService`, errors, the adapter contract | NestJS 11, reflect-metadata                          |
-| `./admin`         | Read-only admin service and its result types                   | The core entry                                       |
-| `./observability` | Readiness indicator and pool metrics                           | Optional peers `@bymax-one/nest-core`, `prom-client` |
-| `./postgres`      | PostgreSQL adapter and pool providers                          | Optional peer `pg`                                   |
-| `./testing`       | Adapter conformance kit and a fake adapter                     | The core entry                                       |
-| `./shared`        | Types and constants (zero deps)                                | None                                                 |
+| Subpath           | Purpose                                                                                | Peer deps                                                      |
+| ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `.` (core)        | NestJS module, `DatabaseService`, the outage interceptor, errors, the adapter contract | NestJS 12, reflect-metadata, rxjs                              |
+| `./admin`         | Read-only admin service, its result cache and its result types                         | The core entry                                                 |
+| `./observability` | Readiness indicator and pool metrics                                                   | Optional peers `@bymax-one/nest-core`, `@prometheus-io/client` |
+| `./postgres`      | PostgreSQL adapter and pool providers                                                  | Optional peer `pg`                                             |
+| `./testing`       | Adapter conformance kit and a fake adapter                                             | The core entry                                                 |
+| `./shared`        | Types and constants (zero deps)                                                        | None                                                           |
 
 Reserved, not exported yet: `./mongodb`, `./mysql`.
 

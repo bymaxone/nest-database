@@ -56,7 +56,7 @@ The following classes are explicitly in scope:
 - **Injection through the admin surface** — any caller-supplied value that reaches statement or command text, an identifier, or a sort expression
 - **Write through the read-only surface** — any path by which `./admin` changes data, a setting, a session or the server's statistics
 - **Credential disclosure** — a connection string, password, user name, host or TLS key in a result, an error response, an event field, a metric or a health detail
-- **Data disclosure through statement text** — literal values returned despite normalisation, a bypass of the length cap or of the sensitive-pattern withholding
+- **Data disclosure through statement text** — a literal value returned in an operation text (a text the constant check should have withheld), a bypass of the length cap or of the sensitive-pattern withholding
 - **Address disclosure** — an unmasked client address in any admin result
 - **Unbounded reads** — a read without a row limit or a server-side time limit, a bypass of `maxLimit`, or a read that can hold a connection past its deadline
 - **Pool starvation** — an admin read that takes a connection from the application pool, or a way to open more admin connections than configured
@@ -72,7 +72,7 @@ These are not vulnerabilities in `@bymax-one/nest-database` itself:
 - **A missing guard on the application's admin controller.** The library ships a service and no route; authorization is the application's, and the documentation says so
 - Misconfigurations in the **consuming application** (an over-privileged monitoring role, TLS verification switched off by the application, credentials in a public repository)
 - Values the application concatenates into its own SQL instead of binding them, which the server then records as part of a statement
-- Issues in optional peer dependencies (the database drivers, `prom-client`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
+- Issues in optional peer dependencies (the database drivers, `@prometheus-io/client`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
 - Vulnerabilities of the database server itself
 - Denial of service through legitimate authenticated load on the application's own routes
 - Theoretical attacks without a practical demonstration
@@ -88,7 +88,7 @@ Code that runs in the same process as the library (your application, its depende
 - Give the admin pool a dedicated monitoring role with no privilege on application schemas (the PostgreSQL recipe is in [section 17 of the specification](docs/technical_specification.md#17-setup-guide-postgresql))
 - Configure TLS through the adapter's `ssl` option and keep certificate verification on
 - Treat the raw `error` of an event as sensitive: log it, never return it
-- Bind values as parameters in your own queries, so the server normalises them out of recorded statement text
+- Bind values as parameters in your own queries: a statement recorded with a literal is returned without its text, and a value written into an identifier or an alias is not a literal to any parser
 
 The full threat analysis is [section 13 of the specification](docs/technical_specification.md#13-security-model-and-threat-analysis).
 
