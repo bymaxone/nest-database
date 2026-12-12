@@ -1,6 +1,6 @@
 # Phase 3 — core-registry-lifecycle-and-tally
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P3
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ test runs on `createFakeAdapter`.
 | --- | --------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 3.1 | Validate and resolve the module options             | ✅ Done | P0       | M    | 2.6        |
 | 3.2 | Wrap the event hook so a faulty hook is absorbed    | ✅ Done | P0       | S    | 3.1        |
-| 3.3 | Implement the tally and the adapter observer        | 📋 ToDo | P0       | M    | 3.2        |
+| 3.3 | Implement the tally and the adapter observer        | ✅ Done | P0       | M    | 3.2        |
 | 3.4 | Implement the connection registry and its lifecycle | 📋 ToDo | P0       | L    | 3.3        |
 
 ---
@@ -333,7 +333,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 3.3 — Implement the tally and the adapter observer
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 3.2
@@ -348,20 +348,20 @@ into the tally, notifies listeners and emits the three pool events through the h
 
 #### Acceptance criteria
 
-- [ ] A new tally's snapshot holds every member of every closed set at zero: both pools ×
+- [x] A new tally's snapshot holds every member of every closed set at zero: both pools ×
       `DATABASE_ACQUIRE_OUTCOMES` (`count` and `totalMs`) and `DATABASE_POOL_EVENT_NAMES`, and
       `DATABASE_ADMIN_READ_NAMES` × `DATABASE_ADMIN_READ_OUTCOMES`, plus `adminCacheHits` per read
       (AC-17).
-- [ ] `snapshot()` returns a new deeply frozen object each call, never updated afterwards (§5.3).
-- [ ] An admin read with `isCached: true` adds to `adminCacheHits` only; with `false` it adds to
+- [x] `snapshot()` returns a new deeply frozen object each call, never updated afterwards (§5.3).
+- [x] An admin read with `isCached: true` adds to `adminCacheHits` only; with `false` it adds to
       `adminReads[read][outcome]` only (§5.3).
-- [ ] A pool, outcome, event, read or admin outcome outside its closed set, or a duration that is
+- [x] A pool, outcome, event, read or admin outcome outside its closed set, or a duration that is
       negative, `NaN` or infinite, is refused and changes nothing (AC-17).
-- [ ] The observer never throws, even for a hostile observation object (a throwing getter, a
+- [x] The observer never throws, even for a hostile observation object (a throwing getter, a
       Proxy); a refused observation is dropped.
-- [ ] `observer.event` emits `connection_opened`, `connection_closed` and `idle_error` with
+- [x] `observer.event` emits `connection_opened`, `connection_closed` and `idle_error` with
       `{ connection, engine, pool }`, plus the raw `error` for `idle_error` only, and counts them.
-- [ ] Acquisition listeners receive a frozen `DatabaseAcquireObservation` synchronously; a listener
+- [x] Acquisition listeners receive a frozen `DatabaseAcquireObservation` synchronously; a listener
       that throws is absorbed; the remover is idempotent.
 
 #### Files to create / modify
@@ -624,3 +624,4 @@ Completion Protocol (after the agent reports done):
 
 - 3.1 ✅ 2026-12-12 — validateOptions refuses every rule of the option table with its code and path, never a value, and returns frozen resolved options with the defaults applied
 - 3.2 ✅ 2026-12-12 — the event hook wrapper delivers a frozen copy synchronously, absorbs a throw and reports it once per run as hook_failed on the next call with the failed event's connection and engine only
+- 3.3 ✅ 2026-12-12 — the per-connection tally holds every closed-set member from zero and refuses open values, the listeners absorb a throwing listener, and the adapter observer never throws and emits the pool events through the hook
