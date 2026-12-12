@@ -1,6 +1,6 @@
 # Phase 4 — database-service-and-module
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P4
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -64,7 +64,7 @@ with `guard`, and shuts down after its HTTP server. The global interceptor arriv
 | 4.1 | Implement outage classification and translation                        | ✅ Done | P0       | M    | 3.4        |
 | 4.2 | Implement `DatabaseService`                                            | ✅ Done | P0       | L    | 4.1        |
 | 4.3 | Implement `BymaxDatabaseModule`                                        | ✅ Done | P0       | L    | 4.2        |
-| 4.4 | Complete the core entry and integrate the module with the fake adapter | 📋 ToDo | P0       | S    | 4.3        |
+| 4.4 | Complete the core entry and integrate the module with the fake adapter | ✅ Done | P0       | S    | 4.3        |
 
 ---
 
@@ -555,7 +555,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 4.4 — Complete the core entry and integrate the module with the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 4.3
@@ -569,16 +569,16 @@ specifier only, the fake adapter, the usage of §5.5.
 
 #### Acceptance criteria
 
-- [ ] `src/server/index.ts` exports everything §3.3 lists for the core except
+- [x] `src/server/index.ts` exports everything §3.3 lists for the core except
       `DatabaseOutageInterceptor`, which task 5.1 adds, and nothing else (AC-05).
-- [ ] `src/server/index.spec.ts` asserts the exact runtime export list, sorted, and that every
+- [x] `src/server/index.spec.ts` asserts the exact runtime export list, sorted, and that every
       exported symbol, value or type, has a JSDoc comment on its declaration.
-- [ ] A consumer-style test imports only `@bymax-one/nest-database` and
+- [x] A consumer-style test imports only `@bymax-one/nest-database` and
       `@bymax-one/nest-database/testing`, registers two connections, injects `DatabaseService`,
       reads a handle, pings, translates an outage with `guard`, and shuts down cleanly.
-- [ ] `pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free` pass with the
+- [x] `pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free` pass with the
       new exports.
-- [ ] `pnpm mutation` reports 100% on the files of this phase.
+- [x] `pnpm mutation` reports 100% on the files of this phase.
 
 #### Files to create / modify
 
@@ -674,3 +674,4 @@ Completion Protocol (after the agent reports done):
 - 4.1 ✅ 2026-12-12 — Outage rule: cause-chain walk, classifier questions, translation across connections, boot ping on the same rule.
 - 4.2 ✅ 2026-12-12 — DatabaseService with name resolution, handle, ping with its own deadline, outage methods, tally snapshot, admin-read recording and acquisition listeners.
 - 4.3 ✅ 2026-12-12 — BymaxDatabaseModule on ConfigurableModuleBuilder: forRoot and forRootAsync (factory, class, existing), isGlobal through setExtras, validation at registration, boot ping at OnModuleInit and reverse close at OnApplicationShutdown.
+- 4.4 ✅ 2026-12-12 — Core entry exports the module and the service; export surface and JSDoc asserted; consumer-style integration test on the fake adapter.
