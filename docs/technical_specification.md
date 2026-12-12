@@ -2537,7 +2537,7 @@ checks behind `canWrite` is a section (`postgres.server`, §11.6).
 `readServerVersion` (§6.4), called with the `DatabaseReadContext` the service builds for every read
 (§10.5, step 2), so it runs on the admin pool under the same server time limit and client deadline.
 The string is copied as the adapter returned it; the service does not parse it. It is the version
-the server reports for itself and carries no host, port, user name or path. Its outcomes follow the
+the server reports for itself, fixed when the server was built. Its outcomes follow the
 admin-access read:
 
 | `readServerVersion`                                                                    | `serverVersion` | Stored in the cache (§10.8) | Counted by `recordAdminRead` as `server_version` |
@@ -3420,8 +3420,8 @@ SELECT current_setting('server_version') AS server_version;
   `PG_VERSION` when building the server." It is a preset, read-only parameter; `SHOW` lists it as
   `SERVER_VERSION`, "the server's version number".
 - The adapter returns the string unchanged, for example `'18.1'`, and does not parse it. Any text a
-  build appends to the number is part of the string and is returned with it; it names the build,
-  not a host, a user or a path. The reader never resolves `null` on PostgreSQL: the setting exists
+  build appends to the number is part of the string and is returned with it; it is fixed when
+  the server is built. The reader never resolves `null` on PostgreSQL: the setting exists
   on every server.
 - `version()` is not used. It "Returns a string describing the PostgreSQL server's version", and
   its documentation adds: "You can also get this information from `server_version`". The reader takes
@@ -3432,7 +3432,7 @@ SELECT current_setting('server_version') AS server_version;
 - Which roles may read the setting is not stated in the documentation (**UNVERIFIED**, §25.3,
   U26). The monitoring role of §17.1 holds `pg_read_all_settings` through `pg_monitor`, which
   "allows reading all configuration variables, even those normally visible only to superusers".
-- **Failure mapping.** SQLSTATE `57014` → `database.read_timeout`; SQLSTATE `42501` or any other error
+- **Failure mapping.** SQLSTATE `57014` → `database.read_timeout`; SQLSTATE `42501` or any other code
   rejects (`database.admin_read_failed`), and `describeConfig()` reports `serverVersion: null` as in
   §10.4. None is expected.
 
@@ -4096,7 +4096,7 @@ Consequences for the contract:
   adapter is specified (§25.1, Q10). It is why the reader returns `RawDatasets`, a list with its
   scan flag, instead of a "complete ranking": the extra row alone cannot say that a scan stopped
   short, because a cut scan can yield fewer than `limit` items.
-- The other reads were checked for the same gap. No read lists indexes: index bytes are a figure
+- The other reads have no such gap. No read lists indexes: index bytes are a figure
   of a dataset. The slow-operation read ranks its whole source in each engine (the PostgreSQL
   view, the MongoDB profiler's capped collection, the MySQL digest table); what a source discards
   for lack of room is `evictions`, and what it hides is `hasHiddenOperations`. The session read
@@ -4300,10 +4300,10 @@ alone:
 13. The dataset read returns `RawDatasets` with `isScanTruncated`, because MongoDB has no bounded
     ranking and its adapter cuts its own scan.
 
-No member of the contract remains that only PostgreSQL can implement. Three points are left to the
+No member of the contract remains that only PostgreSQL can implement. Some points are left to the
 adapters themselves: bounding MongoDB's per-collection statistics (decided in principle, §25.1,
-Q10), deriving MySQL's `waiting` count from events, and the two unverified access rules of the
-admin-access read.
+Q10), deriving MySQL's `waiting` count from events, and the unverified access rules of the
+admin reads.
 
 ---
 
