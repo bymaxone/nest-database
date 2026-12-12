@@ -616,7 +616,8 @@ export type {
 } from './conformance-cases'
 ```
 
-**Shared (`@bymax-one/nest-database/shared`):** every result type named above, `DATABASE_ERROR_CODES`,
+**Shared (`@bymax-one/nest-database/shared`):** every result type named above, every type the
+adapter contract takes or returns (§6.3 to §6.5), `DATABASE_ERROR_CODES`,
 `DATABASE_ENGINES`, `DATABASE_OUTAGE_REASONS`, `DATABASE_EVENT_NAMES`, `SESSION_STATES`,
 `DATASET_KINDS` and their union types. It imports nothing, so a browser dashboard can depend on it.
 
@@ -992,7 +993,8 @@ export interface IDatabaseAdapter<THandle = unknown> {
 
   /**
    * One cheap round trip on the application pool, checking a connection out and back in.
-   * Rejects with the driver's own error; the core translates it.
+   * Rejects with the driver's own error, which the core translates, or with `database.not_ready`
+   * outside the `open` state (§6.6).
    */
   ping(context: DatabaseReadContext): Promise<void>
 
@@ -1138,7 +1140,7 @@ export interface DatabaseCapabilities {
     /** Whether the source must be set up on the server before it answers (§17). */
     needsServerSetup: boolean
   }
-  /** The engine-specific sections this adapter offers (§10.7). */
+  /** The engine-specific sections this adapter offers (§10.6). */
   sections: readonly DatabaseEngineSectionDescriptor[]
 }
 
@@ -1162,14 +1164,20 @@ Keeping the two apart means capabilities need no connection and never fail.
 ### 6.4 `IDatabaseAdminReader`
 
 Every method takes a `DatabaseReadContext`, runs on the **admin pool**, and resolves an
-`AdminReadOutcome<T>`. A method rejects only with the driver's own error (the core translates it) —
-"not supported" and "not available" are outcomes, not errors.
+`AdminReadOutcome<T>`. A method rejects with the driver's own error (the core translates it), with
+`database.not_ready` outside the `open` state (§6.6), or with `database.admin_busy` when no
+connection of the admin pool became free within `context.timeoutMs` — "not supported" and "not
+available" are outcomes, not errors.
 
 ```typescript
+/**
+ * `remedy` is a stable code of the step that would make the read available (§17.4), or `null`
+ * when the adapter names none. The service copies it to the envelope unchanged.
+ */
 export type AdminReadOutcome<T> =
   | { status: 'ok'; data: T }
   | { status: 'not_supported' }
-  | { status: 'not_available'; reason: AdminUnavailableReason }
+  | { status: 'not_available'; reason: AdminUnavailableReason; remedy: string | null }
 
 /** Why a supported read has no data on this server. A closed set. */
 export type AdminUnavailableReason =
@@ -1287,20 +1295,24 @@ export type SessionState = (typeof SESSION_STATES)[number]
 
 /** What an adapter returns; client addresses are still raw. */
 export interface RawSessions {
-  /** Sessions of this store, all states. */
+  /** Sessions of this store, all states; of the whole server when the engine cannot tell. */
   total: number
-  /** The server's session ceiling, or `null` when it is not readable. */
+  /** The server's ceiling for all stores and roles together, or `null` when not readable. */
   limit: number | null
   /** One entry per state in `capabilities.sessionStates`, zero included. */
   byState: readonly { state: SessionState; count: number }[]
   /** Sessions waiting on a lock, or `null` when the engine does not report it. */
   waitingOnLock: number | null
-  /** Raw client addresses with counts, at most `clientLimit` rows, or `null` when unsupported. */
+  /** The `clientLimit` raw client addresses with the most sessions, or `null` when unsupported. */
   byClient: readonly { address: string; count: number }[] | null
 }
 
 /** What the service returns: the same, with `byClient` masked and merged. */
 export interface SessionsByState extends Omit<RawSessions, 'byClient'> {
+  /**
+   * Masked address groups. A count sums the raw addresses the adapter returned, so for a network
+   * with more addresses than `clientLimit` it is a floor, not that network's total (§13.5).
+   */
   byClient: readonly { address: string; count: number }[] | null
 }
 
@@ -1494,9 +1506,12 @@ documentation and source, Appendix C):
 | (adapter) `maxUses` | `maxUses`                 | unset           | `Infinity`       |                                                                                   |
 
 The admin pool is built with `max: admin.maxConnections`, `min: 0`, `idleTimeoutMillis: 10000`,
-`connectionTimeoutMillis` equal to the admin read time limit, and `application_name` set to the
-connection's `applicationName` followed by `:admin` (or `nest-database:admin` when unset), so an
-operator can tell the library's own sessions apart in the session list.
+`connectionTimeoutMillis: 30000` (the upper bound of an admin read's time limit, as a backstop), and
+`application_name` set to the connection's `applicationName` followed by `:admin` (or
+`nest-database:admin` when unset), so an operator can tell the library's own sessions apart in the
+session list. The wait for an admin connection is bounded per read, because the read's time limit
+reaches the adapter only in its `DatabaseReadContext`: the reader stops waiting at `timeoutMs`,
+rejects with `database.admin_busy`, and returns to the pool a connection that arrives later.
 
 **`parsePoolParametersFromUrl(connectionString)`.** Several ORMs document pool parameters as query
 parameters of the connection URL (`connection_limit`, `pool_timeout` in seconds), which `pg` does
@@ -1775,9 +1790,9 @@ export interface IDatabaseEvents {
 }
 ```
 
-A hook that throws is absorbed: the library reports the first failure through Nest's `Logger` and
-never lets a faulty hook change what a pool does. The hook is synchronous; a hook that returns a
-rejected promise leaves that rejection to the host, as in the sibling libraries.
+A hook that throws is absorbed: the library reports the first failure as a `hook_failed` event on
+the hook's next call and never lets a faulty hook change what a pool does. The hook is synchronous;
+a hook that returns a rejected promise leaves that rejection to the host, as in the sibling libraries.
 
 The library embeds no logger. `DATABASE_LOG_EVENTS` (exported from `./observability`) is the table
 of stable codes (`DATABASE_READY`, `DATABASE_IDLE_ERROR`, `DATABASE_UNAVAILABLE`,
@@ -1914,7 +1929,7 @@ export class DatabaseAdminService {
 ```
 
 Parameters and their rules (every violation is `database.invalid_query`, except a `limit` above
-`maxLimit`, which is `database.limit_exceeded`):
+`maxLimit`, which is `database.limit_exceeded`, and an unknown `connection`):
 
 | Parameter    | On                                                  | Rule                                                                  |
 | ------------ | --------------------------------------------------- | --------------------------------------------------------------------- |
@@ -2027,9 +2042,10 @@ engine are applied once:
    defect therefore cannot exceed the bound.
 5. **Sensitive-pattern withholding** of operation text (§13.4).
 6. **Client-address masking** and regrouping (§13.5).
-7. **Error translation**: an outage becomes `database.unavailable`; the server's time limit becomes
-   `database.read_timeout`; anything else becomes `database.admin_read_failed` with the original on
-   `cause` and nothing of it in the response.
+7. **Error translation**: a `DatabaseException` the adapter raised (`database.not_ready`,
+   `database.admin_busy`) passes through; an outage becomes `database.unavailable`; the server's
+   time limit becomes `database.read_timeout`; anything else becomes `database.admin_read_failed`
+   with the original on `cause` and nothing of it in the response.
 8. **Counting** the read on `bymax_database_admin_reads_total`.
 
 ### 10.6 Engine-specific Sections
@@ -2071,7 +2087,8 @@ declare are in §15.
 The subpath and every adapter's reader issue no statement that writes. Three independent checks hold
 that:
 
-1. **`pnpm check:admin-readonly`** — every statement text of a reader is a module-level constant
+1. **`pnpm check:admin-readonly`** — every statement text of a reader is a module-level constant,
+   or the one audited completion of such a constant (§11.5), checked with its placeholder in place
    (`pnpm check:sql-static` proves there is no other kind), and each constant must begin with
    `SELECT`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK` and contain none of a denylist of
    writing or signalling keywords and functions (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `VACUUM`,
@@ -2090,7 +2107,8 @@ Every statement below is a module-level constant in `src/postgres/sql/`. No stat
 from a caller's value: every value a caller supplies is a bind parameter, and the two things that
 vary and cannot be bound (the sort order, and the schema `pg_stat_statements` was installed in) are
 handled by choosing among constants and by quoting a server-supplied identifier respectively
-(§11.5).
+(§11.5). A statement whose shape bounds its rows (one aggregate row, one row per state, one setting)
+carries no `LIMIT`; every other statement carries one as a bind parameter.
 
 Views, columns, functions and roles were read in the PostgreSQL documentation (Appendix C). The
 columns used exist, under these names, in every supported major version (15 to 19, §19.3).
@@ -2155,7 +2173,12 @@ SELECT s.schemaname AS namespace,
 
 ```sql
 -- sortBy = 'record_estimate'
-SELECT -- the same select list
+SELECT s.schemaname AS namespace,
+       s.relname AS name,
+       pg_total_relation_size(s.relid)::text AS total_bytes,
+       pg_table_size(s.relid)::text AS data_bytes,
+       pg_indexes_size(s.relid)::text AS index_bytes,
+       s.n_live_tup::text AS record_estimate
   FROM pg_catalog.pg_stat_user_tables AS s
  WHERE pg_total_relation_size(s.relid) IS NOT NULL
  ORDER BY s.n_live_tup DESC, s.schemaname, s.relname
@@ -2501,11 +2524,11 @@ The original error is on `cause`, which a logger reads and the serializer does n
 | ------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path              |
 | `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                   |
-| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine and the message names the package to install             |
+| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine and `details.package` the package to install             |
 | `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                |
 | `database.not_ready`            | 503  | A handle, a ping or a read was requested before the module initialised or after shutdown began (`reason: 'not_open'` or `'closed'`)                |
 | `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause` |
-| `database.invalid_query`        | 400  | `./admin`: a parameter failed validation (type, range, unknown property, a sort key the engine does not support)                                   |
+| `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support) and for `ping`'s `timeoutMs`   |
 | `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                     |
 | `database.unknown_section`      | 404  | `./admin`: the connection's adapter declares no section with that id                                                                               |
 | `database.read_timeout`         | 503  | `./admin`: the read reached its server-side time limit or its client deadline                                                                      |
@@ -2638,8 +2661,10 @@ surfaces:
 | anything unparseable  | `x`             | Nothing of an unrecognised value is returned                     |
 
 Addresses are masked **first** and grouped **after**: two sessions from `203.0.113.47` and
-`203.0.113.48` are one entry of 2. The list is then cut to `clientLimit`. Parsing uses `node:net`
-(`isIPv4`, `isIPv6`); no dependency is added.
+`203.0.113.48` are one entry of 2. The adapter returned the `clientLimit` raw addresses with the
+most sessions, so the list has at most `clientLimit` entries and an entry counts those addresses
+only: for a network that holds more of them it is a floor, not the network's total (§25.1, Q16).
+Parsing uses `node:net` (`isIPv4`, `isIPv6`); no dependency is added.
 
 The database keeps the raw value. The admin surface must not become a second place a full address is
 shown.
@@ -2856,8 +2881,8 @@ Consequences for the contract:
   ```
 
 - MongoDB keeps a pool per server. `limit` is then `maxPoolSize` times the number of known servers,
-  and `open`, `inUse` and `idle` are sums. The figures stay truthful; the JSDoc of
-  `DatabasePoolFigures` says "of the pool or pools behind the handle".
+  and `open`, `inUse` and `idle` are sums. The figures stay truthful: each is of the pool or
+  pools behind the handle.
 
 ### 15.2 Pool Figures and Acquire Timing
 
@@ -2968,9 +2993,8 @@ Consequences for the contract:
 
 - `sessionStates` is a capability, and `idle_in_transaction` is not a universal state. An engine
   reports the states it can tell apart and no others; a state it cannot see is absent, never zero.
-- `SessionsByState.total` is documented as "sessions the read could attribute to this store, or of
-  the whole server when the engine cannot attribute them", with the adapter's capability note saying
-  which. MongoDB's is the whole server.
+- `SessionsByState.total` is the sessions the read could attribute to this store, or of the whole
+  server when the engine cannot attribute them. MongoDB's is the whole server.
 - `INFORMATION_SCHEMA.PROCESSLIST` is deprecated in MySQL; the adapter must use
   `performance_schema.processlist`.
 
@@ -3450,7 +3474,7 @@ NestJS peer breaks resolution of the server subpath in a consumer. Each driver *
 is the mechanism by which a consumer installs only the driver it uses.
 
 A missing driver is detected when the adapter opens and reported as `database.driver_missing` with
-the package name to install, not as a `MODULE_NOT_FOUND` stack.
+the package name to install in `details`, not as a `MODULE_NOT_FOUND` stack.
 
 The ranges above follow `@bymax-one/nest-cache` as published at the time of writing. Part of the
 family has since moved to NestJS 12, Node.js 26 and a different metrics client; which line this
@@ -3749,6 +3773,8 @@ BymaxDatabaseModule.forRoot({
 | Q13 | **Should `describeConfig()` report whether the admin role is a superuser or holds a write privilege**, so a dashboard can warn about an over-privileged monitoring role?                                                             | Yes, as a later addition to the PostgreSQL adapter (a field of `postgres.server`), once the exact privilege checks are specified and proved. The first version reports `hasDedicatedAdminCredentials` only.                                                         |
 | Q14 | **Default of `pool.min`: `0`, or a warm floor such as `min(10, max)`?** A consuming application measured that a pool reaped to zero opens its connections cold on the next burst, and that a floor removed the resulting stalls.     | Keep `0` as the default: it is the same for every engine and the least surprising on a small server. Document the warm floor prominently in the README with the reason, and use it in the examples (§4.5, §24.1 do). The owner may prefer the floor as the default. |
 | Q15 | **Operator actions** (reset statement statistics, cancel a session) were considered for this surface. In or out?                                                                                                                     | Out of the first version (N3). They are writes, need an audit sink and a different authorization level, and belong on a separate subpath designed on its own.                                                                                                       |
+| Q16 | **A client-address group counts only the `clientLimit` raw addresses with the most sessions (§13.5), so its count is a floor. Keep that, or have the reader return a larger bounded set of raw addresses and flag a cut?**           | Keep it for the first version: the read stays one bounded statement and still answers which networks hold the most sessions. A dashboard labels the count as a floor.                                                                                               |
+| Q17 | **`DatabasePoolMetrics` reads the core's tally and the admin service counts its reads (§9.2, §10.5), but §3.3 lists no export that carries either. Which core export does?**                                                         | A read-only snapshot of the tally and a method that records an admin read, both on `DatabaseService` and listed in §3.3. Nothing else in the design depends on their shape.                                                                                         |
 
 ### 25.2 Decisions Taken in Place of a Question
 
@@ -3902,28 +3928,28 @@ would fail if the statement were false.
 
 ## Appendix B — Architectural Decisions (ADRs)
 
-| ADR | Decision                                                                | Justification                                                                 |
-| --- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 001 | Engine-neutral core; one adapter per engine on its own subpath          | A second engine is an adapter, not a second library                           |
-| 002 | The core imports no driver; drivers are optional peers                  | A consumer installs only the driver it uses; the core loads anywhere          |
-| 003 | The adapter is passed as an object, never selected by a string          | No dynamic `require` of an engine; an unused driver is never loaded           |
-| 004 | The application receives the driver's native handle                     | ORM-agnostic: anything that runs on the driver runs on the library's pool     |
-| 005 | Two pools per connection                                                | A dashboard cannot starve request handling                                    |
-| 006 | One outage error with a closed set of reasons                           | One code for clients; one word for operators; no driver text in a response    |
-| 007 | Authentication and permission errors are not outages                    | A misconfiguration must not look transient                                    |
-| 008 | The admin surface is a service; no controller, no guard                 | Authorization is the application's                                            |
-| 009 | No statement text, filter or identifier is accepted                     | It removes the injection surface instead of defending it                      |
-| 010 | Every admin statement is a module-level constant                        | Reviewable, greppable, and checkable by a build gate                          |
-| 011 | Read-only transaction and transaction-local time limits per read        | Enforced by the server; correct behind a transaction-mode pooler              |
-| 012 | "Not supported" and "not available" are result states                   | A dashboard renders them; they are not failures                               |
-| 013 | Engine internals are sections with typed keys, outside the common model | Vacuum, a WiredTiger cache and an InnoDB buffer pool have no common shape     |
-| 014 | Capabilities are static                                                 | They need no connection and cannot fail                                       |
-| 015 | The core re-applies the limit, the cap, the masking and the deadline    | An adapter's defect cannot break a guarantee                                  |
-| 016 | Named connections, at most eight, fixed at registration                 | Bounded label cardinality and socket count                                    |
-| 017 | Pools close at `OnApplicationShutdown`                                  | Requests in flight keep their connection                                      |
-| 018 | The conformance kit is framework-neutral and shipped                    | An external adapter is held to the same tests                                 |
-| 019 | The library reports setup state and never performs setup                | The admin surface is read-only, and a restart is not the library's to perform |
-| 020 | Events callback instead of an embedded logger                           | Zero dependencies; the application plugs in its logger                        |
+| ADR | Decision                                                                              | Justification                                                                 |
+| --- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 001 | Engine-neutral core; one adapter per engine on its own subpath                        | A second engine is an adapter, not a second library                           |
+| 002 | The core imports no driver; drivers are optional peers                                | A consumer installs only the driver it uses; the core loads anywhere          |
+| 003 | The adapter is passed as an object, never selected by a string                        | No dynamic `require` of an engine; an unused driver is never loaded           |
+| 004 | The application receives the driver's native handle                                   | ORM-agnostic: anything that runs on the driver runs on the library's pool     |
+| 005 | Two pools per connection                                                              | A dashboard cannot starve request handling                                    |
+| 006 | One outage error with a closed set of reasons                                         | One code for clients; one word for operators; no driver text in a response    |
+| 007 | Authentication and permission errors are not outages                                  | A misconfiguration must not look transient                                    |
+| 008 | The admin surface is a service; no controller, no guard                               | Authorization is the application's                                            |
+| 009 | No statement text, filter or identifier is accepted                                   | It removes the injection surface instead of defending it                      |
+| 010 | Every admin statement is a module-level constant, with one audited completion (§11.5) | Reviewable, greppable, and checkable by a build gate                          |
+| 011 | Read-only transaction and transaction-local time limits per read                      | Enforced by the server; correct behind a transaction-mode pooler              |
+| 012 | "Not supported" and "not available" are result states                                 | A dashboard renders them; they are not failures                               |
+| 013 | Engine internals are sections with typed keys, outside the common model               | Vacuum, a WiredTiger cache and an InnoDB buffer pool have no common shape     |
+| 014 | Capabilities are static                                                               | They need no connection and cannot fail                                       |
+| 015 | The core re-applies the limit, the cap, the masking and the deadline                  | An adapter's defect cannot break a guarantee                                  |
+| 016 | Named connections, at most eight, fixed at registration                               | Bounded label cardinality and socket count                                    |
+| 017 | Pools close at `OnApplicationShutdown`                                                | Requests in flight keep their connection                                      |
+| 018 | The conformance kit is framework-neutral and shipped                                  | An external adapter is held to the same tests                                 |
+| 019 | The library reports setup state and never performs setup                              | The admin surface is read-only, and a restart is not the library's to perform |
+| 020 | Events callback instead of an embedded logger                                         | Zero dependencies; the application plugs in its logger                        |
 
 ---
 

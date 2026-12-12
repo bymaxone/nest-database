@@ -40,9 +40,10 @@ Treat these as 🔴 Important even though they look stylistic:
   The core never selects an adapter by a string.
 - **No free-form query.** No method accepts SQL, a command, a filter, an identifier or a
   connection string. Every statement is a module-level constant, caller values are bind
-  parameters, and a sort key selects among constants. A `string` parameter on an admin method
-  is allowed only for a connection name or a section id, compared against a closed set and
-  never interpolated.
+  parameters, and a sort key selects among constants. The one exception is the audited
+  completion the specification names for an adapter, where a value that is not a caller's
+  completes a constant. A `string` parameter on an admin method is allowed only for a
+  connection name or a section id, compared against a closed set and never interpolated.
 - **Read-only, bounded admin.** No admin statement writes, signals a session or changes a
   setting. Every admin read runs on the admin pool, never the application pool, with a row
   limit and a server-side time limit. A setting applied by an admin read is transaction-local,
