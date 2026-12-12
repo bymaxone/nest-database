@@ -1,8 +1,9 @@
 # Documentation
 
-| Document                                                   | What it is                                                                                                                                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [technical_specification.md](./technical_specification.md) | The authoritative design: public API per subpath, the adapter contract, the exact SQL of every admin read, bounds, errors, security, testing |
+| Document                                                     | What it is                                                                                                                                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [technical_specification.md](./technical_specification.md)   | The authoritative design: public API per subpath, the adapter contract, the exact SQL of every admin read, bounds, errors, security, testing |
+| [plans/nest-database-plan.md](./plans/nest-database-plan.md) | The roadmap of the first version: phases, their order and what each must deliver                                                             |
 
 ## Where to start
 
