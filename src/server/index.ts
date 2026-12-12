@@ -4,6 +4,7 @@
 
 export { BymaxDatabaseModule } from './bymax-database.module'
 export { DatabaseService } from './services/database.service'
+export { DatabaseOutageInterceptor } from './outage/database-outage.interceptor'
 export {
   BYMAX_DATABASE_EVENTS,
   BYMAX_DATABASE_OPTIONS,

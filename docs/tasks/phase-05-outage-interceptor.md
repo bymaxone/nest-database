@@ -1,6 +1,6 @@
 # Phase 5 — outage-interceptor
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P5
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -48,7 +48,7 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 
 | ID  | Task                                                               | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 5.1 | Implement `DatabaseOutageInterceptor`                              | 📋 ToDo | P0       | M    | 4.4        |
+| 5.1 | Implement `DatabaseOutageInterceptor`                              | ✅ Done | P0       | M    | 4.4        |
 | 5.2 | Bind the interceptor under `APP_INTERCEPTOR` with its pass-through | 📋 ToDo | P0       | S    | 5.1        |
 | 5.3 | Prove the §14.13 cases over HTTP on the fake adapter               | 📋 ToDo | P0       | M    | 5.2        |
 
@@ -58,7 +58,7 @@ server. The proof through `@bymax-one/nest-core`'s envelope against a real datab
 
 ### Task 5.1 — Implement `DatabaseOutageInterceptor`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 4.4
@@ -73,16 +73,16 @@ by identity. Export it from the core entry.
 
 #### Acceptance criteria
 
-- [ ] Every row of the table of §8.5 that concerns the class behaves as stated, asserted with
+- [x] Every row of the table of §8.5 that concerns the class behaves as stated, asserted with
       `toBe` where an error passes through (AC-14).
-- [ ] An `HttpException` whose `cause` is an outage is rethrown without its `cause` being inspected
+- [x] An `HttpException` whose `cause` is an outage is rethrown without its `cause` being inspected
       (`translateOutage` is not called).
-- [ ] A synchronous throw from the handler and an `Observable` that errors are treated alike; a
+- [x] A synchronous throw from the handler and an `Observable` that errors are treated alike; a
       successful stream is returned unchanged.
-- [ ] One `unavailable` event per translated error; none when a `DatabaseException` passes through.
-- [ ] The class has a constructor with `@Inject(DatabaseService)` only, no `Scope.REQUEST`, and no
+- [x] One `unavailable` event per translated error; none when a `DatabaseException` passes through.
+- [x] The class has a constructor with `@Inject(DatabaseService)` only, no `Scope.REQUEST`, and no
       field that changes after construction.
-- [ ] `DatabaseOutageInterceptor` is exported from the core entry and the entry's export-list test
+- [x] `DatabaseOutageInterceptor` is exported from the core entry and the entry's export-list test
       includes it (AC-05 completed for the core).
 
 #### Files to create / modify
@@ -417,4 +417,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 5.1 ✅ 2026-12-12 — DatabaseOutageInterceptor added and exported from the core entry; every row of the table of 8.5 proved by identity on fake adapters
