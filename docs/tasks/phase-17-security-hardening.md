@@ -301,7 +301,7 @@ DELIVERABLES
    | T16 | The cache serves a result to someone who should not see it, or keeps what a result would not show | The cache entry after a sessions read holds masked addresses and withheld texts only                           | Store the adapter's raw result in the cache                       |
    | T17 | A stale result hides an incident                       | A rejected read is not stored: the next identical read reaches the adapter                                     | Store rejections                                                  |
    | T18 | An application-supplied pattern becomes an injection or a denial of service | A pattern with regular-expression metacharacters matches only literally, never reaches a query of the double, and a 51st pattern is refused | Compile the patterns as regular expressions |
-   | T19 | The monitoring role is over-privileged and nobody notices | The double answering `rolsuper = true` makes `describeConfig().adminAccess` `{ isSuperuser: true, canWrite: true }` | Return `null` for `adminAccess` unconditionally          |
+   | T19 | The monitoring role is over-privileged and nobody notices | The double answering `is_superuser = true` makes `describeConfig().adminAccess` `{ isSuperuser: true, canWrite: true }` | Return `null` for `adminAccess` unconditionally          |
 
    Choose each `find` string so that it occurs exactly once in its file, and each `replace` so the
    code still compiles: the gate must fail the test, not the type check.

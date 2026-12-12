@@ -637,6 +637,9 @@ REQUIRED READING (only these sections — do not load more):
   §21 "Versioning and Release", §26 "Acceptance Criteria"
 - `docs/plans/nest-database-plan.md` § Readings (rows G55 and G56 apply to this task),
   § Acceptance traceability (§26), § Facts not confirmed in official documentation
+- The "Phase-local reading" sections of `docs/tasks/phase-04-database-service-and-module.md`,
+  `docs/tasks/phase-07-admin-module-and-common-reads.md` and
+  `docs/tasks/phase-09-admin-result-cache.md` (readings R4-a, R7-a to R7-f and R9-a)
 - npm's documentation of trusted publishing and `npm publish --provenance` — read it for the npm
   CLI version and the workflow permissions it requires; do not configure from memory
 - `.github/workflows/ci.yml` and `.github/workflows/mutation.yml` (actions pinned by commit SHA)
@@ -685,6 +688,10 @@ DELIVERABLES
    - Add a "Status" column to the "Readings adopted where the specification is silent or
      inconsistent" table: "confirmed by the owner" only where the owner has said so in an issue or
      a review on the repository, otherwise "open".
+   - Below that table, add a table "Phase-local readings" with one row for each of R4-a, R7-a to
+     R7-f and R9-a (its identifier, the task file that states it, a one-line summary) and the same
+     "Status" column under the same rule. The roadmap's table holds only G1–G60, so without this
+     table those eight readings would get no status.
    - Do not edit `docs/technical_specification.md`: its checklist is the owner's to tick
      (roadmap G55).
 6. Pull request description: the dry-run result, the coverage and mutation summaries, every ⛔
