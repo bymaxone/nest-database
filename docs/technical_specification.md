@@ -4374,9 +4374,9 @@ ALTER ROLE app_monitor CONNECTION LIMIT 5;
 ```
 
 - `pg_monitor` is a member of `pg_read_all_settings`, `pg_read_all_stats` and `pg_stat_scan_tables`.
-- `pg_read_all_stats` is what lets the role see other roles' sessions and statements. Without it,
+- `pg_read_all_stats` lets the role see other roles' sessions and statements. Without it,
   the session read counts every row it may not inspect under `unknown`, and the slow-operation read
-  is partial (`hasHiddenOperations: true`) or `not_available` / `insufficient_privilege` (§11.4,
+  can be partial (`hasHiddenOperations: true`) or `not_available` / `insufficient_privilege` (§11.4,
   §11.5). With it, `hasHiddenOperations` is `false`.
 - Grant nothing on the application's schemas.
 - The connection limit caps what a misconfigured dashboard can open; keep it at or above
