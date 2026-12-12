@@ -1056,7 +1056,10 @@ export const DATABASE_POOL_EVENT_NAMES = [
 ] as const
 export type DatabasePoolEventName = (typeof DATABASE_POOL_EVENT_NAMES)[number]
 
-/** The reads `./admin` counts: the common reads, the source probe and any engine section. */
+/**
+ * The reads `./admin` counts: the common reads, the source probe, the server version and any engine
+ * section.
+ */
 export const DATABASE_ADMIN_READ_NAMES = [
   'store_size',
   'datasets',
@@ -1064,6 +1067,7 @@ export const DATABASE_ADMIN_READ_NAMES = [
   'slow_operations',
   'admin_access',
   'slow_operation_source',
+  'server_version',
   'section'
 ] as const
 export type DatabaseAdminReadName = (typeof DATABASE_ADMIN_READ_NAMES)[number]
@@ -1375,7 +1379,8 @@ Keeping the two apart means capabilities need no connection and never fail.
 ### 6.4 `IDatabaseAdminReader`
 
 Every method takes a `DatabaseReadContext`, runs on the **admin pool**, and resolves an
-`AdminReadOutcome<T>`. A method rejects with the driver's own error (the core translates it), with
+`AdminReadOutcome<T>`, except `readSlowOperationSource` and `readServerVersion`, which resolve their
+value directly. A method rejects with the driver's own error (the core translates it), with
 `database.not_ready` outside the `open` state (§6.6), or with `database.admin_busy` when no
 connection of the admin pool became free within `context.timeoutMs` — "not supported" and "not
 available" are outcomes, not errors.
@@ -1404,12 +1409,15 @@ export interface IDatabaseAdminReader {
 
   /**
    * The largest datasets. `limit` is already validated and within bounds. The adapter returns at
-   * most `limit + 1` rows; the extra row tells the core the list was truncated.
+   * most `limit + 1` items; the extra item tells the core the list was truncated. An engine with no
+   * single bounded read of the ranking lets its adapter examine at most a fixed number of datasets
+   * (a constant of the adapter); when the store holds more, the adapter ranks the examined ones and
+   * sets `isScanTruncated`, and the core reports the list as truncated (§10.5).
    */
   readDatasets(
     params: { limit: number; sortBy: DatasetSortKey },
     context: DatabaseReadContext
-  ): Promise<AdminReadOutcome<readonly DatasetStats[]>>
+  ): Promise<AdminReadOutcome<RawDatasets>>
 
   /**
    * Server sessions of this store by state, and optionally by client address. Addresses are
@@ -1433,6 +1441,14 @@ export interface IDatabaseAdminReader {
   /** The state of the slow-operation source on this server. Never `not_supported` when
    *  `commonReads.slow_operations` is true. */
   readSlowOperationSource(context: DatabaseReadContext): Promise<SlowOperationSourceState>
+
+  /**
+   * The version of the server the admin pool reaches, as the server reports it, read from the
+   * server on every call (`describe().driver.version` is the client driver's, not the server's).
+   * `null` when the engine does not report one. Never a host, a path or a setting other than the
+   * version. Published by `describeConfig()` (§10.4).
+   */
+  readServerVersion(context: DatabaseReadContext): Promise<string | null>
 
   /**
    * The slowest operations. `textMaxLength` is the cap in UTF-16 units; the adapter asks the
@@ -1508,6 +1524,19 @@ export interface DatasetStats {
   indexBytes: number | null
   /** The engine's own ESTIMATE of the record count, or `null`. Never an exact count. */
   recordEstimate: number | null
+}
+
+/** What an adapter returns for the dataset read. */
+export interface RawDatasets {
+  /** At most `limit + 1` datasets, in the order `sortBy` asks for. */
+  items: readonly DatasetStats[]
+  /**
+   * True when the adapter stopped examining datasets at a ceiling of its own before it had examined
+   * every dataset of the store: `items` then ranks the examined datasets only. False when every
+   * dataset was examined, which is always the case for an engine whose statement ranks the whole
+   * store (§11.3).
+   */
+  isScanTruncated: boolean
 }
 
 export const SESSION_STATES = [
@@ -1704,7 +1733,10 @@ can be checked mechanically; the rest are review rules (§16.4).
 12. **No section that repeats a common read, and no raw client address or operation text in a
     section.** The core masks and caps the fields of the common model; a section must not open a
     second route around them. A section may carry the engine's own breakdown of a figure the common
-    model summarises, as `postgres.server` does for the admin account's privileges (§11.6).
+    model summarises, as `postgres.server` does for the admin account's privileges, and may report
+    the server version beside the engine's own form of it, as `postgres.server` reports the version
+    string, read by the same expression as `readServerVersion`, beside `server_version_num` (§11.6,
+    §11.8).
 13. **No setup.** An adapter reports that an extension, a profiler or a privilege is missing; it
     never creates, enables or grants one.
 14. **No logger.** Diagnostics go to the observer the core passes at `open`.
@@ -2321,8 +2353,8 @@ export class DatabaseAdminService {
   describeCapabilities(connection?: string): DatabaseCapabilities
 
   /**
-   * Bounds, the adapter's description, the state of the slow-operation source and what the admin
-   * account may do beyond reading. Never rejects because the server is down: `isReachable` reports
+   * Bounds, the adapter's description, the state of the slow-operation source, what the admin
+   * account may do beyond reading and the server's version. Never rejects because the server is down: `isReachable` reports
    * it. Never reports the name of the store, a host or a user name.
    *
    * @throws DatabaseException `database.connection_not_found`.
@@ -2412,7 +2444,10 @@ export interface DatasetListResult {
   items: readonly DatasetStats[]
   /** The limit that was applied. */
   limit: number
-  /** True when more datasets exist than were returned. */
+  /**
+   * True when more datasets exist than were returned: the adapter found more than `limit`, or it
+   * reported `isScanTruncated` (§6.5), in which case `items` ranks the datasets it examined only.
+   */
   isTruncated: boolean
   sortBy: DatasetSortKey
 }
@@ -2470,7 +2505,10 @@ export interface DatabaseAdminConfig {
   /** The slow-operation source on this server, or `null` when the server is unreachable or the
    *  engine has no such read. */
   slowOperationSource: SlowOperationSourceState | null
-  /** The server's version as it reports it, or `null` when unreachable. */
+  /**
+   * The server's version as it reports it, from `readServerVersion` (§6.4). `null` when the server
+   * is unreachable, the read was rejected, or the engine does not report a version.
+   */
   serverVersion: string | null
   /**
    * What the account of the admin pool may do beyond reading (§6.5). `null` when the server is
@@ -2495,6 +2533,23 @@ statistics is a finding. `describeConfig().adapter.hasDedicatedAdminCredentials`
 account is a dedicated one; `adminAccess` says what it could do. The engine's own breakdown of the
 checks behind `canWrite` is a section (`postgres.server`, §11.6).
 
+**The server version.** `describeConfig()` takes `serverVersion` from the adapter's
+`readServerVersion` (§6.4), called with the `DatabaseReadContext` the service builds for every read
+(§10.5, step 2), so it runs on the admin pool under the same server time limit and client deadline.
+The string is copied as the adapter returned it; the service does not parse it. It is the version
+the server reports for itself and carries no host, port, user name or path. Its outcomes follow the
+admin-access read:
+
+| `readServerVersion`                                                                    | `serverVersion` | Stored in the cache (§10.8) | Counted by `recordAdminRead` as `server_version` |
+| -------------------------------------------------------------------------------------- | --------------- | --------------------------- | ------------------------------------------------ |
+| Resolves a string                                                                      | The string      | Yes                         | `ok`                                             |
+| Resolves `null` (the engine does not report one)                                       | `null`          | Yes                         | `not_supported`                                  |
+| Rejects (an outage, `database.read_timeout`, `database.admin_busy`, any other failure) | `null`          | No                          | The outcome of the rejection (§5.4)              |
+
+A rejection never fails the call: like a rejected admin-access read, it leaves its member `null`,
+and the rest of the result is returned. A server that cannot be reached therefore yields
+`isReachable: false` and `serverVersion: null`, and that result is not stored either.
+
 **No cursor.** The sibling admin surfaces page with `{ items, nextCursor }`. These lists do not:
 each is the top _N_ of a ranking that changes between two reads, so a cursor would promise a
 stability the source does not have. The contract is "the first `limit` rows, and whether there were
@@ -2515,7 +2570,8 @@ engine are applied once:
 2. **Deadline.** The service builds the `DatabaseReadContext`: `timeoutMs` is `readTimeoutMs`, and
    `signal` aborts at `readTimeoutMs + deadlineGraceMs` or when the caller's signal does.
 3. **Truncation.** The adapter was asked for `limit + 1` rows; the service drops the extra one and
-   sets `isTruncated`.
+   sets `isTruncated`. For the dataset read, `isTruncated` is also `true` when the adapter reports
+   `isScanTruncated` (§6.5), whatever the number of items.
 4. **Text cap**, again: whatever the adapter returned, a text longer than `statementTextMaxLength`
    is cut at the cap without splitting a surrogate pair and `isTextTruncated` is set. An adapter
    defect therefore cannot exceed the bound.
@@ -2599,20 +2655,20 @@ that:
 open on the same screen, or one dashboard that refreshes faster than the figures change, cost the
 server one read. The cache is part of the service: in memory, in the process, with no dependency.
 
-| Aspect              | Rule                                                                                                                                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live                               |
-| Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it                                     |
-| Value               | The finished result with its `readAt` and `durationMs`: after truncation, the text cap, both withholding rules and address masking. Deeply frozen and shared; each caller receives an envelope of its own carrying its `isCached`           |
-| Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                                                             |
-| Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                                               |
-| Stored              | `ok` and `not_available` results                                                                                                                                                                                                            |
-| Never stored        | A rejection of any kind (`database.unavailable`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed`, an abort), and a `describeConfig()` result with `isReachable: false` or whose admin-access read was rejected |
-| Not stored          | `not_supported`: it is answered from the capabilities and never reaches a server                                                                                                                                                            |
-| Concurrent reads    | Identical reads in flight share one server read. The callers that joined it receive the same result with `isCached: true`                                                                                                                   |
-| `shouldBypassCache` | Skips the lookup, reads the server (or joins an identical read already in flight) and replaces the entry                                                                                                                                    |
-| Off                 | `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read                                                                                                                                                        |
-| Shutdown            | The cache is emptied at `OnApplicationShutdown`                                                                                                                                                                                             |
+| Aspect              | Rule                                                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope               | The reads that reach a server: `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations`, `getEngineSection` and the live members of `describeConfig`. The in-memory methods are always live                                                 |
+| Key                 | The connection name, the read, the section id for a section, and every parameter **after** validation and defaults (`limit`, `sortBy`, `minCalls`). `signal` and `shouldBypassCache` are not part of it                                                       |
+| Value               | The finished result with its `readAt` and `durationMs`: after truncation, the text cap, both withholding rules and address masking. Deeply frozen and shared; each caller receives an envelope of its own carrying its `isCached`                             |
+| Lifetime            | `cacheTtlMs` (default 5000, 0 to 60000) counted from `readAt`. An entry past it is dropped when it is next looked up; the cache starts no timer                                                                                                               |
+| Size                | At most `MAX_ADMIN_CACHE_ENTRIES` (128) entries for all connections together. When a new entry would exceed it, the entry with the oldest `readAt` is dropped                                                                                                 |
+| Stored              | `ok` and `not_available` results                                                                                                                                                                                                                              |
+| Never stored        | A rejection of any kind (`database.unavailable`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed`, an abort), and a `describeConfig()` result with `isReachable: false` or whose admin-access or server-version read was rejected |
+| Not stored          | `not_supported`: it is answered from the capabilities and never reaches a server                                                                                                                                                                              |
+| Concurrent reads    | Identical reads in flight share one server read. The callers that joined it receive the same result with `isCached: true`                                                                                                                                     |
+| `shouldBypassCache` | Skips the lookup, reads the server (or joins an identical read already in flight) and replaces the entry                                                                                                                                                      |
+| Off                 | `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read                                                                                                                                                                          |
+| Shutdown            | The cache is emptied at `OnApplicationShutdown`                                                                                                                                                                                                               |
 
 **Why errors are never stored.** A rejection is a statement about one moment. Replaying
 `database.unavailable` for five seconds after the database came back would tell an operator, during
@@ -2749,6 +2805,10 @@ SELECT s.schemaname AS namespace,
 - The size functions are evaluated for every user table before the sort. On a database with tens of
   thousands of tables that is the slowest admin read, and the server time limit is what bounds it
   (§23, L3).
+- Each statement ranks every user table the role may read and cuts only by its `LIMIT`; the adapter
+  sets no ceiling on the tables examined. The reader therefore returns `isScanTruncated: false`
+  (§6.5), and `isTruncated` comes from the extra row alone. A statement that times out rejects
+  (`database.read_timeout`); it never returns a partial ranking.
 
 ### 11.4 Sessions
 
@@ -3174,7 +3234,8 @@ SELECT current_setting('server_version') AS version,
 ```
 
 The section then runs the three statements of §11.7 in the same envelope and reports their
-answers as `adminRole`.
+answers as `adminRole`. Its `version` is the setting `readServerVersion` reads, by the same
+expression (§11.8), so on one server the two agree.
 
 ```typescript
 /**
@@ -3341,6 +3402,39 @@ the field says, and not "this role can change nothing".
 `database.read_timeout`. Neither is expected: the three statements read catalogs every role may
 read. In `describeConfig()` a rejected or unavailable admin-access read leaves `adminAccess` as
 `null` and does not fail the call.
+
+**No scan cut is lost.** Statements B and C bound their scans, and the cut reaches the result: a
+check whose scan was cut and found nothing is `null` (the table above), and `canWrite` is then
+`null` unless another check answered `true`. `AdminAccess` therefore needs no flag of its own for a
+cut scan.
+
+### 11.8 Server Version
+
+`readServerVersion` runs one constant in the envelope of §11.1:
+
+```sql
+SELECT current_setting('server_version') AS server_version;
+```
+
+- `server_version` "Reports the version number of the server. It is determined by the value of
+  `PG_VERSION` when building the server." It is a preset, read-only parameter; `SHOW` lists it as
+  `SERVER_VERSION`, "the server's version number".
+- The adapter returns the string unchanged, for example `'18.1'`, and does not parse it. Any text a
+  build appends to the number is part of the string and is returned with it; it names the build,
+  not a host, a user or a path. The reader never resolves `null` on PostgreSQL: the setting exists
+  on every server.
+- `version()` is not used. It "Returns a string describing the PostgreSQL server's version", and
+  its documentation adds: "You can also get this information from `server_version`". The reader takes
+  the setting it names, which `postgres.server` already reads.
+- The statement begins with `SELECT`, writes nothing and returns one row by its shape, so it carries
+  no `LIMIT` (§11). Its one literal, `'server_version'`, is a setting name already on the closed list
+  of the read-only gate (§10.7), because `postgres.server` reads the same setting.
+- Which roles may read the setting is not stated in the documentation (**UNVERIFIED**, §25.3,
+  U26). The monitoring role of §17.1 holds `pg_read_all_settings` through `pg_monitor`, which
+  "allows reading all configuration variables, even those normally visible only to superusers".
+- **Failure mapping.** SQLSTATE `57014` → `database.read_timeout`; SQLSTATE `42501` or any other error
+  rejects (`database.admin_read_failed`), and `describeConfig()` reports `serverVersion: null` as in
+  §10.4. None is expected.
 
 ---
 
@@ -3672,7 +3766,7 @@ Each case below is a testable statement. "Read" means an admin read unless state
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Role without `pg_read_all_stats` reads sessions                | `ok`; every row of this database the role may not inspect (another role's session, an autovacuum worker, a parallel worker of another role) is counted under `unknown` and in `total`; `waitingOnLock` and `byClient` count only what was visible (§11.4) |
 | Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: `database.unavailable` is **not** used (an authentication or permission failure is not an outage); the read rejects with `database.admin_read_failed`                                                                              |
-| Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit)                                                                                                                                    |
+| Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit and of a scan the adapter cut, §10.5, never of rows the server hides)                                                               |
 | SQLSTATE `42501` on any common read other than slow operations | `not_available` / `insufficient_privilege`                                                                                                                                                                                                                |
 
 ### 14.3 PostgreSQL Version Differences
@@ -3697,8 +3791,8 @@ present, under the same name, in all of them:
 - `pg_stat_activity.state` gained the value `starting` in a recent version; an unknown value maps to
   `other`, so a value added by a future version cannot break the read.
 - A server older than 15 is not refused at boot (the pool works on any server `pg` supports). The
-  admin reads are unproven there; `postgres.server` reports the version and the README states the
-  supported range.
+  admin reads are unproven there; `describeConfig().serverVersion` and `postgres.server` report the
+  version and the README states the supported range.
 
 If a future version renames a column these statements use, the fix is a second constant selected by
 `server_version_num`, read once per connection and cached; the mechanism is specified here so that
@@ -3840,7 +3934,9 @@ option because it needs none.
 | `cacheTtlMs: 0`                                                            | Every call is a server read; `isCached` is always `false`                                   |
 | The 129th distinct read                                                    | The entry with the oldest `readAt` is dropped                                               |
 | A caller mutates a returned result                                         | It cannot: a cached result is deeply frozen                                                 |
-| `describeConfig()` while the server is down                                | `isReachable: false`, not stored                                                            |
+| `describeConfig()` while the server is down                                | `isReachable: false`, `serverVersion: null`, not stored                                     |
+| `describeConfig()` whose server-version read rejects                       | `serverVersion: null`, the rest returned, not stored (§10.4)                                |
+| `describeConfig()` on an engine that reports no version                    | `serverVersion: null`, stored like any finished result                                      |
 | The application shuts down                                                 | The cache is emptied; a read after that rejects with `database.not_ready`                   |
 
 ### 14.13 Automatic Outage Translation
@@ -3974,16 +4070,17 @@ mandatory.
 
 **Datasets.**
 
-| Field             | PostgreSQL                             | MongoDB                                                                                                   | MySQL                                                                                                     |
-| ----------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Facility          | `pg_stat_user_tables` + size functions | `listCollections`, then the `$collStats` stage (`storageStats`) per collection                            | `information_schema.TABLES` where `TABLE_TYPE = 'BASE TABLE'`                                             |
-| `kind`            | `table`                                | `collection`                                                                                              | `table`                                                                                                   |
-| `namespace`       | The schema                             | `null` (collections are not grouped below the database)                                                   | `null` (the schema **is** the store)                                                                      |
-| `totalBytes`      | `pg_total_relation_size`               | `storageStats.totalSize`                                                                                  | `DATA_LENGTH + INDEX_LENGTH`                                                                              |
-| `dataBytes`       | `pg_table_size`                        | `storageStats.storageSize`                                                                                | `DATA_LENGTH`                                                                                             |
-| `indexBytes`      | `pg_indexes_size`                      | `storageStats.totalIndexSize`                                                                             | `INDEX_LENGTH`                                                                                            |
-| `recordEstimate`  | `n_live_tup` (an estimate)             | `storageStats.count` (from metadata; can be inaccurate after an unclean shutdown or on a sharded cluster) | `TABLE_ROWS` (for InnoDB "an approximation, and may vary from the actual value by as much as 40% to 50%") |
-| Sorting and limit | In the statement                       | **Not in one command**: `$collStats` must be the first stage and reads one collection                     | In the statement                                                                                          |
+| Field             | PostgreSQL                               | MongoDB                                                                                                   | MySQL                                                                                                     |
+| ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Facility          | `pg_stat_user_tables` + size functions   | `listCollections`, then the `$collStats` stage (`storageStats`) per collection                            | `information_schema.TABLES` where `TABLE_TYPE = 'BASE TABLE'`                                             |
+| `kind`            | `table`                                  | `collection`                                                                                              | `table`                                                                                                   |
+| `namespace`       | The schema                               | `null` (collections are not grouped below the database)                                                   | `null` (the schema **is** the store)                                                                      |
+| `totalBytes`      | `pg_total_relation_size`                 | `storageStats.totalSize`                                                                                  | `DATA_LENGTH + INDEX_LENGTH`                                                                              |
+| `dataBytes`       | `pg_table_size`                          | `storageStats.storageSize`                                                                                | `DATA_LENGTH`                                                                                             |
+| `indexBytes`      | `pg_indexes_size`                        | `storageStats.totalIndexSize`                                                                             | `INDEX_LENGTH`                                                                                            |
+| `recordEstimate`  | `n_live_tup` (an estimate)               | `storageStats.count` (from metadata; can be inaccurate after an unclean shutdown or on a sharded cluster) | `TABLE_ROWS` (for InnoDB "an approximation, and may vary from the actual value by as much as 40% to 50%") |
+| Sorting and limit | In the statement                         | **Not in one command**: `$collStats` must be the first stage and reads one collection                     | In the statement                                                                                          |
+| `isScanTruncated` | `false`: the statement ranks every table | `true` when the store holds more collections than the adapter examines                                    | `false`: the statement ranks every table                                                                  |
 
 Consequences for the contract:
 
@@ -3993,10 +4090,20 @@ Consequences for the contract:
   collections and read `$collStats` for each, which is a read whose cost grows with the number of
   collections. The contract therefore lets an adapter bound the **scan** and say so: the MongoDB
   adapter examines at most a fixed number of collections (a constant of the adapter) and, when the
-  store has more, resolves `ok` with the items it ranked and `isTruncated: true`. That is decided
-  in principle (**DECISION**, D30); the constant and the order of the scan are settled when that
-  adapter is specified (§25.1, Q10). It is why the reader returns a list and a truncation flag
-  instead of a "complete ranking".
+  store has more, resolves `ok` with the items it ranked and `isScanTruncated: true`, which the
+  service reports as `isTruncated: true` whatever the number of items (§10.5). That is decided in
+  principle (**DECISION**, D30); the constant and the order of the scan are settled when that
+  adapter is specified (§25.1, Q10). It is why the reader returns `RawDatasets`, a list with its
+  scan flag, instead of a "complete ranking": the extra row alone cannot say that a scan stopped
+  short, because a cut scan can yield fewer than `limit` items.
+- The other reads were checked for the same gap. No read lists indexes: index bytes are a figure
+  of a dataset. The slow-operation read ranks its whole source in each engine (the PostgreSQL
+  view, the MongoDB profiler's capped collection, the MySQL digest table); what a source discards
+  for lack of room is `evictions`, and what it hides is `hasHiddenOperations`. The session read
+  groups every session the server lists, and its own cut, on client addresses, is reported by
+  `hasExactCounts` (§13.5). The PostgreSQL admin-access scans are cut at
+  `POSTGRES_PRIVILEGE_SCAN_LIMIT`, and the cut reaches the result as `null` (§11.7). Only the
+  dataset read needs a scan flag.
 - `datasetNamespaceKind` exists because the grouping level differs: a schema inside a database in
   PostgreSQL, nothing in MongoDB, and in MySQL the schema is the store itself.
 - The deprecated `collStats` **command** (deprecated since MongoDB 6.2) must not be used; the
@@ -4095,6 +4202,23 @@ Consequences for the contract:
 - `admin_access` is a member of `commonReads`, so an adapter that cannot answer says
   `not_supported` and `describeConfig().adminAccess` is `null`.
 
+**Server version** (`readServerVersion`, published as `describeConfig().serverVersion`).
+
+| Aspect    | PostgreSQL                                                                                     | MongoDB                                                                                 | MySQL                                                                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Facility  | `SELECT current_setting('server_version')` (§11.8)                                             | `serverStatus()`, field `version`: "The MongoDB version of the current MongoDB process" | `SELECT VERSION()`: "the three-part compatibility version of MySQL Server", which "might have a suffix in addition to the version number" |
+| Bound     | One row by its shape, in the read envelope                                                     | One command with `maxTimeMS`                                                            | One row by its shape, with the `MAX_EXECUTION_TIME` hint, in a read-only transaction                                                      |
+| Privilege | Not stated by the documentation (**UNVERIFIED**, §25.3, U26); `pg_monitor` reads every setting | The `serverStatus` action, which `clusterMonitor` grants (§15.7)                        | The function's page states none. **UNVERIFIED** that any account may call it                                                              |
+| `null`    | Never: the setting exists on every server                                                      | Never, when the command answers                                                         | Never, when the statement answers                                                                                                         |
+
+Consequences for the contract:
+
+- `describe().driver.version` is the client driver's version and cannot stand in for the server's;
+  every engine reports its own version through a documented read, so the version is a reader
+  method of its own and not a section.
+- It is not a member of `commonReads`: the three engines answer it, and an engine that does not
+  resolves `null`, which `describeConfig()` reports as such (§10.4).
+
 ### 15.5 Engine-specific Sections
 
 | Engine     | Section id                   | Reports                                                                         | Facility                                                                                                                                                            |
@@ -4173,6 +4297,8 @@ alone:
 10. Engine internals (vacuum, cache, replication) moved out of the common model into sections.
 11. An adapter refuses a neutral option it cannot honour.
 12. `AdminAccess.isSuperuser` became nullable, and `canWrite` is defined per engine.
+13. The dataset read returns `RawDatasets` with `isScanTruncated`, because MongoDB has no bounded
+    ranking and its adapter cuts its own scan.
 
 No member of the contract remains that only PostgreSQL can implement. Three points are left to the
 adapters themselves: bounding MongoDB's per-collection statistics (decided in principle, §25.1,
@@ -4213,9 +4339,12 @@ and the tests are the same.
 9. **Implement `IDatabaseAdminReader`** on the admin pool: a row limit and the server-side time
    limit on every read, the `signal` honoured, every statement or command static (§10.7). Return
    client addresses raw and at most `clientAddressLimit + 1` of them; answer `readAdminAccess` from
-   the engine's own catalogs, or declare `commonReads.admin_access` `false`. Never drop in silence
-   what the engine hides from the account: a session whose kind is hidden is counted under
-   `unknown`, and an operation hidden entirely sets `hasHiddenOperations` (§6.5).
+   the engine's own catalogs, or declare `commonReads.admin_access` `false`; answer
+   `readServerVersion` from the server, never from the driver, or resolve `null`. Never drop in
+   silence what the engine hides from the account: a session whose kind is hidden is counted under
+   `unknown`, and an operation hidden entirely sets `hasHiddenOperations` (§6.5). Never drop in
+   silence what your own bound cut: a dataset scan stopped at the adapter's ceiling sets
+   `isScanTruncated`.
 10. **Return operation text only when you have proved it free of constants** (§13.4, §15.4). Write
     the check as a pure, linear function over the returned text and whether it was cut, for the engine's syntax; treat what
     it cannot classify as a constant; withhold with `possible_literal`. Where the engine does not
@@ -4285,49 +4414,52 @@ for (const conformanceCase of ADAPTER_CONFORMANCE_CASES) {
 The kit depends on no test framework and no container library: the harness is where the adapter's
 author provides the server. The kit also exports `createFakeAdapter(options)`, an in-memory
 `IDatabaseAdapter` with scriptable outcomes, which is what the core's own unit tests and an
-application's unit tests use in place of a database.
+application's unit tests use in place of a database. Every reader method can be scripted to
+resolve or reject, `readServerVersion` with a string or `null` and `readDatasets` with either value
+of `isScanTruncated`, so the service's handling of each can be tested without a server.
 
 **The cases.** Each is one assertion about the contract.
 
-| Group        | Case                                                                                                                                                                                                                          |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lifecycle    | `handle()` before `open` rejects with `database.not_ready`                                                                                                                                                                    |
-| Lifecycle    | `open` opens no socket: the server reports no new session until the first use                                                                                                                                                 |
-| Lifecycle    | `close` with connections idle is graceful and leaves no session on the server                                                                                                                                                 |
-| Lifecycle    | `close` with a connection held past the deadline destroys it, resolves, and reports the count                                                                                                                                 |
-| Lifecycle    | `close` twice returns the same result; `close` on an adapter never opened resolves                                                                                                                                            |
-| Lifecycle    | Every read after `close` rejects with `database.not_ready`                                                                                                                                                                    |
-| Pool         | `poolSnapshot()` satisfies `open === inUse + idle` at rest, while holding a connection, and after releasing it                                                                                                                |
-| Pool         | `limit` equals the configured budget; `open` never exceeds it under 4 × `max` concurrent callers                                                                                                                              |
-| Pool         | With every connection held, one more caller is refused after `acquireTimeoutMs` and the error classifies as `pool_exhausted`                                                                                                  |
-| Pool         | The observer receives one `acquire` per checkout with a finite, non-negative duration, and `timeout` for the refused caller                                                                                                   |
-| Pool         | A non-default value of an unsupported neutral option is refused by the factory                                                                                                                                                |
-| Outage       | `classifyError` returns `null` and does not throw for `null`, `undefined`, a string, a number, `{}`, a frozen object, an object with a throwing getter and a Proxy that throws on every trap                                  |
-| Outage       | Pinging an unreachable address rejects with an error that classifies as `unreachable` or `timeout`                                                                                                                            |
-| Outage       | Stopping the server during a held connection makes its next use reject with a classified reason                                                                                                                               |
-| Outage       | Stopping the server with idle connections raises no unhandled error and reports `idle_error`                                                                                                                                  |
-| Outage       | A syntax or permission error from the server classifies as `null`                                                                                                                                                             |
-| Outage       | After the server starts again, a ping succeeds on the same adapter without reopening it                                                                                                                                       |
-| Capabilities | `describeCapabilities()` is callable before `open`, returns the same value twice, and every section id is prefixed by the engine name                                                                                         |
-| Admin budget | With every application connection held, every supported read still resolves                                                                                                                                                   |
-| Admin budget | No read changes the application pool's `inUse`                                                                                                                                                                                |
-| Admin budget | The admin pool never opens more than `admin.maxConnections` sessions under concurrent reads                                                                                                                                   |
-| Admin reads  | Each read whose capability is `true` resolves `ok` with a value of the declared shape; each whose capability is `false` resolves `not_supported`                                                                              |
-| Admin reads  | `readDatasets({ limit: n })` returns at most `n + 1` items; the seeded dataset is present; no figure is negative; an unsupported figure is `null` and never `0`                                                               |
-| Admin reads  | `readDatasets` returns the same order on two consecutive reads of an unchanged store                                                                                                                                          |
-| Admin reads  | `readSessions` reports at least the session the read itself uses, and only states listed in `sessionStates`                                                                                                                   |
-| Admin reads  | `readSlowOperations` after `runRecordedOperation` contains an item for it when the source is available; the item's text does not contain the marker value passed as a parameter                                               |
-| Admin reads  | No returned text is longer than `textMaxLength + 1` units                                                                                                                                                                     |
-| Admin reads  | After `runOperationWithInlineConstant`, no item's text contains the marker: the item for it has a placeholder in its place, or `text: null` with `textWithheldReason: 'possible_literal'`, and keeps its figures              |
-| Admin reads  | Every item with `text: null` has a `textWithheldReason` from the closed set, and every item with a text has `textWithheldReason: null`                                                                                        |
-| Admin reads  | `readSessions({ clientAddressLimit: 0 })` returns `byClient: null`; with a limit `n` it returns at most `n + 1` entries, most sessions first, when `hasSessionClients` is `true`                                              |
-| Admin reads  | `readAdminAccess` resolves `ok` with two members that are each `true`, `false` or `null` when `commonReads.admin_access` is `true`, and `not_supported` otherwise; under the read-only account `canWrite` is not `true`       |
-| Admin reads  | A read with `timeoutMs` shorter than the read can take rejects, and the connection it used is not returned to the pool in an unknown state (the next read succeeds)                                                           |
-| Admin reads  | A read whose `signal` is already aborted rejects without opening a session                                                                                                                                                    |
-| Read-only    | Under an account that cannot write, every supported read still resolves `ok`                                                                                                                                                  |
-| Read-only    | After the whole reader has run, the store's contents and the server's statistics-reset time are unchanged                                                                                                                     |
-| Secrets      | None of `harness.secrets` appears in `describe()`, in `describeCapabilities()`, in any read's result, in any section, in the message or `details` of any rejection, or in any event payload other than the raw `error` object |
-| Sections     | Every declared section resolves `ok` or `not_available` with a reason; none rejects on a healthy server                                                                                                                       |
+| Group        | Case                                                                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lifecycle    | `handle()` before `open` rejects with `database.not_ready`                                                                                                                                                                      |
+| Lifecycle    | `open` opens no socket: the server reports no new session until the first use                                                                                                                                                   |
+| Lifecycle    | `close` with connections idle is graceful and leaves no session on the server                                                                                                                                                   |
+| Lifecycle    | `close` with a connection held past the deadline destroys it, resolves, and reports the count                                                                                                                                   |
+| Lifecycle    | `close` twice returns the same result; `close` on an adapter never opened resolves                                                                                                                                              |
+| Lifecycle    | Every read after `close` rejects with `database.not_ready`                                                                                                                                                                      |
+| Pool         | `poolSnapshot()` satisfies `open === inUse + idle` at rest, while holding a connection, and after releasing it                                                                                                                  |
+| Pool         | `limit` equals the configured budget; `open` never exceeds it under 4 × `max` concurrent callers                                                                                                                                |
+| Pool         | With every connection held, one more caller is refused after `acquireTimeoutMs` and the error classifies as `pool_exhausted`                                                                                                    |
+| Pool         | The observer receives one `acquire` per checkout with a finite, non-negative duration, and `timeout` for the refused caller                                                                                                     |
+| Pool         | A non-default value of an unsupported neutral option is refused by the factory                                                                                                                                                  |
+| Outage       | `classifyError` returns `null` and does not throw for `null`, `undefined`, a string, a number, `{}`, a frozen object, an object with a throwing getter and a Proxy that throws on every trap                                    |
+| Outage       | Pinging an unreachable address rejects with an error that classifies as `unreachable` or `timeout`                                                                                                                              |
+| Outage       | Stopping the server during a held connection makes its next use reject with a classified reason                                                                                                                                 |
+| Outage       | Stopping the server with idle connections raises no unhandled error and reports `idle_error`                                                                                                                                    |
+| Outage       | A syntax or permission error from the server classifies as `null`                                                                                                                                                               |
+| Outage       | After the server starts again, a ping succeeds on the same adapter without reopening it                                                                                                                                         |
+| Capabilities | `describeCapabilities()` is callable before `open`, returns the same value twice, and every section id is prefixed by the engine name                                                                                           |
+| Admin budget | With every application connection held, every supported read still resolves                                                                                                                                                     |
+| Admin budget | No read changes the application pool's `inUse`                                                                                                                                                                                  |
+| Admin budget | The admin pool never opens more than `admin.maxConnections` sessions under concurrent reads                                                                                                                                     |
+| Admin reads  | Each read whose capability is `true` resolves `ok` with a value of the declared shape; each whose capability is `false` resolves `not_supported`                                                                                |
+| Admin reads  | `readDatasets({ limit: n })` returns at most `n + 1` items and a boolean `isScanTruncated`, `false` on the harness's store; the seeded dataset is present; no figure is negative; an unsupported figure is `null` and never `0` |
+| Admin reads  | `readDatasets` returns the same order on two consecutive reads of an unchanged store                                                                                                                                            |
+| Admin reads  | `readSessions` reports at least the session the read itself uses, and only states listed in `sessionStates`                                                                                                                     |
+| Admin reads  | `readSlowOperations` after `runRecordedOperation` contains an item for it when the source is available; the item's text does not contain the marker value passed as a parameter                                                 |
+| Admin reads  | No returned text is longer than `textMaxLength + 1` units                                                                                                                                                                       |
+| Admin reads  | After `runOperationWithInlineConstant`, no item's text contains the marker: the item for it has a placeholder in its place, or `text: null` with `textWithheldReason: 'possible_literal'`, and keeps its figures                |
+| Admin reads  | Every item with `text: null` has a `textWithheldReason` from the closed set, and every item with a text has `textWithheldReason: null`                                                                                          |
+| Admin reads  | `readSessions({ clientAddressLimit: 0 })` returns `byClient: null`; with a limit `n` it returns at most `n + 1` entries, most sessions first, when `hasSessionClients` is `true`                                                |
+| Admin reads  | `readAdminAccess` resolves `ok` with two members that are each `true`, `false` or `null` when `commonReads.admin_access` is `true`, and `not_supported` otherwise; under the read-only account `canWrite` is not `true`         |
+| Admin reads  | `readServerVersion` resolves a non-empty string or `null`, the same value on two consecutive reads, under the read-only account as under the other                                                                              |
+| Admin reads  | A read with `timeoutMs` shorter than the read can take rejects, and the connection it used is not returned to the pool in an unknown state (the next read succeeds)                                                             |
+| Admin reads  | A read whose `signal` is already aborted rejects without opening a session                                                                                                                                                      |
+| Read-only    | Under an account that cannot write, every supported read still resolves `ok`                                                                                                                                                    |
+| Read-only    | After the whole reader has run, the store's contents and the server's statistics-reset time are unchanged                                                                                                                       |
+| Secrets      | None of `harness.secrets` appears in `describe()`, in `describeCapabilities()`, in any read's result, in any section, in the message or `details` of any rejection, or in any event payload other than the raw `error` object   |
+| Sections     | Every declared section resolves `ok` or `not_available` with a reason; none rejects on a healthy server                                                                                                                         |
 
 A case that an adapter cannot pass is not skipped: the adapter is not conformant until the contract
 or the adapter changes.
@@ -4504,6 +4636,14 @@ carries the English text.
   `hidden_entries` 0 and above, with ranked rows and with the single row whose `id` is `NULL`; a
   ranked row whose text is `<insufficient privilege>` (`server_withheld`).
 - The session reader, against the double: a state of `NULL` counts under `unknown` and in `total`.
+- The dataset list, against the fake adapter: fewer than `limit + 1` items with `isScanTruncated`
+  `false` (`isTruncated: false`); `limit + 1` items (`true`, the extra one dropped);
+  `isScanTruncated: true` with fewer than `limit` items, and with `limit + 1` (`true` in both). The
+  PostgreSQL dataset reader, against the double, returns `isScanTruncated: false`.
+- `describeConfig()`, against the fake adapter: `readServerVersion` resolving a string, resolving
+  `null`, and rejecting with each code of §10.5; each row of the table of §10.4
+  for `serverVersion`, what is stored and what `recordAdminRead` receives as `server_version`. The
+  PostgreSQL reader, against the double, sends the constant of §11.8 inside the envelope of §11.1.
 
 ### 18.3 The Secrets Test
 
@@ -4523,7 +4663,7 @@ Against a real PostgreSQL container, **pinned by digest**, started by the suite 
 | Conformance           | Every case of §16.2, on the oldest (15) and the newest (19) supported major                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Pool lifecycle        | A real `pg.Pool` is injected; a query through it works; shutdown leaves no session on the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Outage                | Each reason of §8.3 that a container can produce is produced for real: stop, restart, pause (timeout), `max_connections` reached, a standby refusing a write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Admin reads           | Each read against known data: a table of known size, a statement run a known number of times, a held transaction for `idle_in_transaction`, a lock wait. The dataset read reports `isScanTruncated: false`. `describeConfig().serverVersion` equals `postgres.server.version` and the container's `SHOW server_version`, read as the role of §17.1 and as a role without `pg_monitor`                                                                                                                                                                                                                                                                                                                                                                    |
 | Extension absent      | A container without the extension: boot succeeds, the read is `source_not_installed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Extension not loaded  | The extension created without the preload: `source_not_loaded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Privilege             | A role without `pg_monitor`, while a second role holds an open session on the database: that session is counted under `unknown` and in `total`, and absent from `byClient`; with `pg_monitor` the same session is counted under its own state. Slow operations, after the suite resets the statistics as a superuser and the second role runs a statement `n` times: with `minCalls` above every count of the reading role's own statements, `not_available` / `insufficient_privilege` with the remedy `postgres.grant_pg_monitor` (only hidden); with `minCalls: 1`, `ok` with the reading role's own statements and `hasHiddenOperations: true` (mixed); with `pg_monitor`, `ok`, the second role's statement ranked and `hasHiddenOperations: false` |
@@ -4942,10 +5082,10 @@ BymaxDatabaseModule.forRoot({
 The seventeen questions this design raised are answered by the owner; each answer is in the body
 of the document and in §25.2 (D21 to D37). Two points remain.
 
-| #   | Question                                                                                                                                                                                                                                                                                                                              | Recommendation                                                                                                                                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q10 | **The MongoDB dataset read has no single bounded command (§15.4).** Decided in principle (D30): a bounded scan that reports `isTruncated`, not `not_supported`. What remains for the specification of that adapter is the number of collections examined and the order in which they are taken. It does not affect the first version. | Settle both when the MongoDB adapter is specified, with a measurement on a store of several thousand collections.                                                                                                                                                                              |
-| Q18 | **Dual build, or ECMAScript modules only?** The two packages that define the platform line (D21) dropped their CommonJS build in the same release that moved them to NestJS 12 and Node.js 26. This document specifies a dual build (§3.2, §19.3), which works on that line.                                                          | Follow the family and publish ECMAScript modules only: Node.js 26 loads them with `require`, the dual-package hazard of §3.2 disappears, and `check:exports` runs the `esm-only` profile the siblings use. It changes each section that names the dual build; the owner decides before step 1. |
+| #   | Question                                                                                                                                                                                                                                                                                                                                                          | Recommendation                                                                                                                                                                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q10 | **The MongoDB dataset read has no single bounded command (§15.4).** Decided in principle (D30): a bounded scan that reports `isScanTruncated`, shown as `isTruncated`, not `not_supported`. What remains for the specification of that adapter is the number of collections examined and the order in which they are taken. It does not affect the first version. | Settle both when the MongoDB adapter is specified, with a measurement on a store of several thousand collections.                                                                                                                                                                              |
+| Q18 | **Dual build, or ECMAScript modules only?** The two packages that define the platform line (D21) dropped their CommonJS build in the same release that moved them to NestJS 12 and Node.js 26. This document specifies a dual build (§3.2, §19.3), which works on that line.                                                                                      | Follow the family and publish ECMAScript modules only: Node.js 26 loads them with `require`, the dual-package hazard of §3.2 disappears, and `check:exports` runs the `esm-only` profile the siblings use. It changes each section that names the dual build; the owner decides before step 1. |
 
 Q1 to Q9 and Q11 to Q17 keep their numbers in §25.2 so that a reference to one of them still
 resolves.
@@ -4988,7 +5128,7 @@ the slow-operation source states. All of them are stated in the body of the docu
 | D27 | **Owner, Q7.** Outage translation is automatic for every route handler: the core registers its interceptor under `APP_INTERCEPTOR`, on by default, and `rxjs` is a required peer (§8.5)                                                                     | Shipping `guard` alone: every application would write the same catch. An exception filter: exactly one filter answers a request, and it would compete with the envelope filter of `@bymax-one/nest-core`. A separate subpath: "automatic" would then begin with a line of wiring               |
 | D28 | **Owner, Q8.** Sensitive-pattern withholding is on by default and cannot be turned off; the application extends the list with `additionalSensitivePatterns` (at most 50 literal strings of 3 to 64 units) and cannot shorten it (§13.4)                     | A fixed list: an application's own sensitive column names would stay visible. Regular expressions: a pattern could backtrack and could not be reviewed at a glance. An option to disable: the default would stop being a guarantee                                                             |
 | D29 | **Owner, Q9.** `describeConfig()` never reports the name of the store (§10.4)                                                                                                                                                                               | Reporting it: `StoreSize.store` already returns it to an operator who asks for the size, and a configuration read is fetched far more often                                                                                                                                                    |
-| D30 | **Owner, Q10.** The planned MongoDB dataset read is a bounded scan that reports `isTruncated` (§15.4)                                                                                                                                                       | `not_supported`: the dashboard's main list would be empty on that engine although a truthful, bounded answer exists                                                                                                                                                                            |
+| D30 | **Owner, Q10.** The planned MongoDB dataset read is a bounded scan that reports `isScanTruncated`, shown as `isTruncated` (§15.4)                                                                                                                           | `not_supported`: the dashboard's main list would be empty on that engine although a truthful, bounded answer exists                                                                                                                                                                            |
 | D31 | **Owner, Q11.** The admin service caches a result for a short time: in memory, per connection, read and parameters, 5000 ms by default (0 to 60000), at most 128 entries, rejections never stored, every result marked with `isCached` and `readAt` (§10.8) | No cache: the admin pool bounds concurrency, not the number of reads, and several dashboards multiply it. A cache library or a shared store: a dependency, against the first rule of the package                                                                                               |
 | D32 | **Owner, Q12.** No typed `DatabaseHandleMap`; the typed route to a handle is the adapter's provider (§7.4)                                                                                                                                                  | A global type map: it needs module augmentation in every application and is fragile across the two module formats                                                                                                                                                                              |
 | D33 | **Owner, Q13.** `describeConfig()` reports in the first version whether the admin account is a superuser or holds a write privilege (`adminAccess`), and `postgres.server` reports the checks one by one (§10.4, §11.7)                                     | Reporting `hasDedicatedAdminCredentials` only: a dedicated role can still be over-privileged, and the server's catalogs can say so for the price of three bounded reads                                                                                                                        |
@@ -5014,7 +5154,7 @@ the slow-operation source states. All of them are stated in the body of the docu
 | U10 | A read cancelled by a recovery conflict on a standby reports SQLSTATE class `40`                                                                                                                                                                                                                                                                                                                                      | From knowledge; not read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | U11 | Which PostgreSQL version introduced the `starting` session state                                                                                                                                                                                                                                                                                                                                                      | Present in the version 19 documentation; the introducing version was not checked. The mapping does not depend on it                                                                                                                                                                                                                                                                                                                                                                                                              |
 | U12 | MongoDB: a "too many connections" condition as a distinct error; the meaning of the driver's error labels; `MaxTimeMSExpired` tied to `maxTimeMS` on the option's own page; the privilege statements of individual command pages (taken from the privilege-actions and built-in-roles pages); whether `system.profile` shows every document to an account that may read it                                            | Marked UNVERIFIED in §15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| U13 | MySQL: `SUM_ROWS_SENT` on the digest summary table's own page; whether the `replication_*` tables need `REPLICATION CLIENT`; the version that introduced `performance_schema.processlist`; the server error reference for 9.x (8.4 was read); whether the digest summary table shows every row to an account that may read it                                                                                         | Marked UNVERIFIED in §15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| U13 | MySQL: `SUM_ROWS_SENT` on the digest summary table's own page; whether the `replication_*` tables need `REPLICATION CLIENT`; the version that introduced `performance_schema.processlist`; the server error reference for 9.x (8.4 was read); whether the digest summary table shows every row to an account that may read it; whether `VERSION()` needs a privilege                                                  | Marked UNVERIFIED in §15                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | U14 | What the privilege inquiry functions return for an OID that no longer exists (a table dropped between the scan and the call)                                                                                                                                                                                                                                                                                          | Not stated on the functions page. Statements B and C aggregate with `bool_or`, which a `NULL` does not affect; if the server raises an error instead, the read fails and `adminAccess` is `null`                                                                                                                                                                                                                                                                                                                                 |
 | U15 | That the privilege inquiry functions count a privilege held through `PUBLIC`, through role membership or through ownership, and answer `true` for a superuser                                                                                                                                                                                                                                                         | Not stated on the functions page. `isSuperuser` is read from `rolsuper` and does not depend on it; the end-to-end suite grants through each route and asserts the answer                                                                                                                                                                                                                                                                                                                                                         |
 | U16 | The versions that introduced `pg_write_server_files` and `pg_execute_server_program`                                                                                                                                                                                                                                                                                                                                  | Not checked. Statement A looks the roles up by name, so a check whose roles are all absent yields `null`                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -5027,6 +5167,7 @@ the slow-operation source states. All of them are stated in the body of the docu
 | U23 | MongoDB: the access `connectionStatus` requires. MySQL: which rows of the three `information_schema` privilege tables an account sees                                                                                                                                                                                                                                                                                 | Marked UNVERIFIED in §15.4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | U24 | `bool_or`, `coalesce`, `count(*)` over a subquery with `ORDER BY … LIMIT`, the cast `::text` of `current_database()`, and `LEFT JOIN … ON true` with an `ORDER BY … LIMIT` over the joined rows                                                                                                                                                                                                                       | Standard PostgreSQL, used from knowledge, like the items of U7. The end-to-end suite exercises each                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | U25 | For a row of `pg_stat_activity` the reader may not inspect, the server keeps `datid` (so `datname`), `pid`, `usesysid` and `application_name`, and sets `state`, `wait_event_type`, `client_addr` and `backend_type` to `NULL`; an autovacuum worker records no role, so a reader without `pg_read_all_stats` cannot inspect it; a background worker whose type the server cannot look up has a `NULL` `backend_type` | The documentation states that "many columns will be null" and that "the existence of a session and its general properties such as its sessions user and database are visible to all users"; it does not list the columns. The columns were read in the server's source (`pg_stat_get_activity` in `pgstatfuncs.c`, the view in `system_views.sql`, `pgstat_bestart` (15) and `pgstat_bestart_final` (18) in `backend_status.c`, `REL_15_STABLE` and `REL_18_STABLE`). The end-to-end suite asserts the counts (§18.4, Privilege) |
+| U26 | `current_setting('server_version')` can be read by every role, the monitoring role of §17.1 and a role without `pg_monitor` alike, and returns the version the server was built with, any text a build appends included                                                                                                                                                                                               | The documentation describes `server_version` as a preset parameter that "Reports the version number of the server", determined by `PG_VERSION` at build time, and `SHOW` lists it; neither page says which roles may read it. `pg_read_all_settings`, held through `pg_monitor`, "allows reading all configuration variables, even those normally visible only to superusers". The end-to-end suite reads it under both roles (§18.4, Admin reads)                                                                               |
 
 Every item above that the first version depends on has an end-to-end
 test in §18.4 that would fail if the statement were false.
@@ -5077,7 +5218,9 @@ test in §18.4 that would fail if the statement were false.
 
 - [ ] Wiring `BymaxDatabaseAdminModule` never fails because of the server's state
 - [ ] Every method of §10.3 exists with the stated parameters; every rule of the parameter table is refused with the stated code; an unknown property is refused
-- [ ] `describeConfig()` returns the bounds, the capabilities and the live state of the slow-operation source, and never rejects because the server is down
+- [ ] `describeConfig()` returns the bounds, the capabilities, the live state of the slow-operation source and the server version from `readServerVersion`, and never rejects because the server is down
+- [ ] A rejected server-version read leaves `serverVersion` `null`, does not fail `describeConfig()`, is never stored, and is counted as `server_version` with its outcome (§10.4); on PostgreSQL `serverVersion` equals `postgres.server.version`
+- [ ] `listDatasets` reports `isTruncated: true` when the adapter returned `limit + 1` items or reported `isScanTruncated`, and only then; the PostgreSQL reader reports `isScanTruncated: false`
 - [ ] The statements executed are exactly those of §11 (asserted by text)
 - [ ] Each case of §14.1 and §14.2 produces the stated outcome against a real server
 - [ ] An admin read succeeds while the application pool is fully held
@@ -5209,6 +5352,7 @@ test in §18.4 that would fail if the statement were false.
 - System administration functions (`pg_database_size`, `pg_total_relation_size`, `set_config`, `current_setting`, `pg_is_in_recovery`) — <https://www.postgresql.org/docs/current/functions-admin.html>
 - System information functions (`pg_has_role`, the access privilege inquiry functions, `current_user`, `current_database`, `pg_postmaster_start_time`) — <https://www.postgresql.org/docs/current/functions-info.html>
 - Client connection defaults (`statement_timeout`, `lock_timeout`, `default_transaction_read_only`) — <https://www.postgresql.org/docs/current/runtime-config-client.html>
+- Preset options (`server_version`, `server_version_num`) and `SHOW` (`SERVER_VERSION`) — <https://www.postgresql.org/docs/current/runtime-config-preset.html>, <https://www.postgresql.org/docs/current/sql-show.html>
 - Error codes — <https://www.postgresql.org/docs/current/errcodes-appendix.html>
 - `pg_extension` — <https://www.postgresql.org/docs/current/catalog-pg-extension.html>
 - Versioning policy — <https://www.postgresql.org/support/versioning/>
@@ -5257,7 +5401,7 @@ test in §18.4 that would fail if the statement were false.
 - Optimizer hints (`MAX_EXECUTION_TIME`) — <https://dev.mysql.com/doc/refman/8.4/en/optimizer-hints.html>
 - Privileges — <https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html>
 - `information_schema` privilege tables — <https://dev.mysql.com/doc/refman/8.4/en/information-schema-user-privileges-table.html>, <https://dev.mysql.com/doc/refman/8.4/en/information-schema-schema-privileges-table.html>, <https://dev.mysql.com/doc/refman/8.4/en/information-schema-table-privileges-table.html>
-- `CURRENT_USER()` — <https://dev.mysql.com/doc/refman/8.4/en/information-functions.html>
+- `CURRENT_USER()`, `VERSION()` — <https://dev.mysql.com/doc/refman/8.4/en/information-functions.html>
 - Server error reference — <https://dev.mysql.com/doc/mysql-errors/8.4/en/server-error-reference.html>
 - `mysql2` — <https://sidorares.github.io/node-mysql2/docs>, <https://github.com/sidorares/node-mysql2>
 
