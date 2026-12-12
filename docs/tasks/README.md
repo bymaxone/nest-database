@@ -44,7 +44,7 @@ the roadmap (roadmap § "Update protocol").
 | ---- | ----------------------------------------------------------------------------------- | -------- | ---- | --------------- |
 | 0.1  | Verify the platform line and write `package.json`                                   | P0       | M    | —               |
 | 0.2  | Configure TypeScript, ESLint, Prettier and commit tooling                           | P0       | M    | 0.1             |
-| 0.3  | Build the six subpath entries in a dual format with `attw` and size budgets         | P0       | M    | 0.2             |
+| 0.3  | Build the six subpath entries as ECMAScript modules with `attw` and size budgets    | P0       | M    | 0.2             |
 | 0.4  | Configure unit, coverage, end-to-end and mutation test tooling                      | P0       | M    | 0.3             |
 | 0.5  | Write the `check:core-driver-free` gate with planted violations                     | P0       | M    | 0.4             |
 | 0.6  | Wire CI, the `pnpm verify` aggregate and the repository verification section        | P0       | M    | 0.5             |

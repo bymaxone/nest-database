@@ -315,7 +315,9 @@ DELIVERABLES
    - Runs every named test once on the repository and requires a pass.
    - For each entry: copies the repository into `os.tmpdir()` (symlinking `node_modules`), applies
      the patch after asserting the `find` text occurs exactly once, runs
-     `pnpm exec jest <testFile> -t "<testName>"` there with `ts-jest` diagnostics off for speed,
+     `node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js <testFile> -t "<testName>"` there with `ts-jest` diagnostics off for
+     speed (NestJS 12 ships ECMAScript modules only, so Jest always starts through this
+     invocation),
      and requires a non-zero exit; removes the copy in a `finally`.
    - Prints one line per threat with its result and exits non-zero on any failure.
 4. `scripts/__tests__/check-threat-matrix.spec.ts`: the patch applier refuses a `find` that occurs

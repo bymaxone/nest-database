@@ -12,8 +12,8 @@
   (not an application) that owns database connectivity for NestJS 12 on Node.js 26: an
   engine-neutral core with one adapter per engine (PostgreSQL through `pg` in the first version),
   a read-only admin service, readiness and pool metrics, and a conformance kit. Built with pnpm,
-  TypeScript strict, tsup (dual ESM and CommonJS as the specification's body states, subject to
-  the owner's answer to Q18), Jest and Stryker. The defining constraint: the core never names an
+  TypeScript strict, tsup (ECMAScript modules only, the owner's answer to Q18; roadmap reading
+  G15), Jest and Stryker. The defining constraint: the core never names an
   engine, no method accepts a query, `./admin` never writes, and no secret reaches any output —
   under 100% coverage and a 100% mutation score.
 - **Roadmap file**: docs/plans/nest-database-plan.md
@@ -84,7 +84,7 @@ The aggregate `pnpm verify` grows by phase; each phase appends its own gates to 
 | `pnpm check:surface` (appended to `pnpm verify`)                                                                                                                                                | phase 17    |
 | `pnpm check:threats` (a step of the CI verify job, outside `pnpm verify`)                                                                                                                       | phase 17    |
 | `pnpm check:api` (appended to `pnpm verify`)                                                                                                                                                    | phase 18    |
-| `pnpm smoke` (packed tarball loaded in ESM and CommonJS; appended to `pnpm verify`)                                                                                                             | phase 18    |
+| `pnpm smoke` (packed tarball loaded by `import` and by `require()` on Node.js 26; appended to `pnpm verify`)                                                                                    | phase 18    |
 
 **Required CI check**: the aggregate job `CI passed` from `.github/workflows/ci.yml` (task 0.6).
 Mutation in CI runs only on `main` after merge and weekly (`.github/workflows/mutation.yml`); a

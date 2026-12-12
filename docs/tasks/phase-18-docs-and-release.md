@@ -16,7 +16,7 @@ them.
 
 This phase writes what ships with the package (the README and the CHANGELOG) and the repository
 documents around it, freezes the API surface with a gate and its baseline, proves the packed
-tarball in ESM and CommonJS with a dogfood smoke test, sets the final size budgets, adds the
+tarball by `import` and by `require()` with a dogfood smoke test, sets the final size budgets, adds the
 release workflow and audits every item of §26 against evidence. It ends with the repository ready
 for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 
@@ -449,8 +449,10 @@ Completion Protocol (after the agent reports done):
 
 #### Description
 
-Pack the tarball, install it in scratch projects outside the repository, and prove in ESM and in
-CommonJS that every subpath resolves, that the core subpaths load with `pg` absent, that a missing
+Pack the tarball, install it in scratch projects outside the repository, and prove, from an ESM
+consumer that `import`s and a CommonJS consumer that `require()`s the ECMAScript-module files
+(Node.js 26 loads them; the package ships no CommonJS file), that every subpath resolves, that the
+core subpaths load with `pg` absent, that a missing
 driver is reported as `database.driver_missing`, and that `./admin` injects the same
 `DatabaseService` the core registered. Replace the provisional size budgets with measured sizes
 plus headroom.
@@ -458,11 +460,13 @@ plus headroom.
 #### Acceptance criteria
 
 - [ ] `pnpm smoke` packs the package, installs the tarball and the required peers into a scratch
-      ESM project and a scratch CommonJS project, and resolves all six subpaths in each (AC-03).
+      ESM project and a scratch CommonJS project, and resolves all six subpaths in each: the ESM
+      project by `import`, the CommonJS project by `require()` of the same `index.mjs` files
+      (AC-03).
 - [ ] In a scratch project without `pg`, `.`, `./admin`, `./observability`, `./testing` and
-      `./shared` load in both formats, and booting a module with `postgresAdapter` fails with
+      `./shared` load by `import` and by `require()`, and booting a module with `postgresAdapter` fails with
       `database.driver_missing` and `details.engine: 'postgres'` (AC-04).
-- [ ] In both formats, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
+- [ ] By `import` and by `require()`, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
       and `BymaxDatabaseAdminModule` resolves `DatabaseAdminService` and lists the connection,
       which proves the subpaths share one copy of the core's classes and tokens (§3.2).
 - [ ] `scripts/check-size.mjs` holds the measured brotli size of each subpath plus a stated
@@ -485,27 +489,27 @@ You are a senior release engineer working on the @bymax-one/nest-database projec
 PROJECT: @bymax-one/nest-database — a public, MIT, zero-dependency npm library that owns database
 connectivity for NestJS: an engine-neutral core, one adapter per engine (PostgreSQL first), a
 read-only admin service, readiness and pool metrics.
-Stack: TypeScript (strict), NestJS ^12.6.0, Node.js >=26, pnpm@12.28.0, tsup (dual build).
+Stack: TypeScript (strict), NestJS ^12.6.0, Node.js >=26, pnpm@12.28.0, tsup (ECMAScript modules only).
 
 CURRENT PHASE: 18 (docs-and-release) — Task 18.4 of 5 (MIDDLE of this phase)
 
 PRECONDITIONS
 - Task 18.3 is ✅ Done: `pnpm verify` runs `build`, `check:exports`, `size`, `check:api`.
 - `scripts/check-size.mjs` holds provisional budgets and exports its measuring function.
-- The module format is the one the owner's answer to Q18 (§25.1) fixed before P0, recorded in the
-  roadmap; this task is written for the dual build (roadmap G15).
+- The module format is the owner's answer to Q18 (§25.1), recorded in the roadmap: ECMAScript
+  modules only (roadmap G15).
 
 REQUIRED READING (only these sections — do not load more):
 - `docs/technical_specification.md` §3.2 "Subpath Exports" (the dual-package hazard paragraph),
-  §18.1 "Gates" (`size` row), §18.4 "End-to-end Proof" (Published artifact row),
-  §19.2 "`peerDependencies`" (missing driver), §19.3 "Compatibility Matrix" (Module formats row),
-  §25.1 "Open Questions, Each With a Recommendation" (Q18)
-- `docs/plans/nest-database-plan.md` § Readings, row G15
+  §18.1 "Gates" (`size` row), §18.4 "End-to-end Proof" (Published artifact row; its "in CommonJS"
+  is superseded by G15), §19.2 "`peerDependencies`" (missing driver), §25.1 "Open Questions, Each
+  With a Recommendation" (Q18)
+- `docs/plans/nest-database-plan.md` § Readings, row G15 (the answer and what it supersedes)
 - `scripts/check-size.mjs`, `tsup.config.ts`
 
 TASK
-Prove the packed artifact works for a consumer in both module formats, with and without the
-driver, and set the final size budgets.
+Prove the packed artifact works for an ESM consumer and a CommonJS consumer, with and without
+the driver, and set the final size budgets.
 
 DELIVERABLES
 
@@ -522,8 +526,10 @@ DELIVERABLES
      `process.argv`, never the environment, to stay consistent with the library's rule).
    - Removes both projects in a `finally`; exits non-zero on any consumer failure, printing its
      output.
-2. `scripts/smoke/esm-consumer.mjs` and `scripts/smoke/cjs-consumer.cjs`, the same checks in each
-   format:
+2. `scripts/smoke/esm-consumer.mjs` and `scripts/smoke/cjs-consumer.cjs`, the same checks in
+   each: the first `import`s the package, the second `require()`s it (Node.js 26 loads the
+   ECMAScript-module `index.mjs` through the `default` condition; there is no `.cjs` output, so
+   this file proves that a CommonJS application can still consume the package):
    - `import`/`require` each of the six subpaths and assert one known export of each is defined.
    - Boot a Nest application (`NestFactory.createApplicationContext`) with
      `BymaxDatabaseModule.forRoot({ connections: [{ adapter: createFakeAdapter(...) }] })` and
@@ -533,7 +539,7 @@ DELIVERABLES
      `postgresAdapter({ connectionString: 'postgresql://localhost/none' })` rejects with a
      `DatabaseException` whose code is `database.driver_missing` and `details.engine` is
      `'postgres'`.
-3. `scripts/check-size.mjs`: run `pnpm build`, measure each subpath (brotli, KiB, both formats),
+3. `scripts/check-size.mjs`: run `pnpm build`, measure each subpath (brotli, KiB, `index.mjs`),
    and set each budget to the measured size plus 10% rounded up to the next 0.5 KiB. The comment
    above the table states the rule (measured plus headroom) and that a budget is raised only with
    a reason in the pull request.
@@ -542,13 +548,13 @@ DELIVERABLES
 
 Constraints:
 - The smoke test uses only the public package specifiers, never `src/` or `dist/` paths.
-- The formats are the ones the owner's answer to Q18 (§25.1) fixed before P0 (roadmap G15): with
-  the dual build both consumers load their own format; had the answer been ECMAScript modules
-  only, this task was revised with the others G15 lists, before P0.
+- The format is the owner's answer to Q18 (§25.1), recorded in the roadmap (G15): ECMAScript
+  modules only. Both consumers load the same `index.mjs` files, one through `import` and one
+  through `require()`.
 - English, timeless comments. Follow /bymax-workflow:standards.
 
 Verification:
-- `pnpm build && pnpm smoke` — expected: four consumer runs pass (two formats × two projects)
+- `pnpm build && pnpm smoke` — expected: four consumer runs pass (two consumers × two projects)
 - `pnpm size` — expected: every subpath within its new budget
 - `pnpm verify` — expected: passes
 
