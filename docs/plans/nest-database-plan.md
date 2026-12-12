@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 3 / 19 phases done (16%)
-**Tasks done**: 16 / 86
+**Tasks done**: 17 / 86
 **Active phase**: P3 — core-registry-lifecycle-and-tally
 **Blocked**: —
 
@@ -40,7 +40,7 @@
 | P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done        | 6/6      | L    | 2026-12-12   |
 | P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done        | 4/4      | S    | 2026-12-12   |
 | P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done        | 6/6      | L    | 2026-12-12   |
-| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | 🔄 In Progress | 0/4      | M    | 2026-12-12   |
+| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | 🔄 In Progress | 1/4      | M    | 2026-12-12   |
 | P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | 📋 ToDo        | 0/4      | L    | —            |
 | P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | 📋 ToDo        | 0/3      | M    | —            |
 | P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | 📋 ToDo        | 0/5      | L    | —            |

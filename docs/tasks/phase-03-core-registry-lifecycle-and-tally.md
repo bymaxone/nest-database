@@ -1,6 +1,6 @@
 # Phase 3 — core-registry-lifecycle-and-tally
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P3
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -50,7 +50,7 @@ test runs on `createFakeAdapter`.
 
 | ID  | Task                                                | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 3.1 | Validate and resolve the module options             | 📋 ToDo | P0       | M    | 2.6        |
+| 3.1 | Validate and resolve the module options             | ✅ Done | P0       | M    | 2.6        |
 | 3.2 | Wrap the event hook so a faulty hook is absorbed    | 📋 ToDo | P0       | S    | 3.1        |
 | 3.3 | Implement the tally and the adapter observer        | 📋 ToDo | P0       | M    | 3.2        |
 | 3.4 | Implement the connection registry and its lifecycle | 📋 ToDo | P0       | L    | 3.3        |
@@ -61,7 +61,7 @@ test runs on `createFakeAdapter`.
 
 ### Task 3.1 — Validate and resolve the module options
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.6
@@ -75,22 +75,22 @@ registry and the service read. `isGlobal` is the module's (task 4.3) and is not 
 
 #### Acceptance criteria
 
-- [ ] Every rule of §4.6 throws `DatabaseException` with its code: `database.invalid_options` for
+- [x] Every rule of §4.6 throws `DatabaseException` with its code: `database.invalid_options` for
       the connection list, names, adapter members, a shared adapter instance,
       `shutdownTimeoutMs`, `outageClassifiers` and `isOutageTranslationEnabled`;
       `database.adapter_incompatible` for another `contractVersion`, with `expected`, `received`
       and `engine` in `details` (AC-08, AC-09).
-- [ ] `details` carries `option` (the path, for example `connections[1].name`) and `rule` (a fixed
+- [x] `details` carries `option` (the path, for example `connections[1].name`) and `rule` (a fixed
       sentence); a test plants a sentinel value in each refused field and asserts it appears in no
       part of the exception (AC-08).
-- [ ] Each bound is tested on both sides: 0, 1, 8 and 9 connections; a 32- and a 33-character name;
+- [x] Each bound is tested on both sides: 0, 1, 8 and 9 connections; a 32- and a 33-character name;
       `shutdownTimeoutMs` 99, 100, 2147483647, 2147483648 and a fraction.
-- [ ] One unnamed connection resolves to `default`; two connections that resolve to the same name
+- [x] One unnamed connection resolves to `default`; two connections that resolve to the same name
       are refused.
-- [ ] The resolved options are frozen, with the defaults of §4.3 applied (`isLazy: false`,
+- [x] The resolved options are frozen, with the defaults of §4.3 applied (`isLazy: false`,
       `isRequiredForReadiness: true`, `outageClassifiers: []`, `shutdownTimeoutMs: 5000`,
       `isOutageTranslationEnabled: true`).
-- [ ] `isLazy`, `isRequiredForReadiness` and `events.onEvent` of the wrong type are refused (a
+- [x] `isLazy`, `isRequiredForReadiness` and `events.onEvent` of the wrong type are refused (a
       reading recorded in the prompt).
 
 #### Files to create / modify
@@ -622,4 +622,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 3.1 ✅ 2026-12-12 — validateOptions refuses every rule of the option table with its code and path, never a value, and returns frozen resolved options with the defaults applied
