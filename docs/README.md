@@ -4,6 +4,7 @@
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | [technical_specification.md](./technical_specification.md)   | The authoritative design: public API per subpath, the adapter contract, the exact SQL of every admin read, bounds, errors, security, testing |
 | [plans/nest-database-plan.md](./plans/nest-database-plan.md) | The roadmap of the first version: phases, their order and what each must deliver                                                             |
+| [tasks/README.md](./tasks/README.md)                         | The tasks of every phase: catalogue, ownership of public names, one file per phase                                                           |
 
 ## Where to start
 
