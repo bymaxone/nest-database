@@ -1028,6 +1028,7 @@ describe('DatabaseAdminService cache: describeConfig', () => {
     })
     const set = jest.spyOn(AdminReadCache.prototype, 'set')
     const { admin, moduleRef } = await rig({ reads: liveReads(scripts) })
+    jest.advanceTimersByTime(100)
 
     // Act
     const config = await admin.describeConfig()
