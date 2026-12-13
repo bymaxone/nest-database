@@ -2,7 +2,7 @@
 
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 > **Tasks index**: [`docs/tasks/README.md`](../tasks/README.md)
-> **Last updated**: 2026-12-12
+> **Last updated**: 2026-12-13
 > **Scope**: the first version — the core (`.`), `./shared`, `./postgres`, `./admin`,
 > `./observability` and `./testing`. `./mongodb` and `./mysql` stay reserved and out of scope
 > (§1.6 N6, §15).
@@ -941,6 +941,8 @@ When a phase moves status:
 - P0 ✅ 2026-12-12 — scaffold-and-gates merged to main as #6: empty package, ESM-only build and every gate
 
 - P1 ✅ 2026-12-12 — shared-types-and-constants merged to main as #7: the closed sets, the error codes and the read-model types
+
+- P10 ✅ 2026-12-13 — observability merged to main as #16: the readiness indicator, the pool metrics and the log event codes
 
 <!-- entries will be added as phases complete -->
 
