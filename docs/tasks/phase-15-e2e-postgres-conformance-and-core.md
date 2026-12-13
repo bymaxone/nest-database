@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 | ---- | -------------------------------------------------------------------------- | ------- | -------- | ---- | --------------- |
 | 15.1 | Pin the containers by digest and write the PostgreSQL harness              | ✅ Done | P0       | L    | 14.4, 5.3, 10.5 |
 | 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | ✅ Done | P0       | M    | 15.1            |
-| 15.3 | Prove the pool lifecycle, the module and acquisition timing                | 📋 ToDo | P0       | M    | 15.1            |
+| 15.3 | Prove the pool lifecycle, the module and acquisition timing                | ✅ Done | P0       | M    | 15.1            |
 | 15.4 | Produce every outage reason for real and match the driver messages         | 📋 ToDo | P0       | L    | 15.1            |
 | 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | 📋 ToDo | P0       | M    | 15.4            |
 
@@ -341,7 +341,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.3 — Prove the pool lifecycle, the module and acquisition timing
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 15.1
@@ -355,21 +355,21 @@ reverse close order within the deadline, and the timing of every acquisition for
 
 #### Acceptance criteria
 
-- [ ] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register one
+- [x] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register one
       connection, two named connections, and eight connections on the real adapter (AC-07).
-- [ ] A connection that is not lazy and whose server is down fails the boot with
+- [x] A connection that is not lazy and whose server is down fails the boot with
       `database.unavailable` naming the connection and no host; with `isLazy: true` the boot
       succeeds and the first use fails with `database.unavailable`; a wrong password fails the boot
       with the original error, not `database.unavailable` (roadmap reading G14).
-- [ ] The pool injected through `providePostgresPool` is the adapter's `pg.Pool`; a query through it
+- [x] The pool injected through `providePostgresPool` is the adapter's `pg.Pool`; a query through it
       works; the suite's adapters set `applicationName` to a name generated per run (§7.2 leaves it
       unset by default), a session with that name and one with `<name>:admin` are visible while
       the application runs, and after `app.close()` the server shows none (AC-19).
-- [ ] With an HTTP application, a request in flight when `app.close()` is called completes; pools
+- [x] With an HTTP application, a request in flight when `app.close()` is called completes; pools
       close after the HTTP server, in reverse declaration order (observed through `events.onEvent`),
       within `shutdownTimeoutMs`; a connection held past the deadline is destroyed and
       `shutdown_timeout` reports the count (AC-10).
-- [ ] The promise form, the callback form and `pool.query` each produce one `acquire` observation
+- [x] The promise form, the callback form and `pool.query` each produce one `acquire` observation
       with a finite, non-negative duration and outcome `acquired`; a checkout refused at
       `acquireTimeoutMs` produces `timeout`; the tally and an `observeAcquisitions` listener agree
       (AC-20, U4).
@@ -787,5 +787,7 @@ Completion Protocol (after the agent reports done):
 - 15.1 ✅ 2026-12-13 — the two images are pinned by digest in one file, the container helpers, the PostgreSQL conformance harness, the smoke suite and the end-to-end CI job
 
 - 15.2 ✅ 2026-12-13 — the conformance kit runs on PostgreSQL 15 and 19 (38 cases each, none skipped) and the pg double is held to the real driver by ten shared scenarios
+
+- 15.3 ✅ 2026-12-13 — the module's four registration forms with one, two and eight connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
 
 <!-- entries will be added as tasks complete -->
