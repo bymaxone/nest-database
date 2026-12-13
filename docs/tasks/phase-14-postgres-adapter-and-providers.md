@@ -1,6 +1,6 @@
 # Phase 14 — postgres-adapter-and-providers
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P14
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -49,7 +49,7 @@ adapter inside `BymaxDatabaseModule` on the double. No real server is used befor
 | 14.1 | Implement `postgresAdapter`: lifecycle, handle, ping, describe, close          | ✅ Done | P0       | L    | 13.4, 4.4  |
 | 14.2 | Declare the capabilities and assemble the reader                               | ✅ Done | P0       | S    | 14.1       |
 | 14.3 | Implement the pool providers                                                   | ✅ Done | P0       | M    | 14.2       |
-| 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | 📋 ToDo | P0       | S    | 14.3       |
+| 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | ✅ Done | P0       | S    | 14.3       |
 
 ---
 
@@ -483,7 +483,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.4 — Complete the `./postgres` entry and integrate it with the module on the double
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 14.3
@@ -497,19 +497,19 @@ ping to shutdown.
 
 #### Acceptance criteria
 
-- [ ] `src/postgres/index.ts` exports exactly `postgresAdapter`, `parsePoolParametersFromUrl`,
+- [x] `src/postgres/index.ts` exports exactly `postgresAdapter`, `parsePoolParametersFromUrl`,
       `getPostgresPoolToken`, `InjectPostgresPool`, `providePostgresPool`, `POSTGRES_SECTIONS` and
       the types `PostgresAdapterOptions`, `PostgresAdminOptions`, `PostgresAdminRole`,
       `PostgresBufferCacheSection`, `PostgresDatabaseActivitySection`, `PostgresServerSection`,
       `PostgresVacuumEntry`, `PostgresVacuumSection`, `Pool`, `PoolClient`, each with JSDoc (AC-05).
-- [ ] `src/postgres/index.spec.ts` asserts the runtime export list equals the six runtime names;
+- [x] `src/postgres/index.spec.ts` asserts the runtime export list equals the six runtime names;
       `test/types/postgres.typetest.ts` asserts each type export and that
       `admin.getEngineSection(POSTGRES_SECTIONS.vacuum, …)` is typed
       `AdminReadEnvelope<PostgresVacuumSection>` (AC-05).
-- [ ] An integration test on the double boots `BymaxDatabaseModule.forRoot` with `postgresAdapter`,
+- [x] An integration test on the double boots `BymaxDatabaseModule.forRoot` with `postgresAdapter`,
       pings at `OnModuleInit`, injects the pool through `providePostgresPool`, reads the pool
       snapshot and the tally, and closes the pools at `OnApplicationShutdown`.
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass, and
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass, and
       `pnpm mutation` on the files of this phase reaches 100% before the phase pull request.
 
 #### Files to create / modify
@@ -610,5 +610,7 @@ Completion Protocol (after the agent reports done):
 - 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the four sections
 
 - 14.3 ✅ 2026-12-13 — getPostgresPoolToken, providePostgresPool and InjectPostgresPool resolve the adapter's own pool through DatabaseService and refuse a connection of another engine
+
+- 14.4 ✅ 2026-12-13 — the entry exports the six runtime names and the pool and section types; the adapter boots inside BymaxDatabaseModule on the double, pings at init, injects its pool and closes both pools in reverse order
 
 <!-- entries will be added as tasks complete -->
