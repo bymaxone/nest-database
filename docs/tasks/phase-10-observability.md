@@ -1,6 +1,6 @@
 # Phase 10 — observability
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P10
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ proved in P15.
 | ID   | Task                                                                | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | ✅ Done | P0       | S    | 4.4        |
-| 10.2 | Implement `DatabaseHealthIndicator`                                 | 📋 ToDo | P0       | M    | 10.1       |
+| 10.2 | Implement `DatabaseHealthIndicator`                                 | ✅ Done | P0       | M    | 10.1       |
 | 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | 📋 ToDo | P0       | L    | 10.2       |
 | 10.4 | Implement the acquisition histogram                                 | 📋 ToDo | P0       | M    | 10.3       |
 | 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | 📋 ToDo | P1       | S    | 10.4       |
@@ -194,7 +194,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.2 — Implement `DatabaseHealthIndicator`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 10.1
@@ -208,21 +208,21 @@ reports `up` or `down` with a per-connection status map and closed-set reasons, 
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_HEALTH_INDICATOR_NAME` is `'database'` and is the indicator's `name`.
-- [ ] The class is marked with `@BymaxHealthIndicator()`, implements `IHealthIndicator`, is a
+- [x] `DATABASE_HEALTH_INDICATOR_NAME` is `'database'` and is the indicator's `name`.
+- [x] The class is marked with `@BymaxHealthIndicator()`, implements `IHealthIndicator`, is a
       singleton with no request-scoped dependency, and injects `DatabaseService` and
       `BYMAX_DATABASE_OPTIONS` with explicit `@Inject(...)`.
-- [ ] Every connection with `isRequiredForReadiness` absent or `true` is pinged through
+- [x] Every connection with `isRequiredForReadiness` absent or `true` is pinged through
       `DatabaseService.ping({ connection, timeoutMs: 2000, signal })`, in parallel; the status is
       `up` when all answered and `down` when any failed or timed out (AC-23).
-- [ ] A connection with `isRequiredForReadiness: false` is pinged and reported in `details` and
+- [x] A connection with `isRequiredForReadiness: false` is pinged and reported in `details` and
       never decides the status.
-- [ ] `details` is `{ connections: { [name]: 'up' | 'down' } }` plus, when a connection is down, a
+- [x] `details` is `{ connections: { [name]: 'up' | 'down' } }` plus, when a connection is down, a
       `reasons` map whose values are members of `DATABASE_OUTAGE_REASONS` or `'unknown'`; no error
       message, host, stack or `cause` appears anywhere in the result (AC-23).
-- [ ] The check writes nothing and never rejects; an aborted aggregator signal ends every pending
+- [x] The check writes nothing and never rejects; an aborted aggregator signal ends every pending
       ping.
-- [ ] Unit tests drive the indicator through a Nest testing module with `BymaxDatabaseModule` on
+- [x] Unit tests drive the indicator through a Nest testing module with `BymaxDatabaseModule` on
       `createFakeAdapter` connections: all up, one required down by outage, one required down by a
       non-outage error (`'unknown'`), one optional down (status still `up`), a ping that exceeds
       2000 ms on a fake clock, and an aborted signal.
@@ -739,3 +739,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 10.1 ✅ 2026-12-13 — Both observability packages are dev dependencies and every consumed nest-core and prometheus-client member is locked into a type-checked contract spec.
+- 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel with a 2000 ms limit and reports up or down with closed-set reasons only.
