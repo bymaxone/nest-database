@@ -733,7 +733,7 @@ describe('createInstrumentedPoolClass', () => {
       )
 
       // Assert
-      expect((pool as unknown as PoolDouble).options).toStrictEqual({
+      expect((pool as unknown as PoolDouble).options).toMatchObject({
         max: 7,
         application_name: 'shop'
       })

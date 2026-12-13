@@ -174,7 +174,11 @@ describe('postgresAdapter', () => {
 
       const { application } = await openOnDouble(postgresAdapter(options))
 
-      expect(application.options).toStrictEqual(resolvePostgresOptions(options).application)
+      // The double applies the driver's one default the resolution leaves out.
+      expect(application.options).toStrictEqual({
+        ...resolvePostgresOptions(options).application,
+        allowExitOnIdle: false
+      })
       expect(application.options).toMatchObject({
         max: 12,
         min: 2,

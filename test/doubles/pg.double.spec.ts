@@ -44,17 +44,24 @@ describe('PoolDouble', () => {
       const pool = new PoolDouble(config)
 
       // Assert
-      expect(pool.options).toStrictEqual(config)
+      expect(pool.options).toMatchObject(config)
       expect(pool.options).not.toBe(config)
     })
 
-    /** A pool built with no configuration has an empty one. */
-    it('builds with an empty configuration by default', () => {
+    /** A pool built with no configuration has the driver's defaults. */
+    it('builds with the driver defaults when given no configuration', () => {
       // Arrange / Act
       const pool = new PoolDouble()
 
       // Assert
-      expect(pool.options).toStrictEqual({})
+      expect(pool.options).toStrictEqual({
+        max: 10,
+        min: 0,
+        maxUses: Infinity,
+        allowExitOnIdle: false,
+        maxLifetimeSeconds: 0,
+        idleTimeoutMillis: 10_000
+      })
     })
 
     /** The three counters start at zero and `setCounts` changes only the ones it names. */

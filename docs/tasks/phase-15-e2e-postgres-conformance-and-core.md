@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -51,11 +51,11 @@ The admin end-to-end suites are P16. Docker is required from here on.
 
 | ID   | Task                                                                       | Status  | Priority | Size | Depends on      |
 | ---- | -------------------------------------------------------------------------- | ------- | -------- | ---- | --------------- |
-| 15.1 | Pin the containers by digest and write the PostgreSQL harness              | 📋 ToDo | P0       | L    | 14.4, 5.3, 10.5 |
-| 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | 📋 ToDo | P0       | M    | 15.1            |
-| 15.3 | Prove the pool lifecycle, the module and acquisition timing                | 📋 ToDo | P0       | M    | 15.1            |
-| 15.4 | Produce every outage reason for real and match the driver messages         | 📋 ToDo | P0       | L    | 15.1            |
-| 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | 📋 ToDo | P0       | M    | 15.4            |
+| 15.1 | Pin the containers by digest and write the PostgreSQL harness              | ✅ Done | P0       | L    | 14.4, 5.3, 10.5 |
+| 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | ✅ Done | P0       | M    | 15.1            |
+| 15.3 | Prove the pool lifecycle, the module and acquisition timing                | ✅ Done | P0       | M    | 15.1            |
+| 15.4 | Produce every outage reason for real and match the driver messages         | ✅ Done | P0       | L    | 15.1            |
+| 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | ✅ Done | P0       | M    | 15.4            |
 
 ---
 
@@ -63,7 +63,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 
 ### Task 15.1 — Pin the containers by digest and write the PostgreSQL harness
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 14.4, 5.3, 10.5
@@ -78,19 +78,19 @@ configuration strict, and run `pnpm test:e2e` in CI.
 
 #### Acceptance criteria
 
-- [ ] `test/e2e/support/images.ts` is the only place an image reference appears; each reference is
+- [x] `test/e2e/support/images.ts` is the only place an image reference appears; each reference is
       `postgres:<tag>@sha256:<digest>`, resolved from the registry, with the command that resolved it
       in a comment; the digests and the resolution output are in the pull request.
-- [ ] `testcontainers` is a dev dependency; `passWithNoTests` is gone from `jest.e2e.config.ts`.
-- [ ] The container helper starts a server with `shared_preload_libraries = 'pg_stat_statements'`,
+- [x] `testcontainers` is a dev dependency; `passWithNoTests` is gone from `jest.e2e.config.ts`.
+- [x] The container helper starts a server with `shared_preload_libraries = 'pg_stat_statements'`,
       creates the extension, creates the role of §17.1 with a generated password, and exposes a stop
       and start that keep the same host and port.
-- [ ] `createPostgresHarness` implements every member of `AdapterConformanceHarness<Pool>` (§16.2),
+- [x] `createPostgresHarness` implements every member of `AdapterConformanceHarness<Pool>` (§16.2),
       and `secrets` lists every password, the connection string and the host it configured.
-- [ ] A smoke suite starts each image, runs `SELECT version()` through `postgresAdapter`, stops and
+- [x] A smoke suite starts each image, runs `SELECT version()` through `postgresAdapter`, stops and
       starts the server, pings again on the same adapter, and stops the container in `afterAll` even
       when a test failed.
-- [ ] `.github/workflows/ci.yml` has an `e2e` job running `pnpm test:e2e` that the `CI passed` job
+- [x] `.github/workflows/ci.yml` has an `e2e` job running `pnpm test:e2e` that the `CI passed` job
       depends on.
 
 #### Files to create / modify
@@ -225,7 +225,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.2 — Run the conformance kit on PostgreSQL 15 and 19 and check the double
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 15.1
@@ -238,17 +238,17 @@ the hand-written `pg` double behaves like the real driver for every behaviour th
 
 #### Acceptance criteria
 
-- [ ] `test/e2e/postgres-conformance.e2e-spec.ts` runs every case of `ADAPTER_CONFORMANCE_CASES`, in
+- [x] `test/e2e/postgres-conformance.e2e-spec.ts` runs every case of `ADAPTER_CONFORMANCE_CASES`, in
       order, on PostgreSQL 15 and on PostgreSQL 19, images pinned by digest; no case is skipped or
       filtered, including the cases the fake adapter cannot run (AC-55).
-- [ ] A shared table of parity scenarios is run against the real `pg` driver in the end-to-end suite
+- [x] A shared table of parity scenarios is run against the real `pg` driver in the end-to-end suite
       and against the double in a unit test, with the same expected results: constructor options,
       `totalCount`, `idleCount` and `waitingCount`, the `connect`, `acquire`, `remove` and `error`
       events, `connect` in its promise and callback forms, `release` with the destroy flag, `end`
       twice, and the wait-timeout error message.
-- [ ] The parity suite proves that `pool.query` obtains its client through `connect` on the real
+- [x] The parity suite proves that `pool.query` obtains its client through `connect` on the real
       driver (U4).
-- [ ] A case that fails because of the adapter is fixed in `src/postgres/` with a unit test; a case
+- [x] A case that fails because of the adapter is fixed in `src/postgres/` with a unit test; a case
       that fails because of the kit is reported, never edited to pass.
 
 #### Files to create / modify
@@ -341,7 +341,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.3 — Prove the pool lifecycle, the module and acquisition timing
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 15.1
@@ -355,21 +355,21 @@ reverse close order within the deadline, and the timing of every acquisition for
 
 #### Acceptance criteria
 
-- [ ] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register one
+- [x] `forRoot` and `forRootAsync` with `useFactory`, `useClass` and `useExisting` each register one
       connection, two named connections, and eight connections on the real adapter (AC-07).
-- [ ] A connection that is not lazy and whose server is down fails the boot with
+- [x] A connection that is not lazy and whose server is down fails the boot with
       `database.unavailable` naming the connection and no host; with `isLazy: true` the boot
       succeeds and the first use fails with `database.unavailable`; a wrong password fails the boot
       with the original error, not `database.unavailable` (roadmap reading G14).
-- [ ] The pool injected through `providePostgresPool` is the adapter's `pg.Pool`; a query through it
+- [x] The pool injected through `providePostgresPool` is the adapter's `pg.Pool`; a query through it
       works; the suite's adapters set `applicationName` to a name generated per run (§7.2 leaves it
       unset by default), a session with that name and one with `<name>:admin` are visible while
       the application runs, and after `app.close()` the server shows none (AC-19).
-- [ ] With an HTTP application, a request in flight when `app.close()` is called completes; pools
+- [x] With an HTTP application, a request in flight when `app.close()` is called completes; pools
       close after the HTTP server, in reverse declaration order (observed through `events.onEvent`),
       within `shutdownTimeoutMs`; a connection held past the deadline is destroyed and
       `shutdown_timeout` reports the count (AC-10).
-- [ ] The promise form, the callback form and `pool.query` each produce one `acquire` observation
+- [x] The promise form, the callback form and `pool.query` each produce one `acquire` observation
       with a finite, non-negative duration and outcome `acquired`; a checkout refused at
       `acquireTimeoutMs` produces `timeout`; the tally and an `observeAcquisitions` listener agree
       (AC-20, U4).
@@ -480,7 +480,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.4 — Produce every outage reason for real and match the driver messages
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 15.1
@@ -495,18 +495,18 @@ driver message constant against the real driver, prove the deliberately unclassi
 
 #### Acceptance criteria
 
-- [ ] Each reason is produced and classified by the adapter as §8.3 states: `unreachable`
+- [x] Each reason is produced and classified by the adapter as §8.3 states: `unreachable`
       (`ECONNREFUSED`, `ENOTFOUND`), `timeout` (a paused server), `pool_exhausted`,
       `connection_lost`, `server_unavailable` (`57P01`; `57P03` when the startup window can be hit),
       `too_many_connections` (`53300`), `read_only` (`25006` from a standby), `closed` (AC-21).
-- [ ] Each message constant of §8.3 is produced by the real driver and matched by equality, or the
+- [x] Each message constant of §8.3 is produced by the real driver and matched by equality, or the
       pull request names the driver source line read and why no container scenario produces it
       (U3).
-- [ ] `57014`, `28P01`, `3D000`, `42501` and a syntax error `42601` produced for real classify as
+- [x] `57014`, `28P01`, `3D000`, `42501` and a syntax error `42601` produced for real classify as
       `null` (AC-21).
-- [ ] A server restart with idle connections raises no unhandled error, reports `idle_error`, and a
+- [x] A server restart with idle connections raises no unhandled error, reports `idle_error`, and a
       ping succeeds afterwards on the same adapter without reopening it (AC-22).
-- [ ] A read cancelled on the standby by a recovery conflict is recorded with its real SQLSTATE in
+- [x] A read cancelled on the standby by a recovery conflict is recorded with its real SQLSTATE in
       the pull request, and the admin reader's rejection is neither an outage nor a timeout, so the
       service reports `database.admin_read_failed` (U10, roadmap reading G17).
 
@@ -624,7 +624,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.5 — Prove the translation through nest-core's envelope, readiness and a scrape
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 15.4
@@ -640,25 +640,25 @@ a scrape shows all seven metrics.
 
 #### Acceptance criteria
 
-- [ ] With the server stopped, a route with no `guard` answers 503, the body carries the code
+- [x] With the server stopped, a route with no `guard` answers 503, the body carries the code
       `database.unavailable` once inside nest-core's envelope and no `details`, and the
       unexpected-error sink receives the exception with the driver's error on `cause` (AC-15).
-- [ ] Every case of §14.13 that needs a server behaves as stated: `ECONNREFUSED` → 503; wrapped in
+- [x] Every case of §14.13 that needs a server behaves as stated: `ECONNREFUSED` → 503; wrapped in
       `guard` → the same answer and one `unavailable` event; a route's own `HttpException` with an
       outage `cause` untouched; `42601` untouched (500); two connections on one engine → no
       `details.connection` on the exception; one connection → it names it; an `Observable` that
       errors with an outage → translated (AC-14).
-- [ ] A guard's database lookup that fails with an outage is not translated by the interceptor and
+- [x] A guard's database lookup that fails with an outage is not translated by the interceptor and
       is translated when the guard uses `guard`; a controller in a module that does not import
       `BymaxDatabaseModule` is still translated (U17).
-- [ ] `DatabaseHealthIndicator` is discovered by nest-core's health module: `up` with the server
+- [x] `DatabaseHealthIndicator` is discovered by nest-core's health module: `up` with the server
       running, `down` when it is stopped, `details` with `connections` and `reasons` only, no
       message, host or stack (AC-23).
-- [ ] A scrape through nest-core's metrics module shows the seven metrics of §9.2 with their names,
+- [x] A scrape through nest-core's metrics module shows the seven metrics of §9.2 with their names,
       types, label names and histogram buckets, a sample for every label combination from the first
       scrape, all on the registry nest-core handed over and none on the client's default registry
       (AC-24, AC-25).
-- [ ] `pnpm mutation` on the source files this phase changed reaches 100% before the phase pull
+- [x] `pnpm mutation` on the source files this phase changed reaches 100% before the phase pull
       request.
 
 #### Files to create / modify
@@ -783,5 +783,15 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 15.1 ✅ 2026-12-13 — the images are pinned by digest in one file, the container helpers, the PostgreSQL conformance harness, the smoke suite and the end-to-end CI job
+
+- 15.2 ✅ 2026-12-13 — the conformance kit runs on PostgreSQL 15 and 19 with no case skipped, and the pg double is held to the real driver by shared scenarios
+
+- 15.3 ✅ 2026-12-13 — the module's registration forms with one and several connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
+
+- 15.4 ✅ 2026-12-13 — every outage reason of the PostgreSQL adapter produced against real PostgreSQL 15 and 19 servers, the driver messages matched by equality, the deliberately unclassified codes proven null, idle errors and mid-read drops survived, and the recovery conflict recorded as SQLSTATE 40001 (admin_read_failed)
+
+- 15.5 ✅ 2026-12-13 — the automatic outage translation through nest-core's envelope against a real server (the sink, guard, observable, two-connection and cross-module cases), readiness down without a message, and a scrape of the metrics on nest-core's registry
 
 <!-- entries will be added as tasks complete -->

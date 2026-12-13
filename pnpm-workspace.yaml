@@ -12,3 +12,9 @@ allowBuilds:
   # source when explicitly asked, because a prebuilt addon ships for each platform; no script
   # here runs watch mode.
   '@parcel/watcher': false
+  # Reached through the container library's SSH and protobuf dependencies, used by the end-to-end
+  # suites only. Denied: each has a pure-JavaScript fallback, and no script here needs a native
+  # addon.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

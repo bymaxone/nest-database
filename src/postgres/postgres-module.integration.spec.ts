@@ -106,8 +106,9 @@ describe('postgresAdapter inside BymaxDatabaseModule', () => {
     })
     expect(tally.engine).toBe('postgres')
     expect(tally.application.acquisitions.acquired.count).toBe(1)
+    // The two connections the test announces, and the one the boot ping opened.
     expect(tally.application.events).toMatchObject({
-      connection_opened: 2,
+      connection_opened: 3,
       idle_error: 1
     })
     expect(tally.admin.events).toMatchObject({ connection_closed: 1 })
