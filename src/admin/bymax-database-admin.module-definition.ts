@@ -4,9 +4,10 @@
  * Layer: module. The builder generates the static `forRoot` and `forRootAsync` of the module and
  * the provider of the options the application gave, under an internal token: the module resolves
  * those options into the frozen ones it publishes under `BYMAX_DATABASE_ADMIN_OPTIONS`. `isGlobal`
- * is an extra: the builder strips it from the options provider and hands it to the transform,
- * which maps it onto `DynamicModule.global`, so the flag is decided at the call site, before any
- * factory resolves, and never through `@Global()`.
+ * is an extra: the transform maps it onto `DynamicModule.global`, so the flag is decided at the
+ * call site, before any factory resolves, and never through `@Global()`. The extras declare no
+ * default, so the builder leaves the flag in the options of `forRoot`, where the validator refuses
+ * a value that is not a boolean.
  */
 import { ConfigurableModuleBuilder } from '@nestjs/common'
 

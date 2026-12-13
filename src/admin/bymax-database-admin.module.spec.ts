@@ -219,8 +219,8 @@ describe('BymaxDatabaseAdminModule: registration', () => {
   /**
    * The options flag is not an option.
    *
-   * The builder strips `isGlobal` before the options provider, so it never reaches the resolver and
-   * the resolved options carry no such member.
+   * The flag reaches the options provider, and the resolver leaves it out of the resolved
+   * options.
    */
   it('keeps isGlobal out of the resolved options', async () => {
     // Arrange / Act
