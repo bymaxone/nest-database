@@ -1,6 +1,6 @@
 # Phase 13 — postgres-constant-check-slow-operations-and-sections
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P13
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,10 +56,10 @@ that assembles the reader into an adapter is P14; no real server is used before 
 
 | ID   | Task                                                            | Status  | Priority | Size | Depends on |
 | ---- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 13.1 | Implement `hasPostgresConstant`                                 | 📋 ToDo | P0       | L    | 12.4       |
-| 13.2 | Implement the slow-operation source and the slow-operation read | 📋 ToDo | P0       | L    | 13.1       |
-| 13.3 | Implement the four PostgreSQL sections and the server version   | 📋 ToDo | P0       | L    | 12.4, 8.4  |
-| 13.4 | Extend the read-only gate to every statement of §11             | 📋 ToDo | P0       | S    | 13.2, 13.3 |
+| 13.1 | Implement `hasPostgresConstant`                                 | ✅ Done | P0       | L    | 12.4       |
+| 13.2 | Implement the slow-operation source and the slow-operation read | ✅ Done | P0       | L    | 13.1       |
+| 13.3 | Implement the four PostgreSQL sections and the server version   | ✅ Done | P0       | L    | 12.4, 8.4  |
+| 13.4 | Extend the read-only gate to every statement of §11             | ✅ Done | P0       | S    | 13.2, 13.3 |
 
 ---
 
@@ -67,7 +67,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 
 ### Task 13.1 — Implement `hasPostgresConstant`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.4
@@ -82,7 +82,7 @@ the fail-closed text rule of §13.4.
 
 #### Acceptance criteria
 
-- [ ] `hasPostgresConstant(text, isCut)` returns the verdict of the table of §11.5 for every
+- [x] `hasPostgresConstant(text, isCut)` returns the verdict of the table of §11.5 for every
       construct: white space skipped; identifiers and key words (letters, `_`, any character above
       U+007F, then letters, digits, `_`, `$`) accepted; quoted identifiers (doubled `""`, `U&"…"`, an
       unterminated one closed by the end of the text) accepted; `$` followed by digits and then by
@@ -90,20 +90,20 @@ the fail-closed text rule of §13.4.
       identifier a constant; a digit, or `.` followed by a digit, outside an identifier and outside a
       parameter symbol a constant; `--` and `/*` a constant except the list marker; any other
       character accepted (AC-40).
-- [ ] No construct that contains a digit outside an identifier or a parameter symbol is accepted:
+- [x] No construct that contains a digit outside an identifier or a parameter symbol is accepted:
       a type modifier (`varchar(255)`, `numeric(10, 2)`, `timestamp(3)`, `bit(8)`) and a
       function-style cast (`numeric(123456789)`, `varchar(4111111111111111)`) are constants, since
       the two are spelled the same way (AC-44).
-- [ ] The list marker `/*, ... */`, preceded by a parameter symbol and optional white space, is
+- [x] The list marker `/*, ... */`, preceded by a parameter symbol and optional white space, is
       accepted; the same sequence with one character changed, or without a preceding parameter
       symbol, is a constant.
-- [ ] With `isCut: true`, a text that ends in a `$`, in a parameter symbol or inside the list marker
+- [x] With `isCut: true`, a text that ends in a `$`, in a parameter symbol or inside the list marker
       is a constant; every text rejected for another construct is still
       rejected when cut two or more characters after that construct begins (the cut property)
       (AC-40).
-- [ ] The two unit tables of §18.2 exist row for row, each construct in an accepting and a rejecting
+- [x] The two unit tables of §18.2 exist row for row, each construct in an accepting and a rejecting
       form where it has one, plus every text of §14.11 that is decided by rule 3 (AC-40, AC-44).
-- [ ] The function is not exported from `src/postgres/index.ts`; it imports nothing; a test with a
+- [x] The function is not exported from `src/postgres/index.ts`; it imports nothing; a test with a
       100,000-character input completes and the implementation has no nested rescan of the text.
 
 #### Files to create / modify
@@ -244,7 +244,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.2 — Implement the slow-operation source and the slow-operation read
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 13.1
@@ -260,38 +260,38 @@ included) and the text rules the adapter applies (§13.4 rules 1–3), and add t
 
 #### Acceptance criteria
 
-- [ ] The six statements are module-level constants whose text equals §11.5 (the `{schema}`
+- [x] The six statements are module-level constants whose text equals §11.5 (the `{schema}`
       placeholder in place), each asserted by text in a unit test; the sort key selects one of the
       three read constants and never edits a text (AC-32).
-- [ ] The schema returned by step 1 must match `^("[^"\u0000]+"|[a-z_][a-z0-9_$]*)$`; otherwise the
+- [x] The schema returned by step 1 must match `^("[^"\u0000]+"|[a-z_][a-z0-9_$]*)$`; otherwise the
       read rejects with `database.admin_read_failed` and the schema appears in no message,
       `details` or event. The completion is one function, the only place statement text is
       completed at run time.
-- [ ] `scripts/check-sql-static.mjs` names that function in its `AUDITED_COMPLETION` constant
+- [x] `scripts/check-sql-static.mjs` names that function in its `AUDITED_COMPLETION` constant
       (`{ file, name }`, left empty by task 11.4); `pnpm check:sql-static` accepts the reader's
       calls of it, whose first argument is a constant (form a) or an element of the frozen
       sort-key map of the three read constants (form c), and still refuses a call of any other
       function and a call of it on anything else, proved by planted tests.
-- [ ] `scripts/check-admin-readonly.mjs` adds exactly the literal of this task's statements,
+- [x] `scripts/check-admin-readonly.mjs` adds exactly the literal of this task's statements,
       `'pg_stat_statements'`, to `ALLOWED_LITERALS`; `pnpm check:admin-readonly` passes on the six
       constants (AC-51).
-- [ ] `readSlowOperationSource` resolves `available` (with `extversion`), `source_not_installed`
+- [x] `readSlowOperationSource` resolves `available` (with `extversion`), `source_not_installed`
       (remedy `postgres.create_extension`), `source_not_loaded` on SQLSTATE `55000` (remedy
       `postgres.preload_library`) and `insufficient_privilege` on `42501` (remedy
       `postgres.grant_pg_monitor`), each proved on the double (U2).
-- [ ] `readSlowOperations` answers the ranking and the count of hidden entries from one step 2
+- [x] `readSlowOperations` answers the ranking and the count of hidden entries from one step 2
       statement and follows every row of the failure mapping of §11.5: no ranked row with
       `hidden_entries` above 0 is `not_available` / `insufficient_privilege` /
       `postgres.grant_pg_monitor`; ranked rows with `hidden_entries` above 0 are `ok` with
       `hasHiddenOperations: true`; `hidden_entries` 0 is `ok` with `hasHiddenOperations: false`,
       with or without items; the single row whose `id` is `NULL` yields no item (U1) (AC-43).
-- [ ] A ranked row whose text equals `<insufficient privilege>` is `server_withheld`; a `NULL` text
+- [x] A ranked row whose text equals `<insufficient privilege>` is `server_withheld`; a `NULL` text
       is `not_recorded`; any other text is returned only when `hasPostgresConstant` answers `false`,
       else `possible_literal`; a withheld row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and
       `records` (AC-40, AC-41, AC-44).
-- [ ] No returned text exceeds `textMaxLength` UTF-16 units and a surrogate pair is never split;
+- [x] No returned text exceeds `textMaxLength` UTF-16 units and a surrogate pair is never split;
       `isTextTruncated` is `false` whenever `text` is `null`.
-- [ ] `since` and `evictions` come from `pg_stat_statements_info`; `target` is always `null`; every
+- [x] `since` and `evictions` come from `pg_stat_statements_info`; `target` is always `null`; every
       64-bit figure is converted exactly and a value beyond `Number.MAX_SAFE_INTEGER` rejects.
 
 #### Files to create / modify
@@ -515,7 +515,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.3 — Implement the four PostgreSQL sections and the server version
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.4, 8.4
@@ -531,31 +531,31 @@ in the same envelope; and the statement of §11.8 with `readServerVersion`, whic
 
 #### Acceptance criteria
 
-- [ ] The four statements are module-level constants whose text equals §11.6, asserted by text
+- [x] The four statements are module-level constants whose text equals §11.6, asserted by text
       (AC-32); `postgres.vacuum` binds `$1 = limit + 1`, returns at most `limit` entries and sets
       `isTruncated` and `limit` itself (roadmap reading G12).
-- [ ] The five section types are copied from §11.6 with every member's JSDoc; every member of every
+- [x] The five section types are copied from §11.6 with every member's JSDoc; every member of every
       section type is documented; `deadRatio` and `hitRatio` are `null` when both terms are zero and
       never default to `0` or `1`; every timestamp is ISO 8601 or `null`.
-- [ ] `postgres.server` runs `SECTION_SERVER` and then statements A, B and C of §11.7 in the same
+- [x] `postgres.server` runs `SECTION_SERVER` and then statements A, B and C of §11.7 in the same
       envelope and reports `adminRole` as the eight-member `PostgresAdminRole`, with the scan table
       of §11.7 applied (AC-47).
-- [ ] `POSTGRES_SECTIONS` holds one typed key per section id (`postgres.vacuum`,
+- [x] `POSTGRES_SECTIONS` holds one typed key per section id (`postgres.vacuum`,
       `postgres.buffer_cache`, `postgres.database_activity`, `postgres.server`), and a frozen list
       of four `DatabaseEngineSectionDescriptor`s exists with `isList: true` for vacuum only.
-- [ ] No section returns a host name, an address, a data directory, a configuration path, a role
+- [x] No section returns a host name, an address, a data directory, a configuration path, a role
       name or a setting value beyond the two version settings; a test asserts the exact key set of
       each section's data.
-- [ ] `SERVER_VERSION` equals the statement of §11.8, asserted by text (AC-32); `readServerVersion`
+- [x] `SERVER_VERSION` equals the statement of §11.8, asserted by text (AC-32); `readServerVersion`
       sends it, with no bind value, inside the envelope of §11.1 on the admin pool, and resolves
       the `server_version` string unchanged, never parsed and never `null` (AC-30).
-- [ ] The failure mapping of §11.8 holds: SQLSTATE `57014` reaches the caller as
+- [x] The failure mapping of §11.8 holds: SQLSTATE `57014` reaches the caller as
       `database.read_timeout` through the envelope, and any other error is rethrown by identity
       for the service to translate (§10.5, step 7); no `42501` is turned into an outcome, because
       the method resolves its value directly (§6.4).
-- [ ] Each read is exported from a file under `src/postgres/reads/`, like the reads of phase
+- [x] Each read is exported from a file under `src/postgres/reads/`, like the reads of phase
       12, so task 14.2 finds it there.
-- [ ] `scripts/check-admin-readonly.mjs` adds exactly the literals of this task's statements,
+- [x] `scripts/check-admin-readonly.mjs` adds exactly the literals of this task's statements,
       `'server_version'` and `'server_version_num'`, to `ALLOWED_LITERALS`; both gates pass on the
       five constants (AC-51).
 
@@ -744,7 +744,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.4 — Extend the read-only gate to every statement of §11
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 13.2, 13.3
@@ -759,27 +759,27 @@ on whole tokens, and keeps a planted-violation test per rule.
 
 #### Acceptance criteria
 
-- [ ] The gate's closed literal list, as tasks 11.4, 13.2 and 13.3 left it, is audited to be
+- [x] The gate's closed literal list, as tasks 11.4, 13.2 and 13.3 left it, is audited to be
       exactly the twenty literals that appear in the statements of §11 (listed in the prompt;
       `'server_version'` serves both §11.6 and §11.8); any difference is corrected, and a literal
       outside the list fails the gate (AC-51).
-- [ ] Each constant begins with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or
+- [x] Each constant begins with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or
       `ROLLBACK`; a `WITH` statement is checked whole, so the step 2 statement of §11.5 passes and a
       data-modifying common table expression fails (§10.7) (AC-51).
-- [ ] The denylist of §10.7 is applied to each statement with its single-quoted literals removed and
+- [x] The denylist of §10.7 is applied to each statement with its single-quoted literals removed and
       matched on whole tokens, so `last_analyze`, `last_vacuum` and `autovacuum_count` pass and a
       bare `ANALYZE` or `VACUUM` fails.
-- [ ] Every statement constant of `src/postgres/sql/` and the `{schema}` statements (checked with the
+- [x] Every statement constant of `src/postgres/sql/` and the `{schema}` statements (checked with the
       placeholder in place) pass both gates; `set_config` with a third argument other than `true`
       fails (AC-51).
-- [ ] Every query call in `src/postgres/` passes `check:sql-static` through one of the three forms
+- [x] Every query call in `src/postgres/` passes `check:sql-static` through one of the three forms
       task 11.4 defined: an imported statement constant, a call of the audited completion on such
       a constant or map element, or an element of a frozen map of constants exported from
       `src/postgres/sql/`.
-- [ ] A planted violation per rule (a writing keyword, a signalling function, a literal outside the
+- [x] A planted violation per rule (a writing keyword, a signalling function, a literal outside the
       list, a non-constant string passed to a query call, a second completion site, a frozen map
       holding a non-constant value) makes the gate fail in its test suite (AC-51).
-- [ ] `pnpm mutation` on the files touched in this phase reaches 100% before the phase pull request.
+- [x] `pnpm mutation` on the files touched in this phase reaches 100% before the phase pull request.
 
 #### Files to create / modify
 
@@ -894,5 +894,13 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 13.1 ✅ 2026-12-13 — hasPostgresConstant: the pure, linear constant check of §11.5 with its accepting, rejecting and cut-text tables
+
+- 13.2 ✅ 2026-12-13 — slow-operation source and read: the statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
+
+- 13.3 ✅ 2026-12-13 — the four PostgreSQL sections with their statements, types, typed keys and descriptors, the server-version read of §11.8 and the literals they add to the read-only gate
+
+- 13.4 ✅ 2026-12-13 — the read-only gate audited over every statement of section 11: the closed literal list pinned, the real statement constants scanned, and planted statements refused on each rule
 
 <!-- entries will be added as tasks complete -->

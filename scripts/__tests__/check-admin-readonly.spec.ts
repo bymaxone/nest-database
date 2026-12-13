@@ -209,7 +209,7 @@ describe('check-admin-readonly checkStatement', () => {
   /** The closed list holds exactly the literals of the audited statements. */
   it('names a closed list of literals', () => {
     // Arrange / Act / Assert
-    expect(ALLOWED_LITERALS).toHaveLength(17)
+    expect(ALLOWED_LITERALS).toHaveLength(20)
     expect(Object.isFrozen(ALLOWED_LITERALS)).toBe(true)
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
@@ -602,4 +602,162 @@ describe('check-admin-readonly locking clauses', () => {
     // Assert
     expect(broken).toEqual([])
   })
+})
+
+describe('check-admin-readonly audit of the statements of §11', () => {
+  /** The twenty literals that appear in the statements of §11, and no other. */
+  const SECTION_11_LITERALS = [
+    'statement_timeout',
+    'lock_timeout',
+    'idle_in_transaction_session_timeout',
+    'Lock',
+    'client backend',
+    'max_connections',
+    'USAGE',
+    'pg_stat_statements',
+    'server_version',
+    'server_version_num',
+    'pg_write_all_data',
+    'pg_write_server_files',
+    'pg_execute_server_program',
+    'CREATE',
+    'information_schema',
+    'pg_',
+    'DELETE, TRUNCATE',
+    'INSERT, UPDATE',
+    'r',
+    'p'
+  ]
+
+  /**
+   * The closed list is exactly the literals of §11.
+   *
+   * A literal added without a statement that needs it, or dropped while one still does, is a
+   * defect of the task that touched the list.
+   */
+  it('names exactly the twenty literals of the statements of §11', () => {
+    // Arrange / Act / Assert
+    expect([...ALLOWED_LITERALS].sort()).toEqual([...SECTION_11_LITERALS].sort())
+    expect(SECTION_11_LITERALS).toHaveLength(20)
+  })
+
+  /** Each way a statement may begin and not be a read fails on the start rule. */
+  it.each(['EXPLAIN SELECT 1', 'EXPLAIN ANALYZE SELECT 1', 'VALUES (1)', 'TABLE t', 'LOCK t'])(
+    'refuses %j as a start',
+    (text) => {
+      // Arrange / Act / Assert
+      expect(rulesOf(text)).toContain('start')
+    }
+  )
+
+  /** A `WITH` statement is checked whole, so a data-modifying expression fails wherever it sits. */
+  it.each([
+    'WITH gone AS (DELETE FROM t RETURNING 1) SELECT * FROM gone',
+    'WITH s AS MATERIALIZED (SELECT 1), gone AS (DELETE FROM t RETURNING 1) SELECT * FROM s',
+    'WITH moved AS (UPDATE t SET a = 1 RETURNING 1) SELECT * FROM moved',
+    'WITH added AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM added',
+    'WITH s AS (SELECT 1) SELECT * INTO copy FROM s'
+  ])('refuses the data-modifying statement %j', (text) => {
+    // Arrange / Act / Assert
+    expect(rulesOf(text)).toContain('denylist')
+  })
+
+  /** A read-only `WITH ... SELECT` passes. */
+  it('accepts a read-only WITH over a placeholder schema', () => {
+    // Arrange / Act / Assert
+    expect(
+      checkStatement(
+        'WITH s AS MATERIALIZED (SELECT p.queryid FROM {schema}.pg_stat_statements AS p) SELECT count(*) FROM s'
+      )
+    ).toEqual([])
+  })
+
+  /** The denylist is matched on whole identifier tokens, so a column that holds a denied word passes. */
+  it.each([
+    'last_analyze',
+    'last_autoanalyze',
+    'last_vacuum',
+    'last_autovacuum',
+    'vacuum_count',
+    'autovacuum_count',
+    'insert_count',
+    'copy_total',
+    'call_stats',
+    'created_at',
+    'dropped',
+    'doing',
+    'granted',
+    'altered_by',
+    'truncate_count'
+  ])('accepts the column %s', (column) => {
+    // Arrange / Act / Assert
+    expect(checkStatement(`SELECT s.${column} FROM pg_catalog.pg_stat_user_tables AS s`)).toEqual(
+      []
+    )
+  })
+
+  /** A bare denied word is a token of its own and fails, in any case. */
+  it.each(['ANALYZE', 'VACUUM', 'analyze t', 'Vacuum t', 'REINDEX', 'COPY t', 'CALL p()', 'DO'])(
+    'refuses the bare word %s',
+    (text) => {
+      // Arrange / Act
+      const rules = rulesOf(`SELECT 1 ${text}`)
+
+      // Assert
+      expect(rules).toContain('denylist')
+    }
+  )
+
+  /** The signalling functions fail, and so does `set_config` unless its third argument is `true`. */
+  it.each([
+    ['SELECT pg_terminate_backend(1)', 'denylist'],
+    ['SELECT pg_cancel_backend(1)', 'denylist'],
+    ['SELECT pg_reload_conf()', 'denylist'],
+    ['SELECT pg_stat_statements_reset()', 'denylist'],
+    ["SELECT set_config('statement_timeout', $1, false)", 'set-config'],
+    ["SELECT set_config('statement_timeout', $1)", 'set-config'],
+    ["SELECT set_config('statement_timeout', $1, $2)", 'set-config'],
+    ["SELECT set_config('statement_timeout', $1, true AND false)", 'set-config'],
+    ["SELECT set_config('x', $1, false)", 'literal']
+  ])('refuses %j on the rule %s', (text, rule) => {
+    // Arrange / Act / Assert
+    expect(rulesOf(text)).toContain(rule)
+  })
+
+  /** A literal that is not on the list fails, whatever it says. */
+  it.each([
+    'pg_read_server_files',
+    'pg_read_all_data',
+    'pg_signal_backend',
+    'SELECT',
+    'pg_monitor'
+  ])('refuses the literal %j', (literal) => {
+    // Arrange / Act
+    const broken = checkStatement(`SELECT has_database_privilege(current_user, '${literal}')`)
+
+    // Assert
+    expect(broken).toEqual([{ rule: 'literal', detail: literal }])
+  })
+
+  /** A denied word inside an allowed literal is an argument and passes. */
+  it.each(['DELETE, TRUNCATE', 'INSERT, UPDATE', 'CREATE', 'pg_write_all_data'])(
+    'accepts the denied word inside the allowed literal %j',
+    (literal) => {
+      // Arrange / Act / Assert
+      expect(
+        checkStatement(
+          `SELECT has_table_privilege(current_user, c.oid, '${literal}') FROM pg_class AS c`
+        )
+      ).toEqual([])
+    }
+  )
+
+  /** A locking clause takes row locks a read never needs. */
+  it.each(['FOR SHARE', 'FOR NO KEY UPDATE', 'FOR KEY SHARE', 'FOR UPDATE'])(
+    'refuses the locking clause %s',
+    (clause) => {
+      // Arrange / Act / Assert
+      expect(checkStatement(`SELECT 1 FROM t ${clause}`)).not.toEqual([])
+    }
+  )
 })
