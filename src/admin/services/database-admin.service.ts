@@ -1,0 +1,233 @@
+/**
+ * `DatabaseAdminService`: the read-only administration surface over the registered connections.
+ *
+ * Layer: service. The service is read-only, platform-wide and operator-only: it reads statistics
+ * and configuration, never writes, and answers for every connection of the application, so the
+ * application must put it behind its own authorization. It ships no controller and no guard. Every
+ * server read goes through one pipeline (`AdminReadRunner`) that validates the parameters, bounds
+ * the read in time and rows, translates every failure and counts the read once; the service holds
+ * no counter and imports no metrics client.
+ */
+import { Inject, Injectable } from '@nestjs/common'
+
+import {
+  BYMAX_DATABASE_OPTIONS,
+  DEFAULT_DATABASE_CONNECTION,
+  DatabaseService
+} from '@bymax-one/nest-database'
+
+import { BYMAX_DATABASE_ADMIN_OPTIONS } from '../bymax-database-admin.constants'
+import {
+  resolveConnectionName,
+  readCommonParams,
+  readLimit,
+  readSortBy
+} from '../config/validate-read-params'
+import { AdminReadRunner, truncateRows } from './admin-read-runner'
+
+import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
+import type { DatasetListParams, StoreSizeParams } from '../types'
+import type {
+  BymaxDatabaseModuleOptions,
+  DatabaseCapabilities,
+  DatabasePoolSnapshot,
+  StoreSize
+} from '@bymax-one/nest-database'
+import type {
+  AdminReadEnvelope,
+  DatabaseConnectionSummary,
+  DatasetListResult,
+  DatasetSortKey
+} from '@bymax-one/nest-database/shared'
+
+/** The sort key `listDatasets` uses when the caller names none. */
+const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
+
+/** The members `getStoreSize` accepts besides the common ones: none. */
+const STORE_SIZE_KEYS: readonly string[] = Object.freeze([])
+
+/** The members `listDatasets` accepts besides the common ones. */
+const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
+
+/**
+ * The read-only admin service.
+ *
+ * Every method that takes a connection name resolves an omitted name to `default` and refuses an
+ * unknown name with `database.connection_not_found`. Every parameter object refuses an unknown
+ * member and every value of the wrong type with `database.invalid_query`; nothing is coerced.
+ */
+@Injectable()
+export class DatabaseAdminService {
+  readonly #databaseService: DatabaseService
+  readonly #moduleOptions: BymaxDatabaseModuleOptions
+  readonly #options: ResolvedDatabaseAdminOptions
+  readonly #runner: AdminReadRunner
+
+  /**
+   * Builds the service.
+   *
+   * @param databaseService - The core service that holds the adapters and the tally.
+   * @param moduleOptions - The options the core module was registered with, read for
+   *   `isRequiredForReadiness`, which `DatabaseService` does not expose.
+   * @param options - The resolved, frozen admin options.
+   */
+  constructor(
+    @Inject(DatabaseService) databaseService: DatabaseService,
+    @Inject(BYMAX_DATABASE_OPTIONS) moduleOptions: BymaxDatabaseModuleOptions,
+    @Inject(BYMAX_DATABASE_ADMIN_OPTIONS) options: ResolvedDatabaseAdminOptions
+  ) {
+    this.#databaseService = databaseService
+    this.#moduleOptions = moduleOptions
+    this.#options = options
+    this.#runner = new AdminReadRunner(databaseService, options)
+  }
+
+  /**
+   * Lists every registered connection: its name, its engine and nothing that identifies a server.
+   *
+   * @returns One summary per connection in declaration order, in a frozen array.
+   */
+  listConnections(): readonly DatabaseConnectionSummary[] {
+    // A connection counts for readiness unless it was registered with `false`.
+    const required = new Map(
+      this.#moduleOptions.connections.map((connection) => [
+        connection.name ?? DEFAULT_DATABASE_CONNECTION,
+        connection.isRequiredForReadiness
+      ])
+    )
+    return Object.freeze(
+      this.#databaseService.connectionNames().map((name) =>
+        Object.freeze({
+          name,
+          engine: this.#databaseService.engineOf(name),
+          isDefault: name === DEFAULT_DATABASE_CONNECTION,
+          isRequiredForReadiness: required.get(name) !== false
+        })
+      )
+    )
+  }
+
+  /**
+   * Tells what a connection's engine and adapter can answer. Reads nothing from the server.
+   *
+   * @param connection - Connection name. Default: `'default'`.
+   * @returns The adapter's capabilities.
+   * @throws DatabaseException `database.connection_not_found` for an unknown name.
+   * @throws DatabaseException `database.invalid_query` when `connection` is not a string.
+   */
+  describeCapabilities(connection?: string): DatabaseCapabilities {
+    return this.#capabilitiesOf(this.#nameOf(connection))
+  }
+
+  /**
+   * Reads the counts of both pools of a connection. Reads nothing from the server.
+   *
+   * @param connection - Connection name. Default: `'default'`.
+   * @returns The connection, its engine and the figures of both pools.
+   * @throws DatabaseException `database.connection_not_found` for an unknown name.
+   * @throws DatabaseException `database.invalid_query` when `connection` is not a string.
+   */
+  getPoolFigures(connection?: string): DatabasePoolSnapshot {
+    return this.#databaseService.poolSnapshot(this.#nameOf(connection))
+  }
+
+  /**
+   * Reads the size of the store a connection addresses.
+   *
+   * @param params - `connection`, `signal` and `shouldBypassCache`; nothing else is accepted.
+   * @returns The envelope: the size, `not_supported` when the engine cannot answer, or
+   *   `not_available` with a reason and a remedy.
+   * @throws DatabaseException `database.invalid_query` for an unknown member or a value of the wrong
+   *   type; `database.connection_not_found` for an unknown connection; `database.read_timeout`,
+   *   `database.admin_busy`, `database.unavailable`, `database.not_ready` or
+   *   `database.admin_read_failed` when the read fails; the abort reason of `signal`.
+   */
+  async getStoreSize(params?: StoreSizeParams): Promise<AdminReadEnvelope<StoreSize>> {
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, STORE_SIZE_KEYS)
+    const capabilities = this.#capabilitiesOf(connection)
+    return this.#runner.run({
+      connection,
+      read: 'store_size',
+      isSupported: capabilities.commonReads.store_size,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'store_size'],
+      execute: (reader, context) => reader.readStoreSize(context),
+      finish: (size) => size
+    })
+  }
+
+  /**
+   * Ranks the largest datasets of the store a connection addresses.
+   *
+   * @param params - `connection`, `signal`, `shouldBypassCache`, `limit` (an integer from 1 to
+   *   `maxLimit`, default `defaultLimit`) and `sortBy` (one of `capabilities.datasetSortKeys`,
+   *   default `'total_bytes'`).
+   * @returns The envelope: at most `limit` datasets, the limit applied, whether more existed
+   *   (`isTruncated`) and the key the ranking was ordered by.
+   * @throws DatabaseException `database.invalid_query` for an unknown member, a value of the wrong
+   *   type or a `sortBy` the engine does not support; `database.limit_exceeded` for a `limit` above
+   *   `maxLimit`; `database.connection_not_found` for an unknown connection; the rejections of a
+   *   failed read, as `getStoreSize`.
+   */
+  async listDatasets(params?: DatasetListParams): Promise<AdminReadEnvelope<DatasetListResult>> {
+    const { connection, signal, shouldBypassCache, given } = this.#commonParams(
+      params,
+      DATASET_KEYS
+    )
+    const limit = readLimit(given.limit, this.#options.defaultLimit, this.#options.maxLimit)
+    const capabilities = this.#capabilitiesOf(connection)
+    const isSupported = capabilities.commonReads.datasets
+    // An engine that cannot answer has no sort keys to check: the answer is `not_supported`.
+    const sortBy = isSupported
+      ? readSortBy(given.sortBy, capabilities.datasetSortKeys, DEFAULT_DATASET_SORT)
+      : DEFAULT_DATASET_SORT
+    return this.#runner.run({
+      connection,
+      read: 'datasets',
+      isSupported,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'datasets', limit, sortBy],
+      execute: (reader, context) => reader.readDatasets({ limit, sortBy }, context),
+      finish: (raw) => {
+        const { items, isTruncated } = truncateRows(raw.items, limit)
+        return { items, limit, isTruncated: isTruncated || raw.isScanTruncated, sortBy }
+      }
+    })
+  }
+
+  /**
+   * Validates the members every server read accepts and the ones the read adds.
+   *
+   * @param params - Whatever the caller passed.
+   * @param extraKeys - The members the read accepts besides the common ones.
+   * @returns The common members and every member given.
+   */
+  #commonParams(
+    params: unknown,
+    extraKeys: readonly string[]
+  ): ReturnType<typeof readCommonParams> {
+    return readCommonParams(params, extraKeys, (name) => this.#databaseService.hasConnection(name))
+  }
+
+  /**
+   * Resolves the connection name of a method that takes one.
+   *
+   * @param connection - The name as given.
+   * @returns The registered name.
+   */
+  #nameOf(connection: unknown): string {
+    return resolveConnectionName(connection, (name) => this.#databaseService.hasConnection(name))
+  }
+
+  /**
+   * Reads the capabilities of a registered connection.
+   *
+   * @param connection - A registered name.
+   * @returns The capabilities.
+   */
+  #capabilitiesOf(connection: string): DatabaseCapabilities {
+    return this.#databaseService.adapter(connection).describeCapabilities()
+  }
+}

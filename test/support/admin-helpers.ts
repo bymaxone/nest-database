@@ -7,8 +7,13 @@
 import { Test } from '@nestjs/testing'
 
 import { BymaxDatabaseModule, DatabaseService } from '@bymax-one/nest-database'
+import { BymaxDatabaseAdminModule, DatabaseAdminService } from '@bymax-one/nest-database/admin'
+import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import type { IDatabaseAdapter } from '@bymax-one/nest-database'
+import type { BymaxDatabaseAdminModuleOptions } from '@bymax-one/nest-database/admin'
+import type { AdminReadEnvelope } from '@bymax-one/nest-database/shared'
+import type { FakeAdapterOptions } from '@bymax-one/nest-database/testing'
 import type { DynamicModule } from '@nestjs/common'
 import type { TestingModule } from '@nestjs/testing'
 
@@ -75,4 +80,77 @@ export function thrownBy(run: () => unknown): unknown {
     return error
   }
   return undefined
+}
+
+/** The admin service on a core, with what a test needs to inspect it. */
+export interface AdminRig extends CoreRig {
+  /** The service under test. */
+  readonly admin: DatabaseAdminService
+  /** The observations the service recorded on the core. */
+  readonly recorded: jest.SpyInstance
+}
+
+/**
+ * Compiles the core and the admin module on the given connections.
+ *
+ * @param connections - The connections, in declaration order.
+ * @param options - The admin options.
+ * @returns The service and the core it runs on.
+ */
+export async function compileAdmin(
+  connections: readonly CoreConnection[],
+  options: BymaxDatabaseAdminModuleOptions = {}
+): Promise<AdminRig> {
+  const rig = await compileCore(connections, [BymaxDatabaseAdminModule.forRoot(options)])
+  return {
+    ...rig,
+    admin: rig.moduleRef.get(DatabaseAdminService),
+    recorded: jest.spyOn(rig.databaseService, 'recordAdminRead')
+  }
+}
+
+/** The adapters of the two-connection rig the service specs run on. */
+export interface TwoConnections {
+  /** The adapter registered as `default`. */
+  readonly primary: IDatabaseAdapter
+  /** The adapter registered as `replica`, not required for readiness. */
+  readonly replica: IDatabaseAdapter
+}
+
+/**
+ * Builds the two connections of the service specs: `default`, and `replica` on another engine and
+ * not required for readiness.
+ *
+ * @param primary - How the default adapter is scripted.
+ * @param replica - How the replica adapter is scripted.
+ * @returns The adapters and the connection list to register them with.
+ */
+export function twoConnections(
+  primary: FakeAdapterOptions = {},
+  replica: FakeAdapterOptions = {}
+): TwoConnections & { readonly connections: readonly CoreConnection[] } {
+  const first = createFakeAdapter(primary)
+  const second = createFakeAdapter({ engine: 'replica_engine', ...replica })
+  return {
+    primary: first,
+    replica: second,
+    connections: [
+      { name: 'default', adapter: first },
+      { name: 'replica', adapter: second, isRequiredForReadiness: false }
+    ]
+  }
+}
+
+/**
+ * Reads the data of an envelope that is `ok`.
+ *
+ * @param envelope - The envelope.
+ * @returns Its data.
+ * @throws Error when the status is not `ok`, which fails the test that expected data.
+ */
+export function dataOf<T>(envelope: AdminReadEnvelope<T>): T {
+  if (envelope.status !== 'ok') {
+    throw new Error(`expected an ok envelope, got ${envelope.status}`)
+  }
+  return envelope.data
 }

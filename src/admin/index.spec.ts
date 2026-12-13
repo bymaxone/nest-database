@@ -13,6 +13,7 @@ const EXPECTED_EXPORTS: readonly string[] = [
   'BUILT_IN_SENSITIVE_PATTERNS',
   'BYMAX_DATABASE_ADMIN_OPTIONS',
   'BymaxDatabaseAdminModule',
+  'DatabaseAdminService',
   'MAX_ADDITIONAL_SENSITIVE_PATTERNS',
   'MAX_ADMIN_CACHE_ENTRIES'
 ]

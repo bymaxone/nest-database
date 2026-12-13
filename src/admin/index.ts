@@ -3,6 +3,7 @@
  */
 
 export { BymaxDatabaseAdminModule } from './bymax-database-admin.module'
+export { DatabaseAdminService } from './services/database-admin.service'
 export {
   BUILT_IN_SENSITIVE_PATTERNS,
   BYMAX_DATABASE_ADMIN_OPTIONS,

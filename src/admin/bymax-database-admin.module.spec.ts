@@ -9,6 +9,7 @@
  */
 import 'reflect-metadata'
 
+import { Inject, Injectable, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import {
@@ -20,6 +21,7 @@ import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import { BYMAX_DATABASE_ADMIN_OPTIONS } from './bymax-database-admin.constants'
 import { BymaxDatabaseAdminModule } from './bymax-database-admin.module'
+import { DatabaseAdminService } from './services/database-admin.service'
 
 import type {
   BymaxDatabaseAdminModuleOptions,
@@ -273,6 +275,68 @@ describe('BymaxDatabaseAdminModule: malformed options', () => {
       option: 'additionalSensitivePatterns[0]',
       rule: 'must have 3 to 64 UTF-16 units'
     })
+  })
+})
+
+describe('BymaxDatabaseAdminModule: the service', () => {
+  /**
+   * The service resolves from DI.
+   *
+   * Registered beside the core module, the module provides `DatabaseAdminService`, built on the
+   * core service, the core's options and the resolved admin options.
+   */
+  it('provides DatabaseAdminService', async () => {
+    // Arrange / Act
+    const moduleRef = await compile(BymaxDatabaseAdminModule.forRoot())
+
+    // Assert
+    expect(moduleRef.get(DatabaseAdminService)).toBeInstanceOf(DatabaseAdminService)
+    expect(moduleRef.get(DatabaseAdminService).listConnections()).toHaveLength(1)
+    await moduleRef.close()
+  })
+
+  /**
+   * The service is exported.
+   *
+   * A module that imports the admin module can inject the service.
+   */
+  it('exports DatabaseAdminService to the modules that import it', async () => {
+    // Arrange
+    @Injectable()
+    class Consumer {
+      constructor(@Inject(DatabaseAdminService) readonly admin: DatabaseAdminService) {}
+    }
+    @Module({ imports: [BymaxDatabaseAdminModule.forRoot()], providers: [Consumer] })
+    class FeatureModule {}
+
+    // Act
+    const moduleRef = await Test.createTestingModule({
+      imports: [coreModule({ reads: 0 }), FeatureModule]
+    }).compile()
+
+    // Assert
+    expect(moduleRef.get(Consumer).admin).toBeInstanceOf(DatabaseAdminService)
+    await moduleRef.close()
+  })
+
+  /**
+   * No core module in scope.
+   *
+   * Without `BymaxDatabaseModule` the service cannot resolve `DatabaseService` and the compile
+   * fails.
+   */
+  it('fails to compile without BymaxDatabaseModule in scope', async () => {
+    // Arrange
+    const build = Test.createTestingModule({
+      imports: [BymaxDatabaseAdminModule.forRoot()]
+    }).compile()
+
+    // Act
+    const error = await rejectionOf(build)
+
+    // Assert
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(DatabaseException)
   })
 })
 

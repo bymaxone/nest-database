@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -93,7 +93,7 @@ These complete the specification where it is silent; each is applied by the task
 | 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | ✅ Done | P0       | M    | 4.4        |
 | 7.2 | Define the admin parameter types and re-export the result shapes               | ✅ Done | P0       | S    | 7.1        |
 | 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | ✅ Done | P0       | L    | 7.2        |
-| 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | 📋 ToDo | P0       | M    | 7.3        |
+| 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | ✅ Done | P0       | M    | 7.3        |
 | 7.5 | Implement client-address masking and `getSessionsByState`                      | 📋 ToDo | P0       | M    | 7.4        |
 | 7.6 | Implement `describeConfig`                                                     | 📋 ToDo | P0       | M    | 7.5        |
 
@@ -612,7 +612,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.4 — Implement the in-memory methods, `getStoreSize` and `listDatasets`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.3
@@ -625,27 +625,27 @@ methods and the first two server reads on top of the read pipeline.
 
 #### Acceptance criteria
 
-- [ ] `listConnections()` returns one `DatabaseConnectionSummary` per connection in declaration
+- [x] `listConnections()` returns one `DatabaseConnectionSummary` per connection in declaration
       order (`name`, `engine`, `isDefault`, `isRequiredForReadiness`) and nothing that identifies a
       server (R7-d).
-- [ ] `describeCapabilities(connection?)` and `getPoolFigures(connection?)` return the adapter's
+- [x] `describeCapabilities(connection?)` and `getPoolFigures(connection?)` return the adapter's
       capabilities and `DatabaseService.poolSnapshot` for the named or default connection, and
       throw `database.connection_not_found` for an unknown name, without any read.
-- [ ] `getStoreSize(params?)` returns `AdminReadEnvelope<StoreSize>`; `not_supported` when
+- [x] `getStoreSize(params?)` returns `AdminReadEnvelope<StoreSize>`; `not_supported` when
       `commonReads.store_size` is `false`; parameters other than `connection`, `signal`,
       `shouldBypassCache` refused (AC-28).
-- [ ] `listDatasets(params?)` validates `limit` and `sortBy` as §10.3 states (default
+- [x] `listDatasets(params?)` validates `limit` and `sortBy` as §10.3 states (default
       `defaultLimit` and `'total_bytes'`), calls `readDatasets({ limit, sortBy })`, and returns
       `{ items, limit, isTruncated, sortBy }` with at most `limit` items (AC-28).
-- [ ] `isTruncated` is `true` when the adapter returned `limit + 1` items or reported
+- [x] `isTruncated` is `true` when the adapter returned `limit + 1` items or reported
       `isScanTruncated`, whatever the number of items, and only then (§10.5 step 3, AC-31).
-- [ ] Every parameter rule of §10.3 on these two methods (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 on these two methods (`connection`, `signal`,
       `shouldBypassCache`, and `limit` and `sortBy` of `listDatasets`) and every case of §14.10
       that needs no server and names no section hold on them: the `limit` table and
       `limit_exceeded`, an unknown `sortBy`, an extra property, `shouldBypassCache: 'true'`, and a
       `signal` already aborted or aborting mid-read (AC-28).
-- [ ] Each read records one observation with the read names `store_size` and `datasets`.
-- [ ] `DatabaseAdminService` injects `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and
+- [x] Each read records one observation with the read names `store_size` and `datasets`.
+- [x] `DatabaseAdminService` injects `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and
       `BYMAX_DATABASE_ADMIN_OPTIONS` with explicit `@Inject`, and is provided and exported by
       `BymaxDatabaseAdminModule`.
 
@@ -1091,5 +1091,7 @@ Completion Protocol (after the agent reports done):
 - 7.2 ✅ 2026-12-12 — added the five parameter types of the table of section 10.3 and re-exported the six shared result shapes, with a type test that refuses an unknown member
 
 - 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
+
+- 7.4 ✅ 2026-12-12 — added DatabaseAdminService with the connection list, the capabilities and pool figures, getStoreSize and listDatasets, registered in the admin module
 
 <!-- entries will be added as tasks complete -->

@@ -11,6 +11,7 @@ import { BYMAX_DATABASE_ADMIN_OPTIONS } from './bymax-database-admin.constants'
 import { BymaxDatabaseAdminModuleBase } from './bymax-database-admin.module-definition'
 import { resolveAdminOptions } from './config/resolve-admin-options'
 import { BYMAX_DATABASE_ADMIN_RAW_OPTIONS } from './internal-tokens'
+import { DatabaseAdminService } from './services/database-admin.service'
 
 import type {
   BYMAX_DATABASE_ADMIN_ASYNC_OPTIONS_TYPE,
@@ -49,9 +50,10 @@ import type { DynamicModule } from '@nestjs/common'
       inject: [BYMAX_DATABASE_ADMIN_RAW_OPTIONS],
       useFactory: (options: unknown): ResolvedDatabaseAdminOptions =>
         resolveAdminOptions(options as BymaxDatabaseAdminModuleOptions | undefined)
-    }
+    },
+    DatabaseAdminService
   ],
-  exports: [BYMAX_DATABASE_ADMIN_OPTIONS]
+  exports: [BYMAX_DATABASE_ADMIN_OPTIONS, DatabaseAdminService]
 })
 export class BymaxDatabaseAdminModule extends BymaxDatabaseAdminModuleBase {
   /**
