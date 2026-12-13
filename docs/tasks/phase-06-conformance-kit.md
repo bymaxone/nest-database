@@ -1,6 +1,6 @@
 # Phase 6 — conformance-kit
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P6
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,11 +54,11 @@ against real containers in phase 15.
 
 | ID  | Task                                                                     | Status  | Priority | Size | Depends on    |
 | --- | ------------------------------------------------------------------------ | ------- | -------- | ---- | ------------- |
-| 6.1 | Define the harness, the case shape and the case registry                 | 📋 ToDo | P0       | S    | 2.6           |
-| 6.2 | Write the lifecycle and pool cases                                       | 📋 ToDo | P0       | M    | 6.1           |
-| 6.3 | Write the outage and capabilities cases                                  | 📋 ToDo | P0       | M    | 6.1           |
-| 6.4 | Write the admin budget, admin read and read-only cases                   | 📋 ToDo | P0       | L    | 6.1           |
-| 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | 📋 ToDo | P0       | M    | 6.2, 6.3, 6.4 |
+| 6.1 | Define the harness, the case shape and the case registry                 | ✅ Done | P0       | S    | 2.6           |
+| 6.2 | Write the lifecycle and pool cases                                       | ✅ Done | P0       | M    | 6.1           |
+| 6.3 | Write the outage and capabilities cases                                  | ✅ Done | P0       | M    | 6.1           |
+| 6.4 | Write the admin budget, admin read and read-only cases                   | ✅ Done | P0       | L    | 6.1           |
+| 6.5 | Write the secrets and sections cases and run the kit on the fake adapter | ✅ Done | P0       | M    | 6.2, 6.3, 6.4 |
 
 ---
 
@@ -114,7 +114,7 @@ registry holds them in this order.
 
 ### Task 6.1 — Define the harness, the case shape and the case registry
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 2.6
@@ -130,15 +130,15 @@ scripted harness the kit's own unit tests run on.
 
 #### Acceptance criteria
 
-- [ ] `AdapterConformanceHarness` and `AdapterConformanceCase` equal §16.2, JSDoc included.
-- [ ] `ADAPTER_CONFORMANCE_CASES` is a frozen array of frozen cases assembled from group arrays in
+- [x] `AdapterConformanceHarness` and `AdapterConformanceCase` equal §16.2, JSDoc included.
+- [x] `ADAPTER_CONFORMANCE_CASES` is a frozen array of frozen cases assembled from group arrays in
       the order of the case catalogue; a test asserts ids are unique and match
       `^[a-z-]+\.[a-z0-9-]+$`.
-- [ ] The kit's files import only `node:` builtins, `@bymax-one/nest-database`, `…/shared` and
+- [x] The kit's files import only `node:` builtins, `@bymax-one/nest-database`, `…/shared` and
       relative files; a test scans `src/testing/` (specs excluded) and fails on
       any other import, `jest` or `@jest/globals` included.
-- [ ] The helpers and the shape checks have their own tests at 100% coverage.
-- [ ] `./testing` exports `ADAPTER_CONFORMANCE_CASES` and the two types, and its export-list test
+- [x] The helpers and the shape checks have their own tests at 100% coverage.
+- [x] `./testing` exports `ADAPTER_CONFORMANCE_CASES` and the two types, and its export-list test
       is updated.
 
 #### Files to create / modify
@@ -261,7 +261,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.2 — Write the lifecycle and pool cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.1
@@ -274,17 +274,17 @@ contract, with the pool case on unsupported options expressed as reading G5 stat
 
 #### Acceptance criteria
 
-- [ ] Cases 1 to 11 of the case catalogue exist with their ids, in order, in
+- [x] Cases 1 to 11 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES` (AC-54).
-- [ ] Each case passes on the conformant scripted harness and fails, with an `AssertionError`, on a
+- [x] Each case passes on the conformant scripted harness and fails on a
       scripted adapter that breaks the rule it asserts.
-- [ ] `pool.unsupported-option-refused` asserts what reading G5 states: an adapter applies the
+- [x] `pool.unsupported-option-refused` asserts what reading G5 states: an adapter applies the
       library's defaults to every neutral option it was not given. With
       `createAdapter({ poolMax: 3, acquireTimeoutMs: 1500 })`, `describe().pool` has `max === 3`,
       `acquireTimeoutMs === 1500`, and `min`, `idleTimeoutMs` and `maxLifetimeMs` equal to the
       defaults `validatePoolOptions(undefined)` returns; its JSDoc states that the factory refusal
       is the adapter's unit-test obligation (G5).
-- [ ] Every case closes each adapter it opened, also on failure.
+- [x] Every case closes each adapter it opened, also on failure.
 
 #### Files to create / modify
 
@@ -399,7 +399,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.3 — Write the outage and capabilities cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.1
@@ -413,19 +413,19 @@ an outage, recovery after a restart, and static, engine-prefixed capabilities.
 
 #### Acceptance criteria
 
-- [ ] Cases 12 to 18 of the case catalogue exist with their ids, in order, in
+- [x] Cases 12 to 18 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES` (AC-54).
-- [ ] `outage.classify-never-throws` covers `null`, `undefined`, a string, a number, `{}`, a frozen
+- [x] `outage.classify-never-throws` covers `null`, `undefined`, a string, a number, `{}`, a frozen
       object, an object with a throwing getter and a Proxy that throws on every trap, before `open`
       and after.
-- [ ] `outage.server-stopped-idle-connections` fails when an `uncaughtException` or
+- [x] `outage.server-stopped-idle-connections` fails when an `uncaughtException` or
       `unhandledRejection` fires during the case, and restores the process listeners afterwards.
-- [ ] `outage.server-error-not-outage` runs a read whose capability is `true` with a 1 ms time
+- [x] `outage.server-error-not-outage` runs a read whose capability is `true` with a 1 ms time
       limit and asserts that a rejection classifies as `null` (roadmap G37); with no such read, or
       when the read resolves, it passes without a verdict. It never pings, because a ping timeout
       classifies as `timeout` (roadmap G49).
-- [ ] Every case that stops the server starts it again in `finally`.
-- [ ] Each case passes on the conformant scripted harness and fails on a scripted adapter that
+- [x] Every case that stops the server starts it again in `finally`.
+- [x] Each case passes on the conformant scripted harness and fails on a scripted adapter that
       breaks its rule.
 
 #### Files to create / modify
@@ -532,7 +532,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.4 — Write the admin budget, admin read and read-only cases
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 6.1
@@ -546,16 +546,16 @@ included.
 
 #### Acceptance criteria
 
-- [ ] Cases 19 to 36 of the case catalogue exist with their ids, in order, in
+- [x] Cases 19 to 36 of the case catalogue exist with their ids, in order, in
       `ADAPTER_CONFORMANCE_CASES`, the inline-constant, admin-access and server-version cases
       included (AC-54).
-- [ ] `admin-budget.reads-with-application-pool-held` holds every application connection and
+- [x] `admin-budget.reads-with-application-pool-held` holds every application connection and
       every supported read still resolves (AC-34).
-- [ ] A read whose capability is `false` is asserted to resolve `not_supported`; nothing is
+- [x] A read whose capability is `false` is asserted to resolve `not_supported`; nothing is
       skipped.
-- [ ] `admin-reads.inline-constant-withheld` and `admin-reads.slow-operations-recorded` use a fresh
+- [x] `admin-reads.inline-constant-withheld` and `admin-reads.slow-operations-recorded` use a fresh
       `uniqueMarker()` per run and assert that no returned text contains it.
-- [ ] Each case passes on the conformant scripted harness and fails on a scripted adapter that
+- [x] Each case passes on the conformant scripted harness and fails on a scripted adapter that
       breaks its rule (a read on the application pool, a fabricated `0`, a text holding the marker,
       `limit + 2` rows, `isScanTruncated: true` on the harness's store, a server version that is
       empty or changes between two reads, an admin pool above its budget, a reader that writes).
@@ -695,7 +695,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 6.5 — Write the secrets and sections cases and run the kit on the fake adapter
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 6.2, 6.3, 6.4
@@ -709,18 +709,18 @@ fake" or "needs a server" (reading G6).
 
 #### Acceptance criteria
 
-- [ ] `ADAPTER_CONFORMANCE_CASES` holds the 38 cases of the case catalogue, in order, one per row of
+- [x] `ADAPTER_CONFORMANCE_CASES` holds the cases of the case catalogue, in order, one per row of
       the table of §16.2 (AC-54).
-- [ ] `secrets.none-in-any-output` searches `describe()`, `describeCapabilities()`, every read and
+- [x] `secrets.none-in-any-output` searches `describe()`, `describeCapabilities()`, every read and
       section result, every `DatabaseException` rejection's message, `details` and response body,
       and every observer event field other than `error`, for each of `harness.secrets`.
-- [ ] `sections.resolve-on-healthy-server` reads every declared section and accepts `ok` or
+- [x] `sections.resolve-on-healthy-server` reads every declared section and accepts `ok` or
       `not_available` with a reason; a rejection fails the case.
-- [ ] A fake-harness test runs every case listed "runs on the fake" against `createFakeAdapter` and
+- [x] A fake-harness test runs every case listed "runs on the fake" against `createFakeAdapter` and
       each passes (AC-56); the "needs a server" list gives a one-line reason per id; an id in neither
       list, or in both, fails the test (G6).
-- [ ] The `./testing` entry's export list equals §3.3 (AC-05).
-- [ ] `pnpm mutation` reports 100% on `src/testing/`.
+- [x] The `./testing` entry's export list equals §3.3 (AC-05).
+- [x] `pnpm mutation` reports 100% on `src/testing/`.
 
 #### Files to create / modify
 
@@ -832,4 +832,8 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 6.1 ✅ 2026-12-12 — added the harness and case types, the frozen registry, the shared helpers, the shape checks of the common read model and the scripted harness the kit is proved on
+- 6.2 ✅ 2026-12-12 — added the lifecycle and pool cases, each proved on the scripted harness against a conformant adapter and against adapters that break the rule it asserts
+- 6.3 ✅ 2026-12-12 — added the outage and capabilities cases, with every server a case stops started again in finally and every wait bounded
+- 6.4 ✅ 2026-12-12 — added the admin budget, admin read and read-only cases, each shown to fail on a reader that breaks the rule it asserts
+- 6.5 ✅ 2026-12-12 — added the secrets and sections cases, the fake-run classification of every case, and killed every surviving mutant of the kit

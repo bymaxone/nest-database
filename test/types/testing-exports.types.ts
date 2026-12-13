@@ -1,14 +1,19 @@
 /**
- * Type-level test: the `./testing` entry publishes `createFakeAdapter` and `FakeAdapterOptions`
- * through the package specifier, and the factory returns the adapter contract typed by the handle.
+ * Type-level test: the `./testing` entry publishes `createFakeAdapter`, `FakeAdapterOptions` and the
+ * conformance kit through the package specifier; the factory returns the adapter contract typed by
+ * the handle, and a case is a function of the harness.
  *
  * Layer: type test (compiled by `pnpm test:types`, never run).
  */
-import { createFakeAdapter } from '@bymax-one/nest-database/testing'
+import { ADAPTER_CONFORMANCE_CASES, createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import type { Assignable, Equal, Expect } from './equal'
 import type { DatabaseEngine, IDatabaseAdapter } from '@bymax-one/nest-database'
-import type { FakeAdapterOptions } from '@bymax-one/nest-database/testing'
+import type {
+  AdapterConformanceCase,
+  AdapterConformanceHarness,
+  FakeAdapterOptions
+} from '@bymax-one/nest-database/testing'
 
 /** A stand-in for a driver's pool handle. */
 interface FakePool {
@@ -30,4 +35,18 @@ export type FactoryChecks = [
   Expect<Equal<typeof typedAdapter, IDatabaseAdapter<FakePool>>>,
   Expect<Assignable<Record<string, never>, FakeAdapterOptions>>,
   Expect<Equal<FakeAdapterOptions['engine'], DatabaseEngine | undefined>>
+]
+
+/** The registry is a read-only list of cases. */
+export const cases = ADAPTER_CONFORMANCE_CASES
+
+/** The registry and the case shape of the conformance kit. */
+export type KitChecks = [
+  Expect<Equal<typeof cases, readonly AdapterConformanceCase[]>>,
+  Expect<Equal<AdapterConformanceCase['id'], string>>,
+  Expect<Equal<AdapterConformanceCase['title'], string>>,
+  Expect<
+    Equal<AdapterConformanceCase['run'], (harness: AdapterConformanceHarness) => Promise<void>>
+  >,
+  Expect<Equal<AdapterConformanceHarness['secrets'], readonly string[]>>
 ]
