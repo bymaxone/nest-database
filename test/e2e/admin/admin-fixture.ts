@@ -28,6 +28,7 @@ import type {
 import type { Pool, PostgresAdapterOptions } from '@bymax-one/nest-database/postgres'
 import type { TestingModule } from '@nestjs/testing'
 import type { QueryResult, QueryResultRow } from 'pg'
+import type { StartedNetwork } from 'testcontainers'
 
 /** Pulling an image is slow the first time. */
 export const SUITE_SETUP_TIMEOUT_MS = 240_000
@@ -49,6 +50,10 @@ export interface AdminServerOptions {
   readonly isPreloaded?: boolean
   /** Extra server settings, each passed as `-c name=value`. */
   readonly settings?: Readonly<Record<string, string>>
+  /** A Docker network to join, so another container can reach the server by its alias. */
+  readonly network?: StartedNetwork
+  /** The name other containers on the network reach the server by. Needs `network`. */
+  readonly networkAlias?: string
 }
 
 /** A running server, and the superuser client a test reads the truth from. */
@@ -150,7 +155,9 @@ export async function startAdminServer(
 ): Promise<AdminServer> {
   const server = await startPostgres(version, {
     isPreloaded: options.isPreloaded ?? true,
-    ...(options.settings === undefined ? {} : { settings: options.settings })
+    ...(options.settings === undefined ? {} : { settings: options.settings }),
+    ...(options.network === undefined ? {} : { network: options.network }),
+    ...(options.networkAlias === undefined ? {} : { networkAlias: options.networkAlias })
   })
   let superuser: Client
   try {

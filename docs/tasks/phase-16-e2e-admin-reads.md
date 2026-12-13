@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -60,7 +60,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 | 16.3 | Prove the admin-access checks role by role                                          | ✅ Done | P0       | L    | 16.1       |
 | 16.4 | Prove the operation-text rules and the client-address bounds                        | ✅ Done | P0       | L    | 16.1       |
 | 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | ✅ Done | P0       | L    | 16.1       |
-| 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | 📋 ToDo | P1       | M    | 16.5       |
+| 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | ✅ Done | P1       | M    | 16.5       |
 
 ---
 
@@ -947,7 +947,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.6 — Prove the admin reads through PgBouncer in transaction mode
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: M
 - **Depends on**: 16.5
@@ -961,19 +961,19 @@ the sessions read describes the pooler's server connections, as §14.8 states.
 
 #### Acceptance criteria
 
-- [ ] A PgBouncer image is pinned by digest in the same module as the PostgreSQL images, with the
+- [x] A PgBouncer image is pinned by digest in the same module as the PostgreSQL images, with the
       image's source and the documentation of every configuration key used cited in the pull
       request.
-- [ ] Through PgBouncer in transaction mode, every common read and every section resolves `ok` (or
+- [x] Through PgBouncer in transaction mode, every common read and every section resolves `ok` (or
       `not_available` with its reason) exactly as it does directly, on PostgreSQL 19.
-- [ ] Concurrent admin reads through the pooler each see their own transaction-local
+- [x] Concurrent admin reads through the pooler each see their own transaction-local
       `statement_timeout`: two admin applications on the same pooler and monitoring role, one with
       `readTimeoutMs: 100` and one with the default (`readTimeoutMs` is a module option, §10.2),
       run the same slow `listDatasets` at once on one shared server connection; the first times
       out and the second completes.
-- [ ] The sessions read through the pooler reports the pooler's server connections, and
+- [x] The sessions read through the pooler reports the pooler's server connections, and
       `byClient` holds the pooler's masked address, as §14.8 states.
-- [ ] The behaviour of `statementTimeoutMs` sent as a startup parameter through the pooler is
+- [x] The behaviour of `statementTimeoutMs` sent as a startup parameter through the pooler is
       observed and recorded in the pull request for the README (task 18.1).
 
 #### Files to create / modify
@@ -1082,5 +1082,7 @@ Completion Protocol (after the agent reports done):
 - 16.4 ✅ 2026-12-13 — the operation-text and client-address suites: what each major records and returns for bound, inline, sensitive, capped and listed statements, the measured share of withheld texts (U22), and masked address groups from two Docker networks
 
 - 16.5 ✅ 2026-12-13 — the guarantees suite: only the constants of 11 reach the server, the cache saves reads, hostile parameters are refused before the server, the pools keep their budgets, 57014 and 55P03 end slow reads as read_timeout, and the planted write is refused with 25006
+
+- 16.6 ✅ 2026-12-13 — the pooler suite: every read through PgBouncer in transaction mode answers as it does directly, two applications with different limits share one server connection, the sessions read shows the pooler's masked address, and the startup-parameter behaviour is recorded
 
 <!-- entries will be added as tasks complete -->
