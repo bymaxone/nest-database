@@ -7,9 +7,14 @@
  * second call, a closed pool refusing `connect`, the three counters, the events `connect`,
  * `remove` and `error`, the `release` event, and a client whose `release` takes the destroy flag and
  * refuses a second release. As the driver's pool does, `end` settles only once every client it
- * handed out has been released. It opens no socket and starts no timer of its own: a delay is a `setTimeout` a test
- * advances with fake timers. Every message is written out here, never imported from the package,
- * so a reworded constant in the library cannot hide a drift from the driver.
+ * handed out has been released. The pool derives its three counters from the clients it handed out,
+ * keeps a client that was released and hands it out again, queues a checkout when `max` clients are
+ * out, refuses it with the wait-timeout error after `connectionTimeoutMillis`, applies the driver's
+ * defaults to its options, and emits `connect`, `acquire`, `release` and `remove` as the driver
+ * does; a test may still override a counter with `setCounts`. It opens no socket and starts no
+ * timer except the wait limit and the scripted delays, which a test advances with fake timers.
+ * Every message is written out here, never imported from the package, so a reworded constant in
+ * the library cannot hide a drift from the driver.
  */
 import { EventEmitter } from 'node:events'
 
@@ -159,11 +164,14 @@ export class ClientDouble extends EventEmitter implements Pick<PoolClient, 'rele
 
   /**
    * Registers what happens when the client is released: the pool that handed it out learns of it.
+   * Called at each checkout, it also makes the client releasable again, as the driver does when it
+   * hands out a client it kept.
    *
    * @param listener - Called with the destroy flag of each release.
    */
   onRelease(listener: (destroy: Error | boolean | undefined) => void): void {
     this.#onRelease = listener
+    this.#isReleased = false
   }
 
   /**
@@ -182,21 +190,77 @@ export class ClientDouble extends EventEmitter implements Pick<PoolClient, 'rele
   }
 }
 
+/** A checkout waiting for a client because `max` clients are out. */
+interface PendingCheckout {
+  /** Hands the waiting caller its client. */
+  readonly settle: (client: ClientDouble) => void
+  /** Refuses the waiting caller. */
+  readonly fail: (error: Error) => void
+  /** The wait limit's timer, when the pool has one. */
+  timer: ReturnType<typeof setTimeout> | undefined
+}
+
+/** The options a pool exposes: the configuration, with `max` and `min` always present. */
+type ResolvedPoolOptions = PoolConfig & { max: number; min: number }
+
+/** The pool's default for `max`, `idleTimeoutMillis` and the others, as `pg-pool` applies them. */
+const DEFAULT_MAX = 10
+const DEFAULT_IDLE_TIMEOUT_MS = 10_000
+
+/**
+ * Applies the driver's rule for a numeric option: unset and zero both mean the default.
+ *
+ * @param value - The configured value.
+ * @param fallback - The default.
+ * @returns The value, or the default when the value is unset or zero.
+ */
+function nonZero(value: number | undefined, fallback: number): number {
+  return value === undefined || value === 0 ? fallback : value
+}
+
+/**
+ * Copies a pool configuration and applies the driver's defaults, hiding the password from
+ * enumeration as the driver does.
+ *
+ * @param config - The configuration the pool was built with.
+ * @returns The options the pool exposes.
+ */
+function resolveOptions(config: PoolConfig): ResolvedPoolOptions {
+  const options = { ...config }
+  if ('password' in config) {
+    Object.defineProperty(options, 'password', {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+      value: config.password
+    })
+  }
+  options.max = nonZero(config.max, DEFAULT_MAX)
+  options.min = nonZero(config.min, 0)
+  options.maxUses = nonZero(config.maxUses, Infinity)
+  options.allowExitOnIdle = config.allowExitOnIdle === true
+  options.maxLifetimeSeconds = nonZero(config.maxLifetimeSeconds, 0)
+  options.idleTimeoutMillis = config.idleTimeoutMillis ?? DEFAULT_IDLE_TIMEOUT_MS
+  return options as ResolvedPoolOptions
+}
+
 /** The double of `pg.Pool`. */
 export class PoolDouble
   extends EventEmitter
   implements Pick<Pool, 'totalCount' | 'idleCount' | 'waitingCount' | 'ending' | 'ended'>
 {
-  /** The configuration the pool was built with. */
-  readonly options: PoolConfig
+  /** The configuration the pool was built with, with the driver's defaults applied. */
+  readonly options: ResolvedPoolOptions
   /** What the pool's clients received, released and were scripted to answer. */
   readonly board = new StatementBoard()
   /** How many times `connect` was called, in either form. */
   connectCalls = 0
-  #counts: Required<PoolCounts> = { total: 0, idle: 0, waiting: 0 }
+  #overrides: PoolCounts = {}
   #isEnding = false
   #isEnded = false
-  #outstanding = 0
+  #clients: ClientDouble[] = []
+  #idle: ClientDouble[] = []
+  #pending: PendingCheckout[] = []
   #endWaiters: (() => void)[] = []
   readonly #connects: ConnectOutcome[] = []
 
@@ -205,7 +269,7 @@ export class PoolDouble
    */
   constructor(config: PoolConfig = {}) {
     super()
-    this.options = { ...config }
+    this.options = resolveOptions(config)
   }
 
   /** True once `end` was called. */
@@ -218,29 +282,33 @@ export class PoolDouble
     return this.#isEnded
   }
 
+  /** The clients the pool owns, checked out or idle, unless a test set the figure. */
   get totalCount(): number {
-    return this.#counts.total
+    return this.#overrides.total ?? this.#clients.length
   }
 
+  /** The clients the pool owns and nobody holds, unless a test set the figure. */
   get idleCount(): number {
-    return this.#counts.idle
+    return this.#overrides.idle ?? this.#idle.length
   }
 
+  /** The checkouts waiting for a client, unless a test set the figure. */
   get waitingCount(): number {
-    return this.#counts.waiting
+    return this.#overrides.waiting ?? this.#pending.length
   }
 
   /**
-   * Sets the counters; the ones left out keep their value.
+   * Overrides the counters; the ones left out keep their value or stay derived.
    *
    * @param counts - The new values.
    */
   setCounts(counts: PoolCounts): void {
-    this.#counts = { ...this.#counts, ...counts }
+    this.#overrides = { ...this.#overrides, ...counts }
   }
 
   /**
-   * Queues what the next `connect` does. With nothing queued it hands out a fresh client.
+   * Queues what the next `connect` does. With nothing queued it follows the pool's own rules: a
+   * kept client, a new one while fewer than `max` are open, or a wait for a release.
    *
    * @param outcome - A client, an error or the wait-timeout error, with an optional delay.
    */
@@ -293,6 +361,21 @@ export class PoolDouble
    */
   emitIdleError(error: Error, client: ClientDouble = this.createClient()): void {
     this.emit('error', error, client)
+  }
+
+  /**
+   * Fails a client the pool keeps idle, as a dropped connection does: the pool forgets the client,
+   * attaches it to the error, emits `error` with both, and emits `remove` once the client is closed.
+   *
+   * @param client - A client the pool handed out and holds idle.
+   * @param error - The error the event carries.
+   */
+  failIdleClient(client: PoolClient, error: Error): void {
+    const failed = client as unknown as ClientDouble
+    this.#forget(failed)
+    Object.assign(error, { client: failed })
+    this.emit('error', error, failed)
+    this.#announceRemoval(failed)
   }
 
   /**
@@ -381,7 +464,7 @@ export class PoolDouble
     this.#isEnding = true
     const settled = new Promise<void>((resolve) => {
       this.#endWaiters.push(resolve)
-      this.#settleEnd()
+      this.#pulse()
     })
     if (callback) {
       void settled.then(() => {
@@ -392,23 +475,145 @@ export class PoolDouble
     return settled
   }
 
-  /** Ends the pool once no client is checked out, and wakes whoever waits for the end. */
-  #settleEnd(): void {
-    if (this.#outstanding === 0) {
-      this.#isEnded = true
-      for (const resolve of this.#endWaiters.splice(0)) {
-        resolve()
+  /**
+   * Serves the waiting checkouts while a client is free or may be opened, and, once the pool is
+   * ending, closes the idle clients and settles the end when none is left.
+   */
+  #pulse(): void {
+    if (this.#isEnded) {
+      return
+    }
+    if (this.#isEnding) {
+      for (const client of this.#idle.slice()) {
+        this.#remove(client)
       }
+      if (this.#clients.length === 0) {
+        this.#isEnded = true
+        for (const resolve of this.#endWaiters.splice(0)) {
+          resolve()
+        }
+      }
+      return
+    }
+    while (
+      this.#pending.length > 0 &&
+      (this.#idle.length > 0 || this.#clients.length < this.options.max)
+    ) {
+      const waiting = this.#pending.shift()
+      const kept = this.#idle.pop()
+      if (waiting === undefined) {
+        return
+      }
+      clearTimeout(waiting.timer)
+      waiting.settle(kept ?? this.#open(this.createClient()))
     }
   }
 
   /**
-   * Plays the next queued connect outcome.
+   * Takes a client out of the pool's lists.
+   *
+   * @param client - The client to forget.
+   */
+  #forget(client: ClientDouble): void {
+    this.#idle = this.#idle.filter((item) => item !== client)
+    this.#clients = this.#clients.filter((item) => item !== client)
+  }
+
+  /**
+   * Closes a client: the pool forgets it at once and announces its removal when it has closed.
+   *
+   * @param client - The client to close.
+   */
+  #remove(client: ClientDouble): void {
+    this.#forget(client)
+    this.#announceRemoval(client)
+  }
+
+  /**
+   * Emits `remove` once the client has closed, which the driver does after the client's own `end`.
+   *
+   * @param client - The client that was closed.
+   */
+  #announceRemoval(client: ClientDouble): void {
+    void Promise.resolve().then(() => {
+      this.emit('remove', client)
+    })
+  }
+
+  /**
+   * Counts a new client among the pool's own and announces it, as the driver does when it opens one.
+   *
+   * @param client - The client that was opened.
+   * @returns The same client.
+   */
+  #open(client: ClientDouble): ClientDouble {
+    this.#clients.push(client)
+    this.emit('connect', client)
+    return client
+  }
+
+  /**
+   * Hands a client out: announces the checkout and learns when the caller gives the client back.
+   *
+   * @param client - The client the caller receives.
+   * @returns The same client.
+   */
+  #checkOut(client: ClientDouble): PoolClient {
+    this.emit('acquire', client)
+    client.onRelease((destroy) => {
+      this.emit('release', destroy, client)
+      if (destroy || this.#isEnding) {
+        this.#remove(client)
+      } else {
+        this.#idle.push(client)
+      }
+      this.#pulse()
+    })
+    return client as unknown as PoolClient
+  }
+
+  /**
+   * Waits for a client to be released, within the pool's wait limit.
+   *
+   * @returns The client, or a rejection with the wait-timeout error.
+   */
+  #wait(): Promise<PoolClient> {
+    return new Promise<PoolClient>((resolve, reject) => {
+      const waiting: PendingCheckout = {
+        settle: (client) => {
+          resolve(this.#checkOut(client))
+        },
+        fail: reject,
+        timer: undefined
+      }
+      const limitMs = this.options.connectionTimeoutMillis
+      if (limitMs) {
+        waiting.timer = setTimeout(() => {
+          this.#pending = this.#pending.filter((item) => item !== waiting)
+          waiting.fail(new Error(WAIT_TIMEOUT_MESSAGE))
+        }, limitMs)
+      }
+      this.#pending.push(waiting)
+    })
+  }
+
+  /**
+   * Plays the next queued connect outcome, or follows the pool's own rules.
    *
    * @returns The client, or a rejection with the scripted or wait-timeout error.
    */
   async #acquire(): Promise<PoolClient> {
-    const outcome = this.#connects.shift() ?? { kind: 'client' }
+    const outcome = this.#connects.shift()
+    if (outcome === undefined) {
+      const kept = this.#idle.pop()
+      if (kept !== undefined) {
+        return this.#checkOut(kept)
+      }
+      if (this.#clients.length >= this.options.max) {
+        return this.#wait()
+      }
+      return this.#checkOut(this.#open(this.createClient()))
+    }
     await waitFor(outcome.delayMs)
     if (outcome.kind === 'error') {
       throw outcome.error
@@ -416,14 +621,7 @@ export class PoolDouble
     if (outcome.kind === 'timeout') {
       throw new Error(WAIT_TIMEOUT_MESSAGE)
     }
-    const client = outcome.client ?? this.createClient()
-    this.#outstanding += 1
-    client.onRelease((destroy) => {
-      this.#outstanding -= 1
-      this.emit('release', destroy, client)
-      this.#settleEnd()
-    })
-    return client as unknown as PoolClient
+    return this.#checkOut(this.#open(outcome.client ?? this.createClient()))
   }
 }
 
