@@ -674,7 +674,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-- 12.1 ✅ 2026-12-13 — the read envelope executor, its four statements and the exact 64-bit conversion
-- 12.2 ✅ 2026-12-13 — the store size and dataset reads with their three statements, selected by sort key from a frozen map
-- 12.3 ✅ 2026-12-13 — the session reads with their three statements, the state mapping table and the rows the role may not inspect kept under unknown
-- 12.4 ✅ 2026-12-13 — the admin-access read with statements A, B and C, PostgresAdminRole, the scan-table fold and the three-valued canWrite
+- 12.1 ✅ 2026-12-13 — the read envelope executor, its statements and the exact 64-bit conversion
+- 12.2 ✅ 2026-12-13 — the store size and dataset reads with their statements, selected by sort key from a frozen map
+- 12.3 ✅ 2026-12-13 — the session reads with their statements, the state mapping table and the rows the role may not inspect kept under unknown
+- 12.4 ✅ 2026-12-13 — the admin-access read with its statements, PostgresAdminRole, the scan-table fold and the three-valued canWrite
