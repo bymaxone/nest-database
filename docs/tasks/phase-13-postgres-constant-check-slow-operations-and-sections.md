@@ -1,6 +1,6 @@
 # Phase 13 — postgres-constant-check-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P13
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -57,7 +57,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 | ID   | Task                                                            | Status  | Priority | Size | Depends on |
 | ---- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 13.1 | Implement `hasPostgresConstant`                                 | ✅ Done | P0       | L    | 12.4       |
-| 13.2 | Implement the slow-operation source and the slow-operation read | 📋 ToDo | P0       | L    | 13.1       |
+| 13.2 | Implement the slow-operation source and the slow-operation read | ✅ Done | P0       | L    | 13.1       |
 | 13.3 | Implement the four PostgreSQL sections and the server version   | 📋 ToDo | P0       | L    | 12.4, 8.4  |
 | 13.4 | Extend the read-only gate to every statement of §11             | 📋 ToDo | P0       | S    | 13.2, 13.3 |
 
@@ -244,7 +244,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.2 — Implement the slow-operation source and the slow-operation read
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 13.1
@@ -260,38 +260,38 @@ included) and the text rules the adapter applies (§13.4 rules 1–3), and add t
 
 #### Acceptance criteria
 
-- [ ] The six statements are module-level constants whose text equals §11.5 (the `{schema}`
+- [x] The six statements are module-level constants whose text equals §11.5 (the `{schema}`
       placeholder in place), each asserted by text in a unit test; the sort key selects one of the
       three read constants and never edits a text (AC-32).
-- [ ] The schema returned by step 1 must match `^("[^"\u0000]+"|[a-z_][a-z0-9_$]*)$`; otherwise the
+- [x] The schema returned by step 1 must match `^("[^"\u0000]+"|[a-z_][a-z0-9_$]*)$`; otherwise the
       read rejects with `database.admin_read_failed` and the schema appears in no message,
       `details` or event. The completion is one function, the only place statement text is
       completed at run time.
-- [ ] `scripts/check-sql-static.mjs` names that function in its `AUDITED_COMPLETION` constant
+- [x] `scripts/check-sql-static.mjs` names that function in its `AUDITED_COMPLETION` constant
       (`{ file, name }`, left empty by task 11.4); `pnpm check:sql-static` accepts the reader's
       calls of it, whose first argument is a constant (form a) or an element of the frozen
       sort-key map of the three read constants (form c), and still refuses a call of any other
       function and a call of it on anything else, proved by planted tests.
-- [ ] `scripts/check-admin-readonly.mjs` adds exactly the literal of this task's statements,
+- [x] `scripts/check-admin-readonly.mjs` adds exactly the literal of this task's statements,
       `'pg_stat_statements'`, to `ALLOWED_LITERALS`; `pnpm check:admin-readonly` passes on the six
       constants (AC-51).
-- [ ] `readSlowOperationSource` resolves `available` (with `extversion`), `source_not_installed`
+- [x] `readSlowOperationSource` resolves `available` (with `extversion`), `source_not_installed`
       (remedy `postgres.create_extension`), `source_not_loaded` on SQLSTATE `55000` (remedy
       `postgres.preload_library`) and `insufficient_privilege` on `42501` (remedy
       `postgres.grant_pg_monitor`), each proved on the double (U2).
-- [ ] `readSlowOperations` answers the ranking and the count of hidden entries from one step 2
+- [x] `readSlowOperations` answers the ranking and the count of hidden entries from one step 2
       statement and follows every row of the failure mapping of §11.5: no ranked row with
       `hidden_entries` above 0 is `not_available` / `insufficient_privilege` /
       `postgres.grant_pg_monitor`; ranked rows with `hidden_entries` above 0 are `ok` with
       `hasHiddenOperations: true`; `hidden_entries` 0 is `ok` with `hasHiddenOperations: false`,
       with or without items; the single row whose `id` is `NULL` yields no item (U1) (AC-43).
-- [ ] A ranked row whose text equals `<insufficient privilege>` is `server_withheld`; a `NULL` text
+- [x] A ranked row whose text equals `<insufficient privilege>` is `server_withheld`; a `NULL` text
       is `not_recorded`; any other text is returned only when `hasPostgresConstant` answers `false`,
       else `possible_literal`; a withheld row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and
       `records` (AC-40, AC-41, AC-44).
-- [ ] No returned text exceeds `textMaxLength` UTF-16 units and a surrogate pair is never split;
+- [x] No returned text exceeds `textMaxLength` UTF-16 units and a surrogate pair is never split;
       `isTextTruncated` is `false` whenever `text` is `null`.
-- [ ] `since` and `evictions` come from `pg_stat_statements_info`; `target` is always `null`; every
+- [x] `since` and `evictions` come from `pg_stat_statements_info`; `target` is always `null`; every
       64-bit figure is converted exactly and a value beyond `Number.MAX_SAFE_INTEGER` rejects.
 
 #### Files to create / modify
@@ -896,5 +896,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 13.1 ✅ 2026-12-13 — hasPostgresConstant: the pure, linear constant check of §11.5 with its accepting, rejecting and cut-text tables
+
+- 13.2 ✅ 2026-12-13 — slow-operation source and read: the six statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
 
 <!-- entries will be added as tasks complete -->

@@ -12,6 +12,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  SLOW_OPERATION_SOURCE,
+  SLOW_OPERATION_SOURCE_PROBE,
+  SLOW_OPERATIONS_BY_CALLS,
+  SLOW_OPERATIONS_BY_MEAN_TIME,
+  SLOW_OPERATIONS_BY_TOTAL_TIME,
+  SLOW_OPERATIONS_INFO
+} from '../../src/postgres/sql/slow-operations.sql'
+import {
   ALLOWED_LITERALS,
   checkStatement,
   run,
@@ -209,7 +217,7 @@ describe('check-admin-readonly checkStatement', () => {
   /** The closed list holds exactly the literals of the audited statements. */
   it('names a closed list of literals', () => {
     // Arrange / Act / Assert
-    expect(ALLOWED_LITERALS).toHaveLength(17)
+    expect(ALLOWED_LITERALS).toHaveLength(18)
     expect(Object.isFrozen(ALLOWED_LITERALS)).toBe(true)
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
@@ -601,5 +609,39 @@ describe('check-admin-readonly locking clauses', () => {
 
     // Assert
     expect(broken).toEqual([])
+  })
+})
+
+describe('check-admin-readonly slow-operation statements', () => {
+  const STATEMENTS: readonly (readonly [string, string])[] = [
+    ['SLOW_OPERATION_SOURCE', SLOW_OPERATION_SOURCE],
+    ['SLOW_OPERATION_SOURCE_PROBE', SLOW_OPERATION_SOURCE_PROBE],
+    ['SLOW_OPERATIONS_BY_TOTAL_TIME', SLOW_OPERATIONS_BY_TOTAL_TIME],
+    ['SLOW_OPERATIONS_BY_MEAN_TIME', SLOW_OPERATIONS_BY_MEAN_TIME],
+    ['SLOW_OPERATIONS_BY_CALLS', SLOW_OPERATIONS_BY_CALLS],
+    ['SLOW_OPERATIONS_INFO', SLOW_OPERATIONS_INFO]
+  ]
+
+  /**
+   * The six statements of §11.5, checked with the `{schema}` placeholder in place.
+   *
+   * The `WITH` statement is checked whole; `left`, `min`, `sum` and `quote_ident` are on the closed
+   * function list and the one literal, `'pg_stat_statements'`, is on the closed literal list.
+   */
+  it.each(STATEMENTS)('passes %s', (_name, text) => {
+    // Arrange / Act / Assert
+    expect(checkStatement(text)).toEqual([])
+  })
+
+  /** The literal of the statements is the only one added for them. */
+  it('refuses the extension name once it is off the list', () => {
+    // Arrange
+    const withoutIt = ALLOWED_LITERALS.filter((literal) => literal !== 'pg_stat_statements')
+
+    // Act
+    const broken = checkStatement(SLOW_OPERATION_SOURCE, withoutIt)
+
+    // Assert
+    expect(broken).toEqual([{ rule: 'literal', detail: 'pg_stat_statements' }])
   })
 })

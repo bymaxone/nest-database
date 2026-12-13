@@ -48,13 +48,16 @@ const FIXTURE_COMPLETION = { file: 'postgres/sql/complete.ts', name: 'completeSc
 
 describe('check-sql-static', () => {
   /**
-   * The audited completion is empty until one exists.
+   * The audited completion is the one function of the slow-operation statements.
    *
-   * With no completion named, form (b) accepts nothing.
+   * It is named by its file and its exported name, and frozen so nothing adds a second one.
    */
-  it('names no audited completion yet', () => {
+  it('names the audited completion of the slow-operation statements', () => {
     // Arrange / Act / Assert
-    expect(AUDITED_COMPLETION).toEqual({ file: null, name: null })
+    expect(AUDITED_COMPLETION).toEqual({
+      file: 'postgres/sql/slow-operations.sql.ts',
+      name: 'completeWithSchema'
+    })
     expect(Object.isFrozen(AUDITED_COMPLETION)).toBe(true)
   })
 
@@ -220,8 +223,8 @@ describe('check-sql-static', () => {
       expect(violations).toEqual(expected)
     })
 
-    /** While the completion is empty, a call of the function is just another call: it fails. */
-    it('accepts nothing as the completion while none is named', () => {
+    /** A function that is not the audited one is just another call: it fails. */
+    it('accepts no completion other than the audited one', () => {
       // Arrange / Act
       const violations = scanSqlStatic(join(FIXTURES, 'completion'))
 

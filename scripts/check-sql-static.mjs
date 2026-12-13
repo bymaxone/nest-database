@@ -43,10 +43,14 @@ import {
 
 /**
  * The one audited completion: the function that completes a constant statement at run time, named
- * by the file that declares it (relative to `src/`, posix) and by its exported name. Empty while no
- * such function exists: form (b) then accepts nothing.
+ * by the file that declares it (relative to `src/`, posix) and by its exported name. It completes
+ * the `{schema}` placeholder of the `pg_stat_statements` statements with the schema the server's
+ * catalog names, and is the only place where statement text is completed at run time.
  */
-export const AUDITED_COMPLETION = Object.freeze({ file: null, name: null })
+export const AUDITED_COMPLETION = Object.freeze({
+  file: 'postgres/sql/slow-operations.sql.ts',
+  name: 'completeWithSchema'
+})
 
 /**
  * Compiler options for the resolution of identifiers and of the types of computed keys. The
