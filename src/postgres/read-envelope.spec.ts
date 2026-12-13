@@ -396,6 +396,26 @@ describe('runInReadEnvelope', () => {
       expect(double.board.releases).toEqual([])
     })
 
+    it('turns a refusal of the role at connect time into admin_read_failed', async () => {
+      // Scenario: a role without CONNECT is refused with SQLSTATE 42501 while connecting. The reads
+      // map that SQLSTATE to not_available when a statement raises it, so the executor must not
+      // hand it over as it is: no read ran, and the failure is an admin read failure with the
+      // driver error on `cause` and nothing of it in `details`.
+      const { double, pool } = harness()
+      const failure = stateError('42501')
+      double.queueConnect({ kind: 'error', error: failure })
+
+      const outcome = await settle(runInReadEnvelope(pool, contextOf(), probe(1)))
+
+      const rejection = (outcome as { rejection: unknown }).rejection
+      expect(rejection).toBeInstanceOf(DatabaseException)
+      expect((rejection as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+      expect((rejection as DatabaseException).cause).toBe(failure)
+      expect((rejection as DatabaseException).details).toBeNull()
+      expect(double.board.statements).toEqual([])
+      expect(double.board.releases).toEqual([])
+    })
+
     it('rejects before taking a connection when the signal is already aborted', async () => {
       // Scenario: the caller stopped waiting before the read began; nothing is sent and no
       // connection is taken.

@@ -45,6 +45,9 @@ const QUERY_CANCELED = '57014'
 /** SQLSTATE `lock_not_available`: the envelope's `lock_timeout` expired. */
 const LOCK_NOT_AVAILABLE = '55P03'
 
+/** SQLSTATE `insufficient_privilege`: on a connection attempt, the role holds no `CONNECT`. */
+const INSUFFICIENT_PRIVILEGE = '42501'
+
 /** What the statements of one read produced: its value, or its failure after the rollback. */
 type Exchange<T> =
   | { readonly isFailed: false; readonly value: T }
@@ -132,6 +135,26 @@ function translateServerLimit(error: unknown): unknown {
 }
 
 /**
+ * Keeps a refused connection apart from a refused statement.
+ *
+ * A role without `CONNECT` on the database is refused when it connects, with the SQLSTATE that a
+ * statement the role may not run is refused with. The reads turn that SQLSTATE into
+ * `not_available`, which is right for a statement and wrong here: a role that cannot connect has
+ * no read to be unavailable, so its failure is an admin read failure.
+ *
+ * @param error - What the pool's `connect` rejected with.
+ * @returns `database.admin_read_failed` with the driver error on `cause` for SQLSTATE `42501`; the
+ * error itself otherwise, so the service can classify it.
+ */
+function connectFailure(error: unknown): unknown {
+  return sqlStateOf(error) === INSUFFICIENT_PRIVILEGE
+    ? new DatabaseException(DATABASE_ERROR_CODES.ADMIN_READ_FAILED, undefined, undefined, {
+        cause: error
+      })
+    : error
+}
+
+/**
  * Takes one connection of the admin pool, bounded by the read's time and the caller's abort.
  *
  * A connection that arrives after the wait ended is released at once and never kept.
@@ -141,10 +164,13 @@ function translateServerLimit(error: unknown): unknown {
  * @param abort - The caller's abort.
  * @returns The connection.
  * @throws DatabaseException `database.admin_busy` when none became free in time; the abort's
- * reason when the caller aborted; the driver's error when the pool failed.
+ * reason when the caller aborted; `database.admin_read_failed` when the server refused the role
+ * (SQLSTATE `42501`); the driver's error when the pool failed otherwise.
  */
 async function acquire(pool: Pool, timeoutMs: number, abort: Interrupter): Promise<PoolClient> {
-  const connecting = pool.connect()
+  const connecting = pool.connect().catch((error: unknown): never => {
+    throw connectFailure(error)
+  })
   const acquired = await waitFor(
     connecting,
     afterDelay(timeoutMs, () => new DatabaseException(DATABASE_ERROR_CODES.ADMIN_BUSY)),
