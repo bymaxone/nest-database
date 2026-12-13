@@ -3,3 +3,4 @@ coverage
 reports
 .stryker-tmp
 pnpm-lock.yaml
+etc/api

@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 | ---- | ----------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 18.1 | Write the README                                                        | ✅ Done | P0       | L    | 17.4       |
 | 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | ✅ Done | P0       | M    | 18.1       |
-| 18.3 | Build the API-surface gate and commit its baseline                      | 📋 ToDo | P0       | M    | 18.2       |
+| 18.3 | Build the API-surface gate and commit its baseline                      | ✅ Done | P0       | M    | 18.2       |
 | 18.4 | Write the dogfood smoke test and set the final size budgets             | 📋 ToDo | P0       | M    | 18.3       |
 | 18.5 | Add the release workflow and audit §26                                  | 📋 ToDo | P0       | M    | 18.4       |
 
@@ -329,7 +329,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.3 — Build the API-surface gate and commit its baseline
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.2
@@ -344,12 +344,12 @@ first reports as the baseline (roadmap G11).
 
 #### Acceptance criteria
 
-- [ ] `pnpm check:api` produces one API report per subpath from the built declarations and
+- [x] `pnpm check:api` produces one API report per subpath from the built declarations and
       compares it with the committed baseline under `etc/api/`.
-- [ ] A difference fails the gate unless the topmost entry of `CHANGELOG.md` has an
+- [x] A difference fails the gate unless the topmost entry of `CHANGELOG.md` has an
       `### Apply to a consumer` section; the failure names the subpath and prints the diff.
-- [ ] `pnpm api:update` regenerates the baseline; the baseline for `0.1.0` is committed (G11).
-- [ ] `check:api` is appended to `pnpm verify` after `build`, and the gate's script has a test with
+- [x] `pnpm api:update` regenerates the baseline; the baseline for `0.1.0` is committed (G11).
+- [x] `check:api` is appended to `pnpm verify` after `build`, and the gate's script has a test with
       a planted declaration change, with and without the CHANGELOG note.
 
 #### Files to create / modify
@@ -741,5 +741,7 @@ Completion Protocol (after the agent reports done):
 - 18.1 ✅ 2026-12-13 — README rewritten for the release (every option, code, metric, remedy and withholding reason, the PgBouncer and partitioned-table findings, the limitations) with a completeness test
 
 - 18.2 ✅ 2026-12-13 — CHANGELOG 0.1.0 entry with Apply to a consumer, SECURITY, CONTRIBUTING, AGENTS and CLAUDE aligned with the library as built
+
+- 18.3 ✅ 2026-12-13 — API-surface gate over the six built declarations with the CHANGELOG-note rule, its tests and the committed baseline
 
 <!-- entries will be added as tasks complete -->
