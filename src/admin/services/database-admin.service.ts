@@ -24,14 +24,21 @@ import {
   resolveConnectionName,
   readCommonParams,
   readLimit,
+  readMinCalls,
   readSortBy
 } from '../config/validate-read-params'
 import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
+import { finishSlowOperation } from './finish-slow-operations'
 import { readLiveConfig } from './read-live-config'
 
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
-import type { DatasetListParams, SessionsParams, StoreSizeParams } from '../types'
+import type {
+  DatasetListParams,
+  SessionsParams,
+  SlowOperationListParams,
+  StoreSizeParams
+} from '../types'
 import type {
   BymaxDatabaseModuleOptions,
   DatabaseCapabilities,
@@ -46,7 +53,9 @@ import type {
   DatasetListResult,
   DatasetSortKey,
   DatasetStats,
-  SessionsByState
+  SessionsByState,
+  SlowOperationListResult,
+  SlowOperationSortKey
 } from '@bymax-one/nest-database/shared'
 
 /** The sort key `listDatasets` uses when the caller names none. */
@@ -54,6 +63,12 @@ const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
+
+/** The sort key `listSlowOperations` uses when the caller names none. */
+const DEFAULT_SLOW_OPERATION_SORT: SlowOperationSortKey = 'total_time'
+
+/** The members `listSlowOperations` accepts besides the common ones. */
+const SLOW_OPERATION_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy', 'minCalls'])
 
 /**
  * Copies the declared members of a dataset, so that a member the adapter added never reaches the
@@ -221,6 +236,76 @@ export class DatabaseAdminService {
           limit,
           isTruncated: isTruncated || raw.isScanTruncated,
           sortBy
+        }
+      }
+    })
+  }
+
+  /**
+   * Ranks the slowest operations of the store a connection addresses.
+   *
+   * The adapter returns capped text that it established carries no constant. The service then cuts
+   * every text at `statementTextMaxLength` again, whatever the adapter returned, without splitting a
+   * surrogate pair, and withholds a text that matches a sensitive pattern, in any letter case, with
+   * `textWithheldReason: 'sensitive_pattern'`. A withheld operation keeps every figure; a text the
+   * adapter withheld is never restored. No pattern is sent to the server.
+   *
+   * @param params - `connection`, `signal`, `shouldBypassCache`, `limit` (an integer from 1 to
+   *   `maxLimit`, default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
+   *   default `'total_time'`) and `minCalls` (an integer from 1 to 1000000, default
+   *   `minCallsDefault`).
+   * @returns The envelope: at most `limit` operations, the parameters applied, the name of the
+   *   source, when it started counting, how many shapes it evicted and whether it hid operations
+   *   from the admin account (`hasHiddenOperations`, as the adapter reported it).
+   * @throws DatabaseException `database.invalid_query` for an unknown member, a value of the wrong
+   *   type or a `sortBy` the engine does not support; `database.limit_exceeded` for a `limit` above
+   *   `maxLimit`; `database.connection_not_found` for an unknown connection; the rejections of a
+   *   failed read, as `getStoreSize`.
+   */
+  async listSlowOperations(
+    params?: SlowOperationListParams
+  ): Promise<AdminReadEnvelope<SlowOperationListResult>> {
+    const { connection, signal, shouldBypassCache, given } = this.#commonParams(
+      params,
+      SLOW_OPERATION_KEYS
+    )
+    const { defaultLimit, maxLimit, minCallsDefault, statementTextMaxLength, sensitivePatterns } =
+      this.#options
+    const limit = readLimit(given.limit, defaultLimit, maxLimit)
+    const { commonReads, slowOperations } = this.#capabilitiesOf(connection)
+    const isSupported = commonReads.slow_operations
+    // An engine that cannot answer has no sort keys to check: the answer is `not_supported`.
+    const sortBy = isSupported
+      ? readSortBy(given.sortBy, slowOperations.sortKeys, DEFAULT_SLOW_OPERATION_SORT)
+      : DEFAULT_SLOW_OPERATION_SORT
+    const minCalls = readMinCalls(given.minCalls, minCallsDefault)
+    return this.#runner.run({
+      connection,
+      read: 'slow_operations',
+      isSupported,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'slow_operations', limit, sortBy, minCalls],
+      execute: (reader, context) =>
+        reader.readSlowOperations(
+          { limit, sortBy, minCalls, textMaxLength: statementTextMaxLength },
+          context
+        ),
+      // Built member by member: the operations pass the text rules and a member the adapter added
+      // never reaches the caller.
+      finish: (raw) => {
+        const { items, isTruncated } = truncateRows(raw.items, limit)
+        const rules = { maxLength: statementTextMaxLength, patterns: sensitivePatterns }
+        return {
+          items: items.map((item) => finishSlowOperation(item, rules)),
+          limit,
+          isTruncated,
+          sortBy,
+          minCalls,
+          source: slowOperations.source,
+          since: raw.since,
+          evictions: raw.evictions,
+          hasHiddenOperations: raw.hasHiddenOperations
         }
       }
     })

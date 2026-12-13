@@ -72,6 +72,29 @@ describe('DatabaseAdminService: cache keys', () => {
     await moduleRef.close()
   })
 
+  /** The slow-operation read is keyed by the limit, the key and `minCalls` applied. */
+  it('keys listSlowOperations by connection, read, limit, sort key and minCalls', async () => {
+    // Arrange
+    const run = jest.spyOn(AdminReadRunner.prototype, 'run')
+    const { admin, moduleRef } = await rig()
+
+    // Act
+    await admin.listSlowOperations()
+    await admin.listSlowOperations({
+      connection: 'replica',
+      limit: 3,
+      sortBy: 'calls',
+      minCalls: 9
+    })
+
+    // Assert
+    expect(keysOf(run)).toStrictEqual([
+      ['default', 'slow_operations', 20, 'total_time', 1],
+      ['replica', 'slow_operations', 3, 'calls', 9]
+    ])
+    await moduleRef.close()
+  })
+
   /** The session read is keyed by its connection and its read. */
   it('keys getSessionsByState by connection and read', async () => {
     // Arrange

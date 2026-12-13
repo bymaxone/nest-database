@@ -1,6 +1,6 @@
 # Phase 8 — admin-text-rules-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P8
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 | ID  | Task                                                            | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | ✅ Done | P0       | M    | 7.6        |
-| 8.2 | Implement `listSlowOperations`                                  | 📋 ToDo | P0       | M    | 8.1        |
+| 8.2 | Implement `listSlowOperations`                                  | ✅ Done | P0       | M    | 8.1        |
 | 8.3 | Implement engine section keys and section reads                 | 📋 ToDo | P0       | M    | 8.2        |
 | 8.4 | Complete the `./admin` entry and its type tests                 | 📋 ToDo | P1       | S    | 8.3        |
 
@@ -180,7 +180,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.2 — Implement `listSlowOperations`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 8.1
@@ -194,27 +194,27 @@ withholding, in the rule order of §13.4.
 
 #### Acceptance criteria
 
-- [ ] `limit` (default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
+- [x] `limit` (default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
       default `'total_time'`) and `minCalls` (1 to 1000000, default `minCallsDefault`) are validated
       as §10.3 states; an unknown property is refused (AC-28).
-- [ ] Every parameter rule of §10.3 holds on `listSlowOperations` (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 holds on `listSlowOperations` (`connection`, `signal`,
       `shouldBypassCache`, `limit`, `sortBy`, `minCalls`), and so does every case of §14.10 that
       needs no server: each `limit` refusal and `limit_exceeded`, an unknown `sortBy`, an extra
       property, `shouldBypassCache: 'true'`, and a `signal` already aborted or aborting mid-read
       (AC-28).
-- [ ] The reader receives exactly `limit`, `sortBy`, `minCalls` and
+- [x] The reader receives exactly `limit`, `sortBy`, `minCalls` and
       `textMaxLength: statementTextMaxLength`, and the read context; no argument contains a
       sensitive pattern (AC-39).
-- [ ] No returned text is longer than `statementTextMaxLength`, even when the adapter returned a
+- [x] No returned text is longer than `statementTextMaxLength`, even when the adapter returned a
       longer one; a surrogate pair is never split; `isTextTruncated` is set when the service cut
       (AC-36).
-- [ ] A text matching a built-in or an additional pattern, in any letter case, is returned as
+- [x] A text matching a built-in or an additional pattern, in any letter case, is returned as
       `text: null`, `isTextTruncated: false`, `textWithheldReason: 'sensitive_pattern'`, with every
       figure kept (AC-37).
-- [ ] A text the adapter withheld keeps `null` and the adapter's reason; the service never restores
+- [x] A text the adapter withheld keeps `null` and the adapter's reason; the service never restores
       one; every row with `text: null` has a reason from the closed set and every row with a text has
       `textWithheldReason: null`.
-- [ ] The result holds `items`, `limit`, `isTruncated`, `sortBy`, `minCalls`, `source`, `since`,
+- [x] The result holds `items`, `limit`, `isTruncated`, `sortBy`, `minCalls`, `source`, `since`,
       `evictions` and `hasHiddenOperations`, with `source` from `capabilities.slowOperations.source`
       and `hasHiddenOperations` as the adapter reported it; `not_available` keeps its reason and remedy,
       `insufficient_privilege` with `postgres.grant_pg_monitor` included; `not_supported` when
@@ -638,5 +638,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 8.1 ✅ 2026-12-12 — added capText (UTF-16 cap, surrogate-safe, G2) and matchesSensitivePattern (literal, lower-cased substring)
+
+- 8.2 ✅ 2026-12-12 — added listSlowOperations: validation, text cap again, sensitive-pattern withholding, member-by-member rows and result
 
 <!-- entries will be added as tasks complete -->
