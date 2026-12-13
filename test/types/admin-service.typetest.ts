@@ -64,7 +64,10 @@ export type ReturnTypeChecks = [
   Expect<Equal<Returned<'resolveEngineSection'>, EngineSectionKey<unknown>>>
 ]
 
-/** The service has these public methods and no other. */
+/**
+ * The service has these public methods and no other: the reads and `onApplicationShutdown`, the
+ * lifecycle hook that empties the result cache.
+ */
 export type MethodSetChecks = [
   Expect<
     Equal<
@@ -79,6 +82,7 @@ export type MethodSetChecks = [
       | 'listSlowOperations'
       | 'getEngineSection'
       | 'resolveEngineSection'
+      | 'onApplicationShutdown'
     >
   >
 ]

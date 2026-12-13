@@ -12,29 +12,29 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 9 / 19 phases done (47%) · **Tasks done**: 44 / 86
+**Overall progress**: 🔄 9 / 19 phases done (47%) · **Tasks done**: 45 / 86
 
-| ID  | Phase file                                                                                                                             | Status         | Progress | Size |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- |
-| P0  | [phase-00-scaffold-and-gates.md](./phase-00-scaffold-and-gates.md)                                                                     | ✅ Done        | 6/6      | L    |
-| P1  | [phase-01-shared-types-and-constants.md](./phase-01-shared-types-and-constants.md)                                                     | ✅ Done        | 4/4      | S    |
-| P2  | [phase-02-core-contract-errors-and-fake-adapter.md](./phase-02-core-contract-errors-and-fake-adapter.md)                               | ✅ Done        | 6/6      | L    |
-| P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | ✅ Done        | 4/4      | M    |
-| P4  | [phase-04-database-service-and-module.md](./phase-04-database-service-and-module.md)                                                   | ✅ Done        | 4/4      | L    |
-| P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | ✅ Done        | 3/3      | M    |
-| P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | ✅ Done        | 5/5      | L    |
-| P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | ✅ Done        | 6/6      | L    |
-| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | ✅ Done        | 4/4      | M    |
-| P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | 🔄 In Progress | 2/3      | M    |
-| P10 | [phase-10-observability.md](./phase-10-observability.md)                                                                               | 📋 ToDo        | 0/5      | M    |
-| P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 📋 ToDo        | 0/4      | L    |
-| P12 | [phase-12-postgres-reader-common-reads.md](./phase-12-postgres-reader-common-reads.md)                                                 | 📋 ToDo        | 0/4      | L    |
-| P13 | [phase-13-postgres-constant-check-slow-operations-and-sections.md](./phase-13-postgres-constant-check-slow-operations-and-sections.md) | 📋 ToDo        | 0/4      | L    |
-| P14 | [phase-14-postgres-adapter-and-providers.md](./phase-14-postgres-adapter-and-providers.md)                                             | 📋 ToDo        | 0/4      | M    |
-| P15 | [phase-15-e2e-postgres-conformance-and-core.md](./phase-15-e2e-postgres-conformance-and-core.md)                                       | 📋 ToDo        | 0/5      | L    |
-| P16 | [phase-16-e2e-admin-reads.md](./phase-16-e2e-admin-reads.md)                                                                           | 📋 ToDo        | 0/6      | L    |
-| P17 | [phase-17-security-hardening.md](./phase-17-security-hardening.md)                                                                     | 📋 ToDo        | 0/4      | M    |
-| P18 | [phase-18-docs-and-release.md](./phase-18-docs-and-release.md)                                                                         | 📋 ToDo        | 0/5      | M    |
+| ID  | Phase file                                                                                                                             | Status    | Progress | Size |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- |
+| P0  | [phase-00-scaffold-and-gates.md](./phase-00-scaffold-and-gates.md)                                                                     | ✅ Done   | 6/6      | L    |
+| P1  | [phase-01-shared-types-and-constants.md](./phase-01-shared-types-and-constants.md)                                                     | ✅ Done   | 4/4      | S    |
+| P2  | [phase-02-core-contract-errors-and-fake-adapter.md](./phase-02-core-contract-errors-and-fake-adapter.md)                               | ✅ Done   | 6/6      | L    |
+| P3  | [phase-03-core-registry-lifecycle-and-tally.md](./phase-03-core-registry-lifecycle-and-tally.md)                                       | ✅ Done   | 4/4      | M    |
+| P4  | [phase-04-database-service-and-module.md](./phase-04-database-service-and-module.md)                                                   | ✅ Done   | 4/4      | L    |
+| P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | ✅ Done   | 3/3      | M    |
+| P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | ✅ Done   | 5/5      | L    |
+| P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | ✅ Done   | 6/6      | L    |
+| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | ✅ Done   | 4/4      | M    |
+| P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | 👀 Review | 3/3      | M    |
+| P10 | [phase-10-observability.md](./phase-10-observability.md)                                                                               | 📋 ToDo   | 0/5      | M    |
+| P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 📋 ToDo   | 0/4      | L    |
+| P12 | [phase-12-postgres-reader-common-reads.md](./phase-12-postgres-reader-common-reads.md)                                                 | 📋 ToDo   | 0/4      | L    |
+| P13 | [phase-13-postgres-constant-check-slow-operations-and-sections.md](./phase-13-postgres-constant-check-slow-operations-and-sections.md) | 📋 ToDo   | 0/4      | L    |
+| P14 | [phase-14-postgres-adapter-and-providers.md](./phase-14-postgres-adapter-and-providers.md)                                             | 📋 ToDo   | 0/4      | M    |
+| P15 | [phase-15-e2e-postgres-conformance-and-core.md](./phase-15-e2e-postgres-conformance-and-core.md)                                       | 📋 ToDo   | 0/5      | L    |
+| P16 | [phase-16-e2e-admin-reads.md](./phase-16-e2e-admin-reads.md)                                                                           | 📋 ToDo   | 0/6      | L    |
+| P17 | [phase-17-security-hardening.md](./phase-17-security-hardening.md)                                                                     | 📋 ToDo   | 0/4      | M    |
+| P18 | [phase-18-docs-and-release.md](./phase-18-docs-and-release.md)                                                                         | 📋 ToDo   | 0/5      | M    |
 
 ---
 
@@ -197,7 +197,7 @@ Tasks absent from the register own tooling, tests or proofs, not a public name. 
   PROJECT, CURRENT PHASE, PRECONDITIONS, REQUIRED READING, TASK, DELIVERABLES, Constraints,
   Verification and Completion Protocol.
 - **References**: every task cites the specification sections it implements as `§N.M`; readings
-  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P4, P7 and P9 also carry phase-local readings `R4-a`, `R7-a` to `R7-f` and `R9-a`).
+  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P4, P7 and P9 also carry phase-local readings `R4-a`, `R7-a` to `R7-f`, `R9-a` and `R9-b`).
 - **Gates**: `pnpm verify` is the aggregate every task runs; it grows as phases add gates
   (P0 defines it; P11 adds the statement gates; P17 adds the public-surface gate, and runs the
   threat matrix as a CI step outside `pnpm verify`; P18 adds the API-surface gate and the smoke

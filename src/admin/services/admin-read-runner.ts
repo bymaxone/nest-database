@@ -2,15 +2,22 @@
  * The pipeline every admin server read passes through.
  *
  * Layer: service support. `AdminReadRunner.run` is the single point where a read gets its deadline,
- * calls the reader, is translated and counted, so that the read methods of the service are thin
- * calls into it and a result cache has one place to be inserted. It holds no counter and imports no
- * metrics client: every read ends in exactly one `DatabaseService.recordAdminRead` call.
+ * calls the reader, is translated, reused and counted, so that the read methods of the service are
+ * thin calls into it and the result cache has one place. The runner owns the cache and the reads in
+ * flight: a finished result is kept for `cacheTtlMs` and an identical read in that time is answered
+ * from it. It holds no counter and imports no metrics client: every call ends in exactly one
+ * `DatabaseService.recordAdminRead` call.
  */
+import { MAX_ADMIN_CACHE_ENTRIES } from '../bymax-database-admin.constants'
+import { AdminReadCache } from '../cache/admin-read-cache'
+import { adminReadKey } from '../cache/admin-read-key'
+import { cachedRead, isAbortOf } from '../cache/cached-read'
+import { InFlightReads } from '../cache/in-flight-reads'
 import { createReadDeadline } from '../utils/deadline'
 import { toReadOutcome, translateAdminError } from './translate-admin-error'
 
+import type { CachedReadEnd, SharedRead } from '../cache/cached-read'
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
-import type { ReadDeadline } from '../utils/deadline'
 import type {
   AdminReadOutcome,
   DatabaseAdminReadName,
@@ -30,7 +37,7 @@ export type AdminReadHost = Pick<
 /** The options the runner reads. */
 export type AdminReadRunnerOptions = Pick<
   ResolvedDatabaseAdminOptions,
-  'readTimeoutMs' | 'deadlineGraceMs'
+  'readTimeoutMs' | 'deadlineGraceMs' | 'cacheTtlMs'
 >
 
 /** One read, described for the runner. */
@@ -106,28 +113,77 @@ function toEnvelope<TRaw, TResult>(
   }
 }
 
+/**
+ * Tells whether a finished envelope may be stored: `ok` and `not_available` are facts about the
+ * server; `not_supported` is answered from the capabilities and never reaches a server.
+ *
+ * @param envelope - The finished envelope.
+ * @returns `true` for `ok` and `not_available`.
+ */
+function isStorableEnvelope(envelope: AdminReadEnvelope<unknown>): boolean {
+  return envelope.status === 'ok' || envelope.status === 'not_available'
+}
+
 /** Runs the reads of one admin service. */
 export class AdminReadRunner {
   readonly #host: AdminReadHost
   readonly #options: AdminReadRunnerOptions
+  readonly #cache: AdminReadCache<unknown>
+  readonly #inFlight = new InFlightReads<SharedRead<unknown>>()
+  #isClosed = false
 
   /**
-   * Builds the runner.
+   * Builds the runner and its cache.
    *
    * @param host - The core service that holds the adapters and the tally.
-   * @param options - The resolved options the runner reads: the server and the client time limits.
+   * @param options - The resolved options the runner reads: the server and the client time limits
+   *   and the lifetime of a cached result.
    */
   constructor(host: AdminReadHost, options: AdminReadRunnerOptions) {
     this.#host = host
     this.#options = options
+    this.#cache = new AdminReadCache({
+      ttlMs: options.cacheTtlMs,
+      maxEntries: MAX_ADMIN_CACHE_ENTRIES,
+      now: (): number => Date.now()
+    })
+  }
+
+  /**
+   * The store of finished results, for every read of the service together. Internal: the service
+   * keeps the live members of `describeConfig` in it as one entry.
+   */
+  get cache(): AdminReadCache<unknown> {
+    return this.#cache
+  }
+
+  /** The reads in flight, for every read of the service together. Internal, as `cache`. */
+  get inFlight(): InFlightReads<SharedRead<unknown>> {
+    return this.#inFlight
+  }
+
+  /** Whether the runner was closed: once it was, nothing is stored. Internal, as `cache`. */
+  get isClosed(): boolean {
+    return this.#isClosed
+  }
+
+  /**
+   * Closes the runner at application shutdown: the cache is emptied and nothing is stored from now
+   * on, not even by a read that was in flight. Reads in flight are not cancelled: the adapter
+   * rejects them.
+   */
+  close(): void {
+    this.#isClosed = true
+    this.#cache.clear()
   }
 
   /**
    * Runs one read: the single point every server read passes through.
    *
    * @param request - The read.
-   * @returns The envelope of what the reader answered. A capability that is `false` resolves
-   *   `not_supported` with no reader call.
+   * @returns The envelope of what the reader answered, or of what an earlier call or one in flight
+   *   answered, with this call's own `isCached`. A capability that is `false` resolves
+   *   `not_supported` with no reader call. A result is shared and frozen at every depth.
    * @throws The caller's abort reason when its signal was aborted before or during the read;
    *   `database.read_timeout` at the client deadline; `database.unavailable` for an outage;
    *   `database.admin_read_failed` for anything else, with the original on `cause`; a
@@ -146,50 +202,91 @@ export class AdminReadRunner {
         status: 'not_supported'
       })
     }
+    if (request.cacheKey === null) {
+      return this.#runUncached(request)
+    }
+    const answer = await cachedRead<AdminReadEnvelope<TResult>>(
+      {
+        key: adminReadKey(request.cacheKey),
+        callerSignal: signal,
+        shouldBypassCache: request.shouldBypassCache,
+        isStorable: (envelope) => !this.#isClosed && isStorableEnvelope(envelope),
+        serverRead: (shared) => this.#serverRead(request, shared)
+      },
+      {
+        cache: this.#cache,
+        inFlight: this.#inFlight,
+        ttlMs: this.#options.cacheTtlMs,
+        record: (isCached, end) => {
+          this.#host.recordAdminRead({
+            connection,
+            read,
+            outcome: this.#outcomeOf(end),
+            isCached
+          })
+        }
+      }
+    )
+    return { ...answer.result, isCached: answer.isCached }
+  }
+
+  /**
+   * Runs a read whose caller caches it as part of a larger result: it is never looked up, joined
+   * or stored here.
+   *
+   * @param request - The read.
+   * @returns The envelope, counted once with `isCached: false`.
+   */
+  async #runUncached<TRaw, TResult>(
+    request: AdminReadRequest<TRaw, TResult>
+  ): Promise<AdminReadEnvelope<TResult>> {
+    const { connection, read, signal } = request
+    let finished: SharedRead<AdminReadEnvelope<TResult>>
+    try {
+      finished = await this.#serverRead(request, signal)
+    } catch (error) {
+      throw this.#fail(connection, read, error, toReadOutcome(error, isAbortOf(signal, error)))
+    }
+    return this.#answer(connection, read, finished.result)
+  }
+
+  /**
+   * Calls the reader under its own deadline and builds the finished envelope.
+   *
+   * @param request - The read.
+   * @param signal - What aborts the read: the caller's signal, or the signal of a shared read.
+   * @returns The envelope, with when it was read and how long the read took.
+   * @throws What the read rejects with, translated.
+   */
+  async #serverRead<TRaw, TResult>(
+    request: AdminReadRequest<TRaw, TResult>,
+    signal: AbortSignal | undefined
+  ): Promise<SharedRead<AdminReadEnvelope<TResult>>> {
+    const { connection } = request
     const deadline = createReadDeadline({
       timeoutMs: this.#options.readTimeoutMs,
       graceMs: this.#options.deadlineGraceMs,
       callerSignal: signal,
       connection
     })
-    let envelope: AdminReadEnvelope<TResult>
     try {
-      envelope = await this.#execute(request, deadline)
+      const reader = this.#host.adapter(connection).admin()
+      const startedAt = performance.now()
+      const outcome = await deadline.race(
+        request.execute(reader, { timeoutMs: this.#options.readTimeoutMs, signal: deadline.signal })
+      )
+      const durationMs = performance.now() - startedAt
+      const readAtMs = Date.now()
+      return {
+        result: toEnvelope(this.#base(connection, durationMs, readAtMs), outcome, request.finish),
+        readAtMs,
+        durationMs
+      }
     } catch (error) {
-      const translated = translateAdminError(error, {
-        connection,
-        deadline,
-        databaseService: this.#host
-      })
-      const outcome = toReadOutcome(translated, deadline.isCallerAbort())
-      throw this.#fail(connection, read, translated, outcome)
+      throw translateAdminError(error, { connection, deadline, databaseService: this.#host })
     } finally {
       deadline.dispose()
     }
-    return this.#answer(connection, read, envelope)
-  }
-
-  /**
-   * Calls the reader and builds the envelope.
-   *
-   * @param request - The read.
-   * @param deadline - The deadline of the read.
-   * @returns The envelope.
-   */
-  async #execute<TRaw, TResult>(
-    request: AdminReadRequest<TRaw, TResult>,
-    deadline: ReadDeadline
-  ): Promise<AdminReadEnvelope<TResult>> {
-    const reader = this.#host.adapter(request.connection).admin()
-    const startedAt = performance.now()
-    const outcome = await deadline.race(
-      request.execute(reader, { timeoutMs: this.#options.readTimeoutMs, signal: deadline.signal })
-    )
-    return toEnvelope(
-      this.#base(request.connection, performance.now() - startedAt),
-      outcome,
-      request.finish
-    )
   }
 
   /**
@@ -197,16 +294,27 @@ export class AdminReadRunner {
    *
    * @param connection - The registered connection name.
    * @param durationMs - How long the read took.
+   * @param readAtMs - When the read finished, in milliseconds since the epoch.
    * @returns The members, stamped with the time of the answer.
    */
-  #base(connection: string, durationMs: number): EnvelopeBase {
+  #base(connection: string, durationMs: number, readAtMs = Date.now()): EnvelopeBase {
     return {
       connection,
       engine: this.#host.engineOf(connection),
-      readAt: new Date().toISOString(),
+      readAt: new Date(readAtMs).toISOString(),
       durationMs,
       isCached: false
     }
+  }
+
+  /**
+   * Maps how a call ended to the outcome it is counted under.
+   *
+   * @param end - How the call ended.
+   * @returns The status of the envelope, or the outcome of the rejection.
+   */
+  #outcomeOf(end: CachedReadEnd<AdminReadEnvelope<unknown>>): DatabaseAdminReadOutcome {
+    return end.isRejected ? toReadOutcome(end.error, end.isAbort) : end.result.status
   }
 
   /**

@@ -182,7 +182,7 @@ grep -rnE '//.*\b([Pp]hase|[Tt]ask) ?[0-9]|\*.*\b([Pp]hase|[Tt]ask) ?[0-9]' src 
 
 - The specification (`docs/technical_specification.md`) is never edited by the chain. A
   contradiction met during implementation is resolved by the roadmap's readings (G1–G60 and the
-  phase-local R4-a, R7-a to R7-f and R9-a); a new one is recorded in the phase's pull request and in the
+  phase-local R4-a, R7-a to R7-f, R9-a and R9-b); a new one is recorded in the phase's pull request and in the
   roadmap's readings table, and raised to the owner, never fixed in the specification.
 - Every database or driver fact used in code is taken from the official documentation or the
   driver's source for the version it applies to, and cited in the pull request description. Facts

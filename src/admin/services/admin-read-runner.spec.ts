@@ -13,6 +13,7 @@ import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-databas
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import { compileCore, rejectionOf } from '../../../test/support/admin-helpers'
+import { MAX_ADMIN_CACHE_ENTRIES } from '../bymax-database-admin.constants'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
 
 import type { AdminReadRequest } from './admin-read-runner'
@@ -49,16 +50,21 @@ interface Rig {
  * Builds a runner on one fake adapter.
  *
  * @param options - How the adapter is scripted.
+ * @param cacheTtlMs - The lifetime of a cached result; `0` keeps every read apart.
  * @returns The runner and what it runs on.
  */
-async function build(options: FakeAdapterOptions = {}): Promise<Rig> {
+async function build(options: FakeAdapterOptions = {}, cacheTtlMs = 0): Promise<Rig> {
   const adapter = createFakeAdapter({
     classifyError: (error) => (error instanceof ScriptedOutage ? 'unreachable' : null),
     ...options
   })
   const { moduleRef, databaseService } = await compileCore([{ adapter }])
   const recorded = jest.spyOn(databaseService, 'recordAdminRead')
-  const runner = new AdminReadRunner(databaseService, { readTimeoutMs: 100, deadlineGraceMs: 50 })
+  const runner = new AdminReadRunner(databaseService, {
+    readTimeoutMs: 100,
+    deadlineGraceMs: 50,
+    cacheTtlMs
+  })
   return { runner, databaseService, adapter, moduleRef, recorded }
 }
 
@@ -764,5 +770,273 @@ describe('truncateRows', () => {
 
     // Assert
     expect(rows).toStrictEqual([1, 2, 3, 4])
+  })
+})
+
+describe('AdminReadRunner: the result cache', () => {
+  /** The runner keeps the finished envelope and hands each caller an envelope of its own. */
+  it('answers an identical read from the cache with its own isCached', async () => {
+    // Arrange
+    const storeSize = jest.fn(resolves({ status: 'ok', data: SIZE }))
+    const { runner, recorded, moduleRef } = await build({ reads: { storeSize } }, 5000)
+    const first = await runner.run(request())
+    recorded.mockClear()
+
+    // Act
+    const second = await runner.run(request())
+
+    // Assert
+    expect(storeSize).toHaveBeenCalledTimes(1)
+    expect(first.isCached).toBe(false)
+    expect(second.isCached).toBe(true)
+    expect({ ...second, isCached: false }).toStrictEqual(first)
+    expect(second).not.toBe(first)
+    expect(recorded.mock.calls).toStrictEqual([
+      [{ connection: 'default', read: 'store_size', outcome: 'ok', isCached: true }]
+    ])
+    await moduleRef.close()
+  })
+
+  /** A run whose key is `null` is never looked up, joined or stored: the caller caches it. */
+  it('never looks up, joins or stores a run whose cacheKey is null', async () => {
+    // Arrange
+    const storeSize = jest.fn(resolves({ status: 'ok', data: SIZE }))
+    const { runner, recorded, moduleRef } = await build({ reads: { storeSize } }, 5000)
+
+    // Act
+    const [first, second] = await Promise.all([
+      runner.run(request({ cacheKey: null })),
+      runner.run(request({ cacheKey: null }))
+    ])
+    const third = await runner.run(request({ cacheKey: null }))
+
+    // Assert
+    expect(storeSize).toHaveBeenCalledTimes(3)
+    expect([first, second, third].map((envelope) => envelope.isCached)).toStrictEqual([
+      false,
+      false,
+      false
+    ])
+    expect(runner.cache.size).toBe(0)
+    expect(
+      recorded.mock.calls.map(([call]) => (call as { isCached: boolean }).isCached)
+    ).toStrictEqual([false, false, false])
+    await moduleRef.close()
+  })
+
+  /** A run with a `null` key counts a rejection under its outcome, once, as before. */
+  it.each([
+    ['an outage', (): Promise<never> => Promise.reject(new ScriptedOutage('down')), 'unavailable'],
+    ['a driver error', (): Promise<never> => Promise.reject(new Error(DRIVER_TEXT)), 'error']
+  ])('counts a run with a null key that fails with %s', async (_name, script, outcome) => {
+    // Arrange
+    const { runner, recorded, moduleRef } = await build({ reads: { storeSize: script } }, 5000)
+
+    // Act
+    const error = await rejectionOf(runner.run(request({ cacheKey: null })))
+
+    // Assert
+    expect(error).toBeInstanceOf(DatabaseException)
+    expect(recorded.mock.calls).toStrictEqual([[observation(outcome)]])
+    await moduleRef.close()
+  })
+
+  /** A run with a `null` key is counted as `error`, not as a timeout, when the caller aborts. */
+  it.each([
+    ['a plain reason', new Error('request closed')],
+    ['a read_timeout exception', new DatabaseException(DATABASE_ERROR_CODES.READ_TIMEOUT)]
+  ])('counts a caller abort with %s of a run with a null key as error', async (_name, reason) => {
+    // Arrange
+    const { runner, recorded, moduleRef } = await build({}, 5000)
+    const controller = new AbortController()
+    const pending = rejectionOf(
+      runner.run(
+        request({
+          cacheKey: null,
+          signal: controller.signal,
+          execute: () => new Promise<never>(() => undefined)
+        })
+      )
+    )
+
+    // Act
+    await Promise.resolve()
+    controller.abort(reason)
+
+    // Assert
+    expect(await pending).toBe(reason)
+    expect(recorded.mock.calls).toStrictEqual([[observation('error')]])
+    await moduleRef.close()
+  })
+
+  /** A run with a `null` key whose deadline passes is counted as a timeout. */
+  it('counts the deadline of a run with a null key as timeout', async () => {
+    // Arrange
+    jest.useFakeTimers()
+    const { runner, recorded, moduleRef } = await build({}, 5000)
+    const pending = rejectionOf(
+      runner.run(request({ cacheKey: null, execute: () => new Promise<never>(() => undefined) }))
+    )
+
+    // Act
+    await Promise.resolve()
+    jest.advanceTimersByTime(150)
+    const error = (await pending) as DatabaseException
+
+    // Assert
+    expect(error.code).toBe(DATABASE_ERROR_CODES.READ_TIMEOUT)
+    expect(recorded.mock.calls).toStrictEqual([[observation('timeout')]])
+    await moduleRef.close()
+  })
+
+  /** A shared read whose caller aborts is cancelled and counted as `error`, not as a timeout. */
+  it('cancels the reader and counts error when the only caller of a cached read aborts', async () => {
+    // Arrange
+    const { runner, recorded, moduleRef } = await build({}, 5000)
+    const controller = new AbortController()
+    const reason = new DatabaseException(DATABASE_ERROR_CODES.READ_TIMEOUT)
+    let signal: AbortSignal | undefined
+    const pending = rejectionOf(
+      runner.run(
+        request({
+          signal: controller.signal,
+          execute: (_reader, context) => {
+            signal = context.signal
+            return new Promise<never>(() => undefined)
+          }
+        })
+      )
+    )
+
+    // Act
+    await Promise.resolve()
+    controller.abort(reason)
+
+    // Assert
+    expect(await pending).toBe(reason)
+    expect(signal?.aborted).toBe(true)
+    expect(recorded.mock.calls).toStrictEqual([[observation('error')]])
+    expect(runner.cache.size).toBe(0)
+    await moduleRef.close()
+  })
+
+  /** A read that fails is never stored: the next identical read reaches the reader. */
+  it('stores nothing for a read that fails', async () => {
+    // Arrange
+    const storeSize = jest
+      .fn<Promise<AdminReadOutcome<StoreSize>>, []>()
+      .mockRejectedValueOnce(new Error(DRIVER_TEXT))
+      .mockResolvedValue({ status: 'ok', data: SIZE })
+    const { runner, moduleRef } = await build({ reads: { storeSize } }, 5000)
+
+    // Act
+    await rejectionOf(runner.run(request()))
+    const second = await runner.run(request())
+
+    // Assert
+    expect(storeSize).toHaveBeenCalledTimes(2)
+    expect(second.isCached).toBe(false)
+    expect(runner.cache.size).toBe(1)
+    await moduleRef.close()
+  })
+
+  /** A reader that says `not_supported` is not stored; `ok` and `not_available` are. */
+  it.each<[string, AdminReadOutcome<StoreSize>, number]>([
+    ['not_supported', { status: 'not_supported' }, 0],
+    ['ok', { status: 'ok', data: SIZE }, 1],
+    [
+      'not_available',
+      {
+        status: 'not_available',
+        reason: 'insufficient_privilege',
+        remedy: null
+      },
+      1
+    ]
+  ])('stores %s as %i entries', async (_status, outcome, size) => {
+    // Arrange
+    const { runner, moduleRef } = await build({ reads: { storeSize: resolves(outcome) } }, 5000)
+
+    // Act
+    await runner.run(request())
+
+    // Assert
+    expect(runner.cache.size).toBe(size)
+    await moduleRef.close()
+  })
+
+  /** A read whose capability is false answers from the capabilities and touches no cache. */
+  it('answers not_supported from the capabilities without storing it', async () => {
+    // Arrange
+    const { runner, moduleRef } = await build({}, 5000)
+
+    // Act
+    const envelope = await runner.run(request({ isSupported: false }))
+
+    // Assert
+    expect(envelope.status).toBe('not_supported')
+    expect(runner.cache.size).toBe(0)
+    await moduleRef.close()
+  })
+
+  /** Closing empties the cache and stops every later store, even of a read begun before. */
+  it('empties the cache on close and stores nothing afterwards', async () => {
+    // Arrange
+    const { runner, moduleRef } = await build({}, 5000)
+    await runner.run(request())
+    expect(runner.isClosed).toBe(false)
+
+    // Act
+    runner.close()
+    await runner.run(request({ cacheKey: ['default', 'store_size', 'after'] }))
+
+    // Assert
+    expect(runner.isClosed).toBe(true)
+    expect(runner.cache.size).toBe(0)
+    await moduleRef.close()
+  })
+
+  /** A read in flight when the runner closes finishes but is not stored. */
+  it('does not store a read that was in flight when the runner closed', async () => {
+    // Arrange
+    let resolveRead: (outcome: AdminReadOutcome<StoreSize>) => void = () => undefined
+    const { runner, moduleRef } = await build(
+      {
+        reads: {
+          storeSize: () =>
+            new Promise<AdminReadOutcome<StoreSize>>((resolve) => {
+              resolveRead = resolve
+            })
+        }
+      },
+      5000
+    )
+    const pending = runner.run(request())
+    await Promise.resolve()
+
+    // Act
+    runner.close()
+    resolveRead({ status: 'ok', data: SIZE })
+    const envelope = await pending
+
+    // Assert
+    expect(envelope.status).toBe('ok')
+    expect(runner.cache.size).toBe(0)
+    await moduleRef.close()
+  })
+
+  /** The cache is bounded at the ceiling the service reports. */
+  it('holds at most MAX_ADMIN_CACHE_ENTRIES entries', async () => {
+    // Arrange
+    const { runner, moduleRef } = await build({}, 5000)
+
+    // Act
+    for (let index = 0; index < MAX_ADMIN_CACHE_ENTRIES + 3; index += 1) {
+      await runner.run(request({ cacheKey: ['default', 'store_size', index] }))
+    }
+
+    // Assert
+    expect(runner.cache.size).toBe(MAX_ADMIN_CACHE_ENTRIES)
+    await moduleRef.close()
   })
 })

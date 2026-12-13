@@ -1,6 +1,6 @@
 # Phase 9 — admin-result-cache
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 3 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P9
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -41,6 +41,14 @@ shutdown. It changes no public signature.
   statement, so it is recorded with `isCached: true` whatever the shared read's outcome (§5.3: an
   observation with `isCached: true` is one where no statement reached the server). The initiator
   alone carries the outcome into `adminReads`. Applied by 9.2.
+- **R9-b — which rejected live read keeps a `describeConfig` result out of the cache.** §10.8 says
+  "a rejection of any kind is never stored" and names the admin-access and server-version reads as
+  the cases for `describeConfig`; task 9.3 says the entry is kept "only when" neither of those two
+  was rejected. A rejected slow-operation-source read is the same kind of moment-bound failure
+  (an outage, a timeout, a busy pool), and keeping its `null` member for `cacheTtlMs` would replay
+  it. The entry is therefore stored only when `isReachable` is `true` and none of the live reads
+  that were made rejected. A source that resolves `not_available`, and a server version that
+  resolves `null`, are finished results and are stored. Applied by 9.3.
 
 ---
 
@@ -61,7 +69,7 @@ shutdown. It changes no public signature.
 | --- | -------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 9.1 | Implement the bounded cache store                              | ✅ Done | P0       | M    | 8.4        |
 | 9.2 | Share reads in flight and honour aborts and bypass             | ✅ Done | P0       | M    | 9.1        |
-| 9.3 | Wire the cache into every server read and empty it at shutdown | 📋 ToDo | P0       | M    | 9.2        |
+| 9.3 | Wire the cache into every server read and empty it at shutdown | ✅ Done | P0       | M    | 9.2        |
 
 ---
 
@@ -362,7 +370,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 9.3 — Wire the cache into every server read and empty it at shutdown
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 9.2
@@ -379,29 +387,29 @@ the cache at
 
 #### Acceptance criteria
 
-- [ ] Every case of §14.12 holds through the public methods of `DatabaseAdminService` on the fake
+- [x] Every case of §14.12 holds through the public methods of `DatabaseAdminService` on the fake
       adapter, against a fake clock, with no timer left pending (AC-49).
-- [ ] `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations` and
+- [x] `getStoreSize`, `listDatasets`, `getSessionsByState`, `listSlowOperations` and
       `getEngineSection` are cached under the keys built in phases 7 and 8; the in-memory methods are
       never cached; `not_supported` is never stored (AC-49).
-- [ ] A run whose `cacheKey` is `null` (the live reads of `describeConfig`) is never looked up,
+- [x] A run whose `cacheKey` is `null` (the live reads of `describeConfig`) is never looked up,
       joined or stored by the runner: it reaches the reader and is recorded with
       `isCached: false`, so the only cache that holds a live read of `describeConfig` is the one
       entry `[connection, 'describe_config']` (§10.8).
-- [ ] `describeConfig()` caches its live members only when `isReachable` is `true` and neither the
+- [x] `describeConfig()` caches its live members only when `isReachable` is `true` and neither the
       admin-access read nor the server-version read was rejected; a `serverVersion` of `null`
       that the adapter resolved is stored like any finished result; a hit returns
       `isCached: true` with the earlier `readAt` and records every live read with
       `isCached: true`; with the server down it returns `isReachable: false` and
       `serverVersion: null` and stores nothing (AC-30, AC-49).
-- [ ] What the cache holds is the finished result: a sentinel raw client address, an adapter text
+- [x] What the cache holds is the finished result: a sentinel raw client address, an adapter text
       withheld as `possible_literal`, a text matching a sensitive pattern, a text beyond the cap and
       a driver error are unreachable through any stored value (AC-50).
-- [ ] A hit or a join adds to `adminCacheHits` and not to `adminReads` in
+- [x] A hit or a join adds to `adminCacheHits` and not to `adminReads` in
       `DatabaseService.tallySnapshot()`.
-- [ ] After `app.close()` the cache is empty, a read in flight at shutdown is not stored, and the
+- [x] After `app.close()` the cache is empty, a read in flight at shutdown is not stored, and the
       next read rejects with `database.not_ready` (AC-49).
-- [ ] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
+- [x] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
 
 #### Files to create / modify
 
@@ -551,5 +559,7 @@ Completion Protocol (after the agent reports done):
 - 9.1 ✅ 2026-12-12 — bounded AdminReadCache (oldest readAt evicted, no timer), key builder and deep freeze, at 100% coverage
 
 - 9.2 ✅ 2026-12-12 — InFlightReads registry and cachedRead flow: join, abort-safe shared reads, bypass, lifetime 0, one observation per caller
+
+- 9.3 ✅ 2026-12-12 — result cache wired into every server read and the live members of describeConfig (one entry), hits counted, emptied at shutdown
 
 <!-- entries will be added as tasks complete -->
