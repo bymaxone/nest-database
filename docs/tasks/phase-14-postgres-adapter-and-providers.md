@@ -1,6 +1,6 @@
 # Phase 14 — postgres-adapter-and-providers
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P14
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -46,10 +46,10 @@ adapter inside `BymaxDatabaseModule` on the double. No real server is used befor
 
 | ID   | Task                                                                           | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 14.1 | Implement `postgresAdapter`: lifecycle, handle, ping, describe, close          | 📋 ToDo | P0       | L    | 13.4, 4.4  |
-| 14.2 | Declare the capabilities and assemble the reader                               | 📋 ToDo | P0       | S    | 14.1       |
-| 14.3 | Implement the pool providers                                                   | 📋 ToDo | P0       | M    | 14.2       |
-| 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | 📋 ToDo | P0       | S    | 14.3       |
+| 14.1 | Implement `postgresAdapter`: lifecycle, handle, ping, describe, close          | ✅ Done | P0       | L    | 13.4, 4.4  |
+| 14.2 | Declare the capabilities and assemble the reader                               | ✅ Done | P0       | S    | 14.1       |
+| 14.3 | Implement the pool providers                                                   | ✅ Done | P0       | M    | 14.2       |
+| 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | ✅ Done | P0       | S    | 14.3       |
 
 ---
 
@@ -57,7 +57,7 @@ adapter inside `BymaxDatabaseModule` on the double. No real server is used befor
 
 ### Task 14.1 — Implement `postgresAdapter`: lifecycle, handle, ping, describe, close
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 13.4, 4.4
@@ -72,27 +72,27 @@ subclass, the pool listeners, `handle`, the ping of §7.6, `poolSnapshot`, `desc
 
 #### Acceptance criteria
 
-- [ ] `postgresAdapter(options)` validates and resolves its options (task 11.1) and opens nothing;
+- [x] `postgresAdapter(options)` validates and resolves its options (task 11.1) and opens nothing;
       importing `src/postgres/postgres-adapter.ts` does not load `pg`; `open` loads it and a missing
       driver rejects with `database.driver_missing`, `details.engine: 'postgres'`.
-- [ ] Every row of the state table of §6.6 holds: `handle`, `ping` and reader calls reject with
+- [x] Every row of the state table of §6.6 holds: `handle`, `ping` and reader calls reject with
       `database.not_ready` (`reason: 'not_open'` before `open`, `'closed'` once `close` began);
       `poolSnapshot` is zeros (every figure `0`, `limit` included) before `open` and after
       `closed`, live in between; the adapter is single-use.
-- [ ] `handle()` returns the same `pg.Pool` object on every call, and that object is the application
+- [x] `handle()` returns the same `pg.Pool` object on every call, and that object is the application
       pool the adapter built and disposes (AC-19).
-- [ ] `ping` sends `SELECT 1` (`sql:PING`, asserted by text) on a client from `pool.connect`, races
+- [x] `ping` sends `SELECT 1` (`sql:PING`, asserted by text) on a client from `pool.connect`, races
       it against `timeoutMs` and the signal, releases the client on success, releases it with the
       destroy flag on the deadline or an abort, and releases at once a client that arrives late; the
       timeout rejection classifies as `timeout` (G49) (AC-32).
-- [ ] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
+- [x] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
       `idle_error` for both pools; an idle-client error never becomes an unhandled `error` event
       (AC-22).
-- [ ] `describe()` carries no host, port, user, password, connection string or TLS key;
+- [x] `describe()` carries no host, port, user, password, connection string or TLS key;
       `isTlsEnabled` follows §14.7; `driver.version` is `null` before `open`, and after `open` the
       installed driver's version read through `createRequire`, or `null` when the driver's exports
       hide its `package.json` (G50).
-- [ ] `close({ deadlineMs })` ends both pools, destroys what is still checked out at the deadline
+- [x] `close({ deadlineMs })` ends both pools, destroys what is still checked out at the deadline
       and reports the count, returns the first promise on a second call, resolves on an adapter
       never opened, absorbs a pool the application already ended, and never rejects.
 
@@ -248,7 +248,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.2 — Declare the capabilities and assemble the reader
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 14.1
@@ -262,14 +262,14 @@ object implementing every member of `IDatabaseAdminReader` on the admin pool, ro
 
 #### Acceptance criteria
 
-- [ ] `describeCapabilities()` returns the frozen value of §7.7 field by field, the same object on
+- [x] `describeCapabilities()` returns the frozen value of §7.7 field by field, the same object on
       every call and in every state, with `sections` equal to the four descriptors of task 13.3.
-- [ ] `admin()` returns the same reader object on every call; each member delegates to the function
+- [x] `admin()` returns the same reader object on every call; each member delegates to the function
       of tasks 12.1–13.3 with the admin pool and the read context, and rejects with
       `database.not_ready` outside the `open` state.
-- [ ] `readSection` dispatches on the four ids; an id outside them (which the service has already
+- [x] `readSection` dispatches on the four ids; an id outside them (which the service has already
       refused) rejects with `database.admin_read_failed` and never reaches a statement.
-- [ ] No reader member touches the application pool: a test holds every application connection of
+- [x] No reader member touches the application pool: a test holds every application connection of
       the double and every read still resolves.
 
 #### Files to create / modify
@@ -368,7 +368,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.3 — Implement the pool providers
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 14.2
@@ -382,17 +382,17 @@ re-export the `Pool` and `PoolClient` types of `pg`.
 
 #### Acceptance criteria
 
-- [ ] `getPostgresPoolToken(name?)` returns one `Symbol` per name (default `'default'`), the same
+- [x] `getPostgresPoolToken(name?)` returns one `Symbol` per name (default `'default'`), the same
       symbol on every call, never a string and never a `Symbol.for` registry entry.
-- [ ] `providePostgresPool(name?)` is a `FactoryProvider<Pool>` with `provide` equal to that token
+- [x] `providePostgresPool(name?)` is a `FactoryProvider<Pool>` with `provide` equal to that token
       and `inject: [DatabaseService]` by explicit token; it resolves `DatabaseService.handle(name)`
       and returns the adapter's own pool object (AC-19).
-- [ ] Against a connection whose engine is not `postgres` the provider fails the boot with
+- [x] Against a connection whose engine is not `postgres` the provider fails the boot with
       `database.invalid_options`; against an unknown name it fails with
       `database.connection_not_found`; neither error carries a host, a URL or a credential.
-- [ ] `InjectPostgresPool(name?)` equals `Inject(getPostgresPoolToken(name))` and injects the same
+- [x] `InjectPostgresPool(name?)` equals `Inject(getPostgresPoolToken(name))` and injects the same
       object in a Nest test module.
-- [ ] `Pool` and `PoolClient` are re-exported as types from `pg` only (no runtime import).
+- [x] `Pool` and `PoolClient` are re-exported as types from `pg` only (no runtime import).
 
 #### Files to create / modify
 
@@ -483,7 +483,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.4 — Complete the `./postgres` entry and integrate it with the module on the double
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 14.3
@@ -497,19 +497,19 @@ ping to shutdown.
 
 #### Acceptance criteria
 
-- [ ] `src/postgres/index.ts` exports exactly `postgresAdapter`, `parsePoolParametersFromUrl`,
+- [x] `src/postgres/index.ts` exports exactly `postgresAdapter`, `parsePoolParametersFromUrl`,
       `getPostgresPoolToken`, `InjectPostgresPool`, `providePostgresPool`, `POSTGRES_SECTIONS` and
       the types `PostgresAdapterOptions`, `PostgresAdminOptions`, `PostgresAdminRole`,
       `PostgresBufferCacheSection`, `PostgresDatabaseActivitySection`, `PostgresServerSection`,
       `PostgresVacuumEntry`, `PostgresVacuumSection`, `Pool`, `PoolClient`, each with JSDoc (AC-05).
-- [ ] `src/postgres/index.spec.ts` asserts the runtime export list equals the six runtime names;
+- [x] `src/postgres/index.spec.ts` asserts the runtime export list equals the six runtime names;
       `test/types/postgres.typetest.ts` asserts each type export and that
       `admin.getEngineSection(POSTGRES_SECTIONS.vacuum, …)` is typed
       `AdminReadEnvelope<PostgresVacuumSection>` (AC-05).
-- [ ] An integration test on the double boots `BymaxDatabaseModule.forRoot` with `postgresAdapter`,
+- [x] An integration test on the double boots `BymaxDatabaseModule.forRoot` with `postgresAdapter`,
       pings at `OnModuleInit`, injects the pool through `providePostgresPool`, reads the pool
       snapshot and the tally, and closes the pools at `OnApplicationShutdown`.
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass, and
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass, and
       `pnpm mutation` on the files of this phase reaches 100% before the phase pull request.
 
 #### Files to create / modify
@@ -604,5 +604,13 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 14.1 ✅ 2026-12-13 — postgresAdapter: lazy driver load, two instrumented pools, handle, ping of SELECT 1 with an adapter-owned timeout, describe without secrets and an idempotent close that destroys what is held at the deadline; the pool double now waits for held clients at end
+
+- 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the sections
+
+- 14.3 ✅ 2026-12-13 — getPostgresPoolToken, providePostgresPool and InjectPostgresPool resolve the adapter's own pool through DatabaseService and refuse a connection of another engine
+
+- 14.4 ✅ 2026-12-13 — the entry exports the runtime names and the pool and section types; the adapter boots inside BymaxDatabaseModule on the double, pings at init, injects its pool and closes both pools in reverse order
 
 <!-- entries will be added as tasks complete -->

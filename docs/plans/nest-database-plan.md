@@ -26,9 +26,9 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 13 / 19 phases done (68%)
-**Tasks done**: 62 / 86
-**Active phase**: P13 — postgres-constant-check-slow-operations-and-sections
+**Overall progress**: 🔄 14 / 19 phases done (74%)
+**Tasks done**: 66 / 86
+**Active phase**: P14 — postgres-adapter-and-providers
 **Blocked**: —
 
 ---
@@ -50,8 +50,8 @@
 | P10 | observability — readiness indicator, pool metrics, log event codes                                          | ✅ Done   | 5/5      | M    | 2026-12-13   |
 | P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | ✅ Done   | 4/4      | L    | 2026-12-13   |
 | P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | ✅ Done   | 4/4      | L    | 2026-12-13   |
-| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | 👀 Review | 4/4      | L    | 2026-12-13   |
-| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | 📋 ToDo   | 0/4      | M    | —            |
+| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | ✅ Done   | 4/4      | L    | 2026-12-13   |
+| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | 👀 Review | 4/4      | M    | 2026-12-13   |
 | P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | 📋 ToDo   | 0/5      | L    | —            |
 | P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 📋 ToDo   | 0/6      | L    | —            |
 | P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | 📋 ToDo   | 0/4      | M    | —            |
@@ -947,6 +947,8 @@ When a phase moves status:
 - P11 ✅ 2026-12-13 — postgres-options-pools-and-classifier merged to main as #17: the adapter options, the instrumented pool, the classifier and the statement gates
 
 - P12 ✅ 2026-12-13 — postgres-reader-common-reads merged to main as #20: the read envelope, store size, datasets, sessions and admin access
+
+- P13 ✅ 2026-12-13 — postgres-constant-check-slow-operations-and-sections merged to main as #21: the constant check, slow operations, the sections and the server version
 
 <!-- entries will be added as phases complete -->
 

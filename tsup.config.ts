@@ -54,6 +54,9 @@ function entryOptions(directory: string, external: (string | RegExp)[]): Options
     treeshake: true,
     minify: false,
     splitting: false,
+    // Injects `__filename` into an ECMAScript module bundle that names it: the PostgreSQL adapter
+    // resolves its driver's manifest from its own location.
+    shims: true,
     // `pnpm clean` empties `dist` before the build; tsup must not clear sibling entries.
     clean: false
   }

@@ -362,6 +362,45 @@ describe('PoolDouble', () => {
       expect(pool.ended).toBe(true)
     })
 
+    /** As the driver's pool does, `end` waits for the clients it handed out. */
+    it('settles the end only once every checked-out client was released', async () => {
+      // Arrange
+      const pool = new PoolDouble()
+      const client = await connectClient(pool)
+      const settled = jest.fn()
+
+      // Act
+      const ending = pool.end().then(settled)
+      await Promise.resolve()
+      const isEndedWhileHeld = pool.ended
+      client.release()
+      await ending
+
+      // Assert
+      expect(isEndedWhileHeld).toBe(false)
+      expect(pool.ended).toBe(true)
+      expect(settled).toHaveBeenCalledTimes(1)
+    })
+
+    /** The callback form waits for the held client as well. */
+    it('calls the callback form back after the held client was released', async () => {
+      // Arrange
+      const pool = new PoolDouble()
+      const client = await connectClient(pool)
+      const callback = jest.fn()
+
+      // Act
+      pool.end(callback)
+      await Promise.resolve()
+      const callsWhileHeld = callback.mock.calls.length
+      client.release(true)
+      await Promise.resolve()
+
+      // Assert
+      expect(callsWhileHeld).toBe(0)
+      expect(callback).toHaveBeenCalledTimes(1)
+    })
+
     /** A second `end` rejects with the driver's message instead of being absorbed. */
     it('rejects a second end with the driver message', async () => {
       // Arrange
@@ -404,6 +443,38 @@ describe('PoolDouble', () => {
       expect(callback).toHaveBeenCalledTimes(1)
       const [error] = callback.mock.calls[0] as [Error]
       expect(error.message).toBe(MESSAGES.endedTwice)
+    })
+  })
+
+  describe('the release event', () => {
+    /** The pool emits `release` with the destroy flag and the client, as the driver does. */
+    it.each([[undefined], [true]])('emits release with the flag %p', async (isFlagged) => {
+      // Arrange
+      const pool = new PoolDouble()
+      const listener = jest.fn()
+      pool.on('release', listener)
+      const client = await connectClient(pool)
+
+      // Act
+      client.release(isFlagged)
+
+      // Assert
+      expect(listener).toHaveBeenCalledTimes(1)
+      expect(listener).toHaveBeenCalledWith(isFlagged, client)
+    })
+
+    /** A client built apart from any pool releases without a listener. */
+    it('releases a client that no pool handed out', () => {
+      // Arrange
+      const client = new ClientDouble()
+
+      // Act
+      const release = (): void => {
+        client.release()
+      }
+
+      // Assert
+      expect(release).not.toThrow()
     })
   })
 

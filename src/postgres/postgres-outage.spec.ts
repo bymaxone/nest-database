@@ -10,6 +10,7 @@
 import { DATABASE_OUTAGE_REASONS } from '@bymax-one/nest-database'
 
 import { classifyPostgresError } from './postgres-outage'
+import { PostgresPingTimeoutError } from './postgres-ping'
 
 import type { DatabaseOutageReason } from '@bymax-one/nest-database'
 
@@ -289,6 +290,37 @@ describe('classifyPostgresError', () => {
 
       // Assert
       expect(result).toBeNull()
+    })
+  })
+
+  describe('the ping timeout', () => {
+    /** The adapter's own ping timeout is a timeout, by class and not by text. */
+    it('classifies the adapter ping timeout as timeout', () => {
+      // Scenario: the ping rejects with its own error; §5.3 promises `database.unavailable`.
+      expect(classifyPostgresError(new PostgresPingTimeoutError())).toBe('timeout')
+    })
+
+    /** An error that merely carries the same message is not the ping timeout. */
+    it('does not classify an error that only quotes the message', () => {
+      // Scenario: the match is by class; text copied into another error is an application error.
+      const lookalike = new Error(new PostgresPingTimeoutError().message)
+
+      expect(classifyPostgresError(lookalike)).toBeNull()
+    })
+
+    /** A Proxy whose prototype lookup throws cannot make the class check throw. */
+    it('returns null for a Proxy whose prototype trap throws', () => {
+      // Scenario: `instanceof` asks the prototype; a hostile trap must not escape the classifier.
+      const proxy = new Proxy(
+        {},
+        {
+          getPrototypeOf: (): never => {
+            throw new Error('trap')
+          }
+        }
+      )
+
+      expect(classifyPostgresError(proxy)).toBeNull()
     })
   })
 

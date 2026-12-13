@@ -16,6 +16,7 @@ import {
 } from '../../../scripts/check-admin-readonly.mjs'
 import * as admin from './admin-access.sql'
 import * as datasets from './datasets.sql'
+import * as ping from './ping.sql'
 import * as envelope from './read-envelope.sql'
 import * as sections from './sections.sql'
 import * as serverVersion from './server-version.sql'
@@ -40,6 +41,7 @@ const STATEMENTS: [string, string][] = [
   admin,
   datasets,
   envelope,
+  ping,
   sections,
   serverVersion,
   sessions,

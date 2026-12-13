@@ -13,6 +13,8 @@
  */
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
+import { giveBackClient, holdClient } from './held-client'
+import { afterDelay, onAbort, waitFor } from './interrupters'
 import {
   READ_ENVELOPE_BEGIN,
   READ_ENVELOPE_COMMIT,
@@ -20,6 +22,7 @@ import {
   READ_ENVELOPE_SET_LIMITS
 } from './sql/read-envelope.sql'
 
+import type { Interrupter } from './interrupters'
 import type { DatabaseReadContext } from '@bymax-one/nest-database'
 import type { Pool, PoolClient } from 'pg'
 
@@ -42,27 +45,6 @@ const QUERY_CANCELED = '57014'
 /** SQLSTATE `lock_not_available`: the envelope's `lock_timeout` expired. */
 const LOCK_NOT_AVAILABLE = '55P03'
 
-/** What ended a wait before the awaited work did. */
-interface Interruption {
-  readonly isInterrupted: true
-  /** The rejection reason to give the caller. */
-  readonly error: unknown
-}
-
-/** What the awaited work produced, when nothing interrupted it. */
-interface Completion<V> {
-  readonly isInterrupted: false
-  readonly value: V
-}
-
-/** Something that can end a wait, and the means to stop it. */
-interface Interrupter {
-  /** Settles with the interruption, never rejects. */
-  readonly interruption: Promise<Interruption>
-  /** Removes the timer or the listener. Safe to call more than once. */
-  readonly dispose: () => void
-}
-
 /** What the statements of one read produced: its value, or its failure after the rollback. */
 type Exchange<T> =
   | { readonly isFailed: false; readonly value: T }
@@ -83,67 +65,6 @@ export function sqlStateOf(error: unknown): string | null {
     return typeof code === 'string' ? code : null
   } catch {
     return null
-  }
-}
-
-/**
- * Builds an interrupter that fires after a delay.
- *
- * @param delayMs - The delay in milliseconds.
- * @param makeError - Builds the rejection reason when the timer fires.
- * @returns The interrupter; its timer is cleared by `dispose`.
- */
-function afterDelay(delayMs: number, makeError: () => unknown): Interrupter {
-  const { promise, resolve } = Promise.withResolvers<Interruption>()
-  const timer = setTimeout(() => {
-    resolve({ isInterrupted: true, error: makeError() })
-  }, delayMs)
-  return {
-    interruption: promise,
-    dispose: (): void => {
-      clearTimeout(timer)
-    }
-  }
-}
-
-/**
- * Builds an interrupter that fires when a signal aborts.
- *
- * @param signal - The caller's signal; it must not be aborted yet.
- * @returns The interrupter; its listener is removed by `dispose`.
- */
-function onAbort(signal: AbortSignal): Interrupter {
-  const { promise, resolve } = Promise.withResolvers<Interruption>()
-  const listener = (): void => {
-    resolve({ isInterrupted: true, error: signal.reason })
-  }
-  signal.addEventListener('abort', listener)
-  return {
-    interruption: promise,
-    dispose: (): void => {
-      signal.removeEventListener('abort', listener)
-    }
-  }
-}
-
-/**
- * Waits for a task, or for the first of two interruptions, and stops the one that did not fire.
- *
- * @param task - The awaited work.
- * @param limit - The time limit of this wait.
- * @param abort - The caller's abort, shared by every wait of a read.
- * @returns The task's value, or the interruption that came first. A task that rejects rejects.
- */
-async function waitFor<V>(
-  task: Promise<V>,
-  limit: Interrupter,
-  abort: Interrupter
-): Promise<Completion<V> | Interruption> {
-  try {
-    const done = task.then((value): Completion<V> => ({ isInterrupted: false, value }))
-    return await Promise.race([done, limit.interruption, abort.interruption])
-  } finally {
-    limit.dispose()
   }
 }
 
@@ -242,30 +163,6 @@ async function acquire(pool: Pool, timeoutMs: number, abort: Interrupter): Promi
 }
 
 /**
- * Absorbs an `error` event of a checked-out connection.
- *
- * The pool removes its own listener while a connection is checked out, and the driver emits
- * `error` on the client when the socket drops; with no listener that event would be thrown as an
- * uncaught exception. The statement in flight already rejects with the same error, and a
- * connection that lost its socket cannot roll back, so the envelope destroys it.
- */
-function absorbClientError(): void {
-  // The statement in flight carries the error; the event adds nothing to it.
-}
-
-/**
- * Returns a connection to the pool, or destroys it, after taking off the envelope's listener so
- * the pool's own listener is the only one left.
- *
- * @param client - The connection the envelope checked out.
- * @param shouldDestroy - True to destroy the connection instead of returning it.
- */
-function giveBack(client: PoolClient, shouldDestroy: boolean): void {
-  client.removeListener('error', absorbClientError)
-  client.release(shouldDestroy)
-}
-
-/**
  * Runs one admin read inside the read envelope, on one connection of the admin pool.
  *
  * The statements go out one at a time, never as one multi-statement string: BEGIN, the limits,
@@ -292,22 +189,22 @@ export async function runInReadEnvelope<T>(
   const abort = onAbort(context.signal)
   try {
     const client = await acquire(pool, context.timeoutMs, abort)
-    client.on('error', absorbClientError)
+    holdClient(client)
     const deadline = afterDelay(
       context.timeoutMs + ENVELOPE_DEADLINE_GRACE_MS,
       () => new DatabaseException(DATABASE_ERROR_CODES.READ_TIMEOUT)
     )
     const outcome = await waitFor(exchange(client, context.timeoutMs, read), deadline, abort)
     if (outcome.isInterrupted) {
-      giveBack(client, true)
+      giveBackClient(client, true)
       throw outcome.error
     }
     const result = outcome.value
     if (result.isFailed) {
-      giveBack(client, !result.isRolledBack)
+      giveBackClient(client, !result.isRolledBack)
       throw translateServerLimit(result.error)
     }
-    giveBack(client, false)
+    giveBackClient(client, false)
     return result.value
   } finally {
     abort.dispose()

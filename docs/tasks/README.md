@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 13 / 19 phases done (68%) · **Tasks done**: 62 / 86
+**Overall progress**: 🔄 14 / 19 phases done (74%) · **Tasks done**: 66 / 86
 
 | ID  | Phase file                                                                                                                             | Status    | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- |
@@ -30,7 +30,7 @@ the roadmap (roadmap § "Update protocol").
 | P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | ✅ Done   | 4/4      | L    |
 | P12 | [phase-12-postgres-reader-common-reads.md](./phase-12-postgres-reader-common-reads.md)                                                 | ✅ Done   | 4/4      | L    |
 | P13 | [phase-13-postgres-constant-check-slow-operations-and-sections.md](./phase-13-postgres-constant-check-slow-operations-and-sections.md) | 👀 Review | 4/4      | L    |
-| P14 | [phase-14-postgres-adapter-and-providers.md](./phase-14-postgres-adapter-and-providers.md)                                             | 📋 ToDo   | 0/4      | M    |
+| P14 | [phase-14-postgres-adapter-and-providers.md](./phase-14-postgres-adapter-and-providers.md)                                             | 👀 Review | 4/4      | M    |
 | P15 | [phase-15-e2e-postgres-conformance-and-core.md](./phase-15-e2e-postgres-conformance-and-core.md)                                       | 📋 ToDo   | 0/5      | L    |
 | P16 | [phase-16-e2e-admin-reads.md](./phase-16-e2e-admin-reads.md)                                                                           | 📋 ToDo   | 0/6      | L    |
 | P17 | [phase-17-security-hardening.md](./phase-17-security-hardening.md)                                                                     | 📋 ToDo   | 0/4      | M    |

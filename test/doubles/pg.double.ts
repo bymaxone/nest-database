@@ -5,8 +5,9 @@
  * It mirrors the public behaviour of `pg-pool` as read in its source: `connect` in the promise form
  * and the callback form, `query` obtaining its client through `this.connect`, `end` rejecting a
  * second call, a closed pool refusing `connect`, the three counters, the events `connect`,
- * `remove` and `error`, and a client whose `release` takes the destroy flag and refuses a second
- * release. It opens no socket and starts no timer of its own: a delay is a `setTimeout` a test
+ * `remove` and `error`, the `release` event, and a client whose `release` takes the destroy flag and
+ * refuses a second release. As the driver's pool does, `end` settles only once every client it
+ * handed out has been released. It opens no socket and starts no timer of its own: a delay is a `setTimeout` a test
  * advances with fake timers. Every message is written out here, never imported from the package,
  * so a reworded constant in the library cannot hide a drift from the driver.
  */
@@ -135,6 +136,7 @@ export class StatementBoard {
 export class ClientDouble extends EventEmitter implements Pick<PoolClient, 'release'> {
   readonly #board: StatementBoard
   #isReleased = false
+  #onRelease: ((destroy: Error | boolean | undefined) => void) | undefined
 
   /**
    * @param board - The board that records and answers its statements.
@@ -156,6 +158,15 @@ export class ClientDouble extends EventEmitter implements Pick<PoolClient, 'rele
   }
 
   /**
+   * Registers what happens when the client is released: the pool that handed it out learns of it.
+   *
+   * @param listener - Called with the destroy flag of each release.
+   */
+  onRelease(listener: (destroy: Error | boolean | undefined) => void): void {
+    this.#onRelease = listener
+  }
+
+  /**
    * Gives the client back to the pool, or destroys it.
    *
    * @param destroy - Anything truthy destroys the client instead of returning it.
@@ -167,6 +178,7 @@ export class ClientDouble extends EventEmitter implements Pick<PoolClient, 'rele
     }
     this.#isReleased = true
     this.#board.releases.push({ isDestroyed: Boolean(destroy) })
+    this.#onRelease?.(destroy)
   }
 }
 
@@ -184,6 +196,8 @@ export class PoolDouble
   #counts: Required<PoolCounts> = { total: 0, idle: 0, waiting: 0 }
   #isEnding = false
   #isEnded = false
+  #outstanding = 0
+  #endWaiters: (() => void)[] = []
   readonly #connects: ConnectOutcome[] = []
 
   /**
@@ -365,12 +379,27 @@ export class PoolDouble
       return Promise.reject(error)
     }
     this.#isEnding = true
-    this.#isEnded = true
+    const settled = new Promise<void>((resolve) => {
+      this.#endWaiters.push(resolve)
+      this.#settleEnd()
+    })
     if (callback) {
-      queueMicrotask(callback)
+      void settled.then(() => {
+        callback()
+      })
       return
     }
-    return Promise.resolve()
+    return settled
+  }
+
+  /** Ends the pool once no client is checked out, and wakes whoever waits for the end. */
+  #settleEnd(): void {
+    if (this.#outstanding === 0) {
+      this.#isEnded = true
+      for (const resolve of this.#endWaiters.splice(0)) {
+        resolve()
+      }
+    }
   }
 
   /**
@@ -387,7 +416,14 @@ export class PoolDouble
     if (outcome.kind === 'timeout') {
       throw new Error(WAIT_TIMEOUT_MESSAGE)
     }
-    return (outcome.client ?? this.createClient()) as unknown as PoolClient
+    const client = outcome.client ?? this.createClient()
+    this.#outstanding += 1
+    client.onRelease((destroy) => {
+      this.#outstanding -= 1
+      this.emit('release', destroy, client)
+      this.#settleEnd()
+    })
+    return client as unknown as PoolClient
   }
 }
 
