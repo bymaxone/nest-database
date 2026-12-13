@@ -1,6 +1,6 @@
 # Phase 12 — postgres-reader-common-reads
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P12
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 
 | ID   | Task                                       | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 12.1 | Implement the read envelope executor       | 📋 ToDo | P0       | L    | 11.4, 6.5  |
+| 12.1 | Implement the read envelope executor       | ✅ Done | P0       | L    | 11.4, 6.5  |
 | 12.2 | Implement the store size and dataset reads | 📋 ToDo | P0       | M    | 12.1       |
 | 12.3 | Implement the session reads                | 📋 ToDo | P0       | M    | 12.1       |
 | 12.4 | Implement the admin-access read            | 📋 ToDo | P0       | L    | 12.1       |
@@ -64,7 +64,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 
 ### Task 12.1 — Implement the read envelope executor
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 11.4, 6.5
@@ -80,22 +80,22 @@ failure, and translates the server's time limits. Add the exact 64-bit conversio
 
 #### Acceptance criteria
 
-- [ ] `READ_ENVELOPE_BEGIN`, `READ_ENVELOPE_SET_LIMITS`, `READ_ENVELOPE_COMMIT` and
+- [x] `READ_ENVELOPE_BEGIN`, `READ_ENVELOPE_SET_LIMITS`, `READ_ENVELOPE_COMMIT` and
       `READ_ENVELOPE_ROLLBACK` equal the statements of §11.1 and are asserted by text; the double
       records exactly BEGIN, SET_LIMITS, the read, COMMIT for a successful read (AC-32).
-- [ ] The limits are bound as `$1` = `timeoutMs`, `$2` = the smaller of `timeoutMs` and 1000, `$3` =
+- [x] The limits are bound as `$1` = `timeoutMs`, `$2` = the smaller of `timeoutMs` and 1000, `$3` =
       `timeoutMs` plus 5000 (G20), each as text, through `set_config(…, true)`; nothing is set at
       session level.
-- [ ] SQLSTATE `57014` and `55P03` raised inside the envelope reject with `DatabaseException`
+- [x] SQLSTATE `57014` and `55P03` raised inside the envelope reject with `DatabaseException`
       `database.read_timeout`, the driver error on `cause` (AC-35, G18, G21).
-- [ ] Any other failure is rethrown by identity after `ROLLBACK`, whatever its SQLSTATE class, so a
+- [x] Any other failure is rethrown by identity after `ROLLBACK`, whatever its SQLSTATE class, so a
       recovery-conflict cancellation reaches the service as a non-outage error (U10, G17).
-- [ ] No connection free within `timeoutMs` rejects with `database.admin_busy`, and a connection
+- [x] No connection free within `timeoutMs` rejects with `database.admin_busy`, and a connection
       that arrives later is returned to the pool; an abort while waiting rejects with the signal's
       reason.
-- [ ] On a failed `ROLLBACK`, an abort or the executor's own deadline, the connection is released
+- [x] On a failed `ROLLBACK`, an abort or the executor's own deadline, the connection is released
       with the destroy flag; no timer is left pending after any outcome.
-- [ ] The exact conversion turns a decimal text into a `number`, rejects a value above
+- [x] The exact conversion turns a decimal text into a `number`, rejects a value above
       `Number.MAX_SAFE_INTEGER` or a non-integer text with `database.admin_read_failed`, and never
       rounds.
 
@@ -674,4 +674,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 12.1 ✅ 2026-12-13 — the read envelope executor, its four statements and the exact 64-bit conversion
