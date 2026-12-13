@@ -12,7 +12,9 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import {
   BYMAX_DATABASE_OPTIONS,
+  DATABASE_ERROR_CODES,
   DEFAULT_DATABASE_CONNECTION,
+  DatabaseException,
   DatabaseService
 } from '@bymax-one/nest-database'
 
@@ -24,17 +26,29 @@ import {
   resolveConnectionName,
   readCommonParams,
   readLimit,
-  readSortBy
+  readMinCalls,
+  readSortBy,
+  refuseParameter
 } from '../config/validate-read-params'
+import { engineSectionKey } from '../types/engine-section-key'
 import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
+import { finishSlowOperation } from './finish-slow-operations'
 import { readLiveConfig } from './read-live-config'
 
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
-import type { DatasetListParams, SessionsParams, StoreSizeParams } from '../types'
+import type {
+  DatasetListParams,
+  EngineSectionParams,
+  SessionsParams,
+  SlowOperationListParams,
+  StoreSizeParams
+} from '../types'
+import type { EngineSectionKey } from '../types/engine-section-key'
 import type {
   BymaxDatabaseModuleOptions,
   DatabaseCapabilities,
+  DatabaseEngineSectionDescriptor,
   DatabasePoolSnapshot,
   StoreSize
 } from '@bymax-one/nest-database'
@@ -46,7 +60,9 @@ import type {
   DatasetListResult,
   DatasetSortKey,
   DatasetStats,
-  SessionsByState
+  SessionsByState,
+  SlowOperationListResult,
+  SlowOperationSortKey
 } from '@bymax-one/nest-database/shared'
 
 /** The sort key `listDatasets` uses when the caller names none. */
@@ -54,6 +70,15 @@ const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
+
+/** The sort key `listSlowOperations` uses when the caller names none. */
+const DEFAULT_SLOW_OPERATION_SORT: SlowOperationSortKey = 'total_time'
+
+/** The members `getEngineSection` accepts besides the common ones. */
+const SECTION_KEYS: readonly string[] = Object.freeze(['limit'])
+
+/** The members `listSlowOperations` accepts besides the common ones. */
+const SLOW_OPERATION_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy', 'minCalls'])
 
 /**
  * Copies the declared members of a dataset, so that a member the adapter added never reaches the
@@ -227,6 +252,76 @@ export class DatabaseAdminService {
   }
 
   /**
+   * Ranks the slowest operations of the store a connection addresses.
+   *
+   * The adapter returns capped text that it established carries no constant. The service then cuts
+   * every text at `statementTextMaxLength` again, whatever the adapter returned, without splitting a
+   * surrogate pair, and withholds a text that matches a sensitive pattern, in any letter case, with
+   * `textWithheldReason: 'sensitive_pattern'`. A withheld operation keeps every figure; a text the
+   * adapter withheld is never restored. No pattern is sent to the server.
+   *
+   * @param params - `connection`, `signal`, `shouldBypassCache`, `limit` (an integer from 1 to
+   *   `maxLimit`, default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
+   *   default `'total_time'`) and `minCalls` (an integer from 1 to 1000000, default
+   *   `minCallsDefault`).
+   * @returns The envelope: at most `limit` operations, the parameters applied, the name of the
+   *   source, when it started counting, how many shapes it evicted and whether it hid operations
+   *   from the admin account (`hasHiddenOperations`, as the adapter reported it).
+   * @throws DatabaseException `database.invalid_query` for an unknown member, a value of the wrong
+   *   type or a `sortBy` the engine does not support; `database.limit_exceeded` for a `limit` above
+   *   `maxLimit`; `database.connection_not_found` for an unknown connection; the rejections of a
+   *   failed read, as `getStoreSize`.
+   */
+  async listSlowOperations(
+    params?: SlowOperationListParams
+  ): Promise<AdminReadEnvelope<SlowOperationListResult>> {
+    const { connection, signal, shouldBypassCache, given } = this.#commonParams(
+      params,
+      SLOW_OPERATION_KEYS
+    )
+    const { defaultLimit, maxLimit, minCallsDefault, statementTextMaxLength, sensitivePatterns } =
+      this.#options
+    const limit = readLimit(given.limit, defaultLimit, maxLimit)
+    const { commonReads, slowOperations } = this.#capabilitiesOf(connection)
+    const isSupported = commonReads.slow_operations
+    // An engine that cannot answer has no sort keys to check: the answer is `not_supported`.
+    const sortBy = isSupported
+      ? readSortBy(given.sortBy, slowOperations.sortKeys, DEFAULT_SLOW_OPERATION_SORT)
+      : DEFAULT_SLOW_OPERATION_SORT
+    const minCalls = readMinCalls(given.minCalls, minCallsDefault)
+    return this.#runner.run({
+      connection,
+      read: 'slow_operations',
+      isSupported,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'slow_operations', limit, sortBy, minCalls],
+      execute: (reader, context) =>
+        reader.readSlowOperations(
+          { limit, sortBy, minCalls, textMaxLength: statementTextMaxLength },
+          context
+        ),
+      // Built member by member: the operations pass the text rules and a member the adapter added
+      // never reaches the caller.
+      finish: (raw) => {
+        const { items, isTruncated } = truncateRows(raw.items, limit)
+        const rules = { maxLength: statementTextMaxLength, patterns: sensitivePatterns }
+        return {
+          items: items.map((item) => finishSlowOperation(item, rules)),
+          limit,
+          isTruncated,
+          sortBy,
+          minCalls,
+          source: slowOperations.source,
+          since: raw.since,
+          evictions: raw.evictions,
+          hasHiddenOperations: raw.hasHiddenOperations
+        }
+      }
+    })
+  }
+
+  /**
    * Counts the sessions of the store a connection addresses, by state and by masked client.
    *
    * Client addresses are masked and grouped inside the call: no raw address is returned, logged,
@@ -268,6 +363,68 @@ export class DatabaseAdminService {
             : groupClientAddresses(raw.byClient, { clientLimit, clientAddressLimit })
       })
     })
+  }
+
+  /**
+   * Reads one engine-specific section of the store a connection addresses.
+   *
+   * A section is read under the same bounds, deadline and error translation as a common read. Its
+   * data is opaque to the service: it is returned as the adapter produced it, and any bound on a
+   * list section is the adapter's, which receives `limit`.
+   *
+   * @param key - A typed key the connection's adapter exports.
+   * @param params - `connection`, `signal`, `shouldBypassCache` and, on a section that is a list,
+   *   `limit` (an integer from 1 to `maxLimit`, default `defaultLimit`).
+   * @returns The envelope: the section's data, or `not_available` with a reason and a remedy.
+   * @throws DatabaseException `database.unknown_section` when the connection's adapter does not
+   *   declare the section, a key of another engine included, before anything is read;
+   *   `database.invalid_query` for an unknown member, a value of the wrong type or a `limit` on a
+   *   section that is not a list; `database.limit_exceeded` for a `limit` above `maxLimit`;
+   *   `database.connection_not_found` for an unknown connection; the rejections of a failed read,
+   *   as `getStoreSize`.
+   */
+  async getEngineSection<T>(
+    key: EngineSectionKey<T>,
+    params?: EngineSectionParams
+  ): Promise<AdminReadEnvelope<T>> {
+    const { connection, signal, shouldBypassCache, given } = this.#commonParams(
+      params,
+      SECTION_KEYS
+    )
+    const section = this.#findSection(connection, key)
+    if (!section.isList && given.limit !== undefined) {
+      throw refuseParameter('limit', 'is not a parameter of a section that is not a list')
+    }
+    // A section that is not a list ignores `limit`: the adapter gets the default.
+    const limit = readLimit(given.limit, this.#options.defaultLimit, this.#options.maxLimit)
+    return this.#runner.run({
+      connection,
+      read: 'section',
+      isSupported: true,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'section', section.id, limit],
+      execute: (reader, context) => reader.readSection(section.id, { limit }, context),
+      // The data of a section is opaque to the service; its shape is the adapter's.
+      finish: (data) => data as T
+    })
+  }
+
+  /**
+   * Turns a section id received as a string, such as a route parameter, into a key.
+   *
+   * The id is compared with the ids the connection's adapter declares, by strict equality: it is
+   * never trimmed, case-folded, split or parsed. Reads nothing from the server.
+   *
+   * @param connection - Connection name. Default: `'default'`.
+   * @param id - The section id.
+   * @returns The key of the declared section.
+   * @throws DatabaseException `database.unknown_section` when the adapter does not declare `id`;
+   *   `database.invalid_query` when `id` is not a string; `database.connection_not_found` for an
+   *   unknown connection.
+   */
+  resolveEngineSection(connection: string | undefined, id: string): EngineSectionKey<unknown> {
+    return engineSectionKey<unknown>(this.#findSection(this.#nameOf(connection), id).id)
   }
 
   /**
@@ -366,5 +523,27 @@ export class DatabaseAdminService {
    */
   #capabilitiesOf(connection: string): DatabaseCapabilities {
     return this.#databaseService.adapter(connection).describeCapabilities()
+  }
+
+  /**
+   * Finds the declared section whose id is the one given.
+   *
+   * @param connection - A registered name.
+   * @param id - The id as given; compared, never parsed.
+   * @returns The adapter's descriptor of the section.
+   * @throws DatabaseException `database.invalid_query` when `id` is not a string;
+   *   `database.unknown_section`, with `details.section`, when the adapter declares no such id.
+   */
+  #findSection(connection: string, id: unknown): DatabaseEngineSectionDescriptor {
+    if (typeof id !== 'string') {
+      throw refuseParameter('id', 'must be a string')
+    }
+    const section = this.#capabilitiesOf(connection).sections.find(
+      (candidate) => candidate.id === id
+    )
+    if (section === undefined) {
+      throw new DatabaseException(DATABASE_ERROR_CODES.UNKNOWN_SECTION, { connection, section: id })
+    }
+    return section
   }
 }

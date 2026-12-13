@@ -10,6 +10,7 @@
 import 'reflect-metadata'
 
 import { compileAdmin, twoConnections } from '../../../test/support/admin-helpers'
+import { engineSectionKey } from '../types/engine-section-key'
 import { AdminReadRunner } from './admin-read-runner'
 
 /**
@@ -68,6 +69,47 @@ describe('DatabaseAdminService: cache keys', () => {
     expect(keysOf(run)).toStrictEqual([
       ['default', 'datasets', 20, 'total_bytes'],
       ['replica', 'datasets', 3, 'record_estimate']
+    ])
+    await moduleRef.close()
+  })
+
+  /** The slow-operation read is keyed by the limit, the key and `minCalls` applied. */
+  it('keys listSlowOperations by connection, read, limit, sort key and minCalls', async () => {
+    // Arrange
+    const run = jest.spyOn(AdminReadRunner.prototype, 'run')
+    const { admin, moduleRef } = await rig()
+
+    // Act
+    await admin.listSlowOperations()
+    await admin.listSlowOperations({
+      connection: 'replica',
+      limit: 3,
+      sortBy: 'calls',
+      minCalls: 9
+    })
+
+    // Assert
+    expect(keysOf(run)).toStrictEqual([
+      ['default', 'slow_operations', 20, 'total_time', 1],
+      ['replica', 'slow_operations', 3, 'calls', 9]
+    ])
+    await moduleRef.close()
+  })
+
+  /** A section read is keyed by the connection, the section id and the limit applied. */
+  it('keys getEngineSection by connection, read, section id and limit', async () => {
+    // Arrange
+    const run = jest.spyOn(AdminReadRunner.prototype, 'run')
+    const { admin, moduleRef } = await rig()
+
+    // Act
+    await admin.getEngineSection(engineSectionKey<unknown>('fake.items'), { limit: 4 })
+    await admin.getEngineSection(engineSectionKey<unknown>('fake.summary'))
+
+    // Assert
+    expect(keysOf(run)).toStrictEqual([
+      ['default', 'section', 'fake.items', 4],
+      ['default', 'section', 'fake.summary', 20]
     ])
     await moduleRef.close()
   })

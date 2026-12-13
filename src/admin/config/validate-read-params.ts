@@ -51,7 +51,7 @@ const REPEATABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
  * @param rule - A fixed sentence naming the rule that was broken.
  * @returns The exception to throw.
  */
-function refuse(parameter: string, rule: string): DatabaseException {
+export function refuseParameter(parameter: string, rule: string): DatabaseException {
   return new DatabaseException(DATABASE_ERROR_CODES.INVALID_QUERY, { parameter, rule })
 }
 
@@ -89,7 +89,7 @@ export function assertKnownProperties(
     return {}
   }
   if (!isPlainObject(params)) {
-    throw refuse('params', 'must be an object')
+    throw refuseParameter('params', 'must be an object')
   }
   const given: Record<string, unknown> = {}
   for (const [name, value] of Object.entries(params)) {
@@ -97,7 +97,10 @@ export function assertKnownProperties(
       continue
     }
     if (!allowed.includes(name)) {
-      throw refuse(REPEATABLE_NAME.test(name) ? name : 'params', 'is not a parameter of this read')
+      throw refuseParameter(
+        REPEATABLE_NAME.test(name) ? name : 'params',
+        'is not a parameter of this read'
+      )
     }
     given[name] = value
   }
@@ -122,7 +125,7 @@ export function resolveConnectionName(
     return DEFAULT_DATABASE_CONNECTION
   }
   if (typeof value !== 'string') {
-    throw refuse('connection', 'must be a string')
+    throw refuseParameter('connection', 'must be a string')
   }
   if (!hasConnection(value)) {
     throw new DatabaseException(DATABASE_ERROR_CODES.CONNECTION_NOT_FOUND)
@@ -142,7 +145,7 @@ export function readSignal(value: unknown): AbortSignal | undefined {
     return undefined
   }
   if (!(value instanceof AbortSignal)) {
-    throw refuse('signal', 'must be an AbortSignal')
+    throw refuseParameter('signal', 'must be an AbortSignal')
   }
   return value
 }
@@ -159,7 +162,7 @@ export function readShouldBypassCache(value: unknown): boolean {
     return false
   }
   if (typeof value !== 'boolean') {
-    throw refuse('shouldBypassCache', 'must be a boolean')
+    throw refuseParameter('shouldBypassCache', 'must be a boolean')
   }
   return value
 }
@@ -180,7 +183,7 @@ export function readLimit(value: unknown, defaultLimit: number, maxLimit: number
     return defaultLimit
   }
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw refuse('limit', 'must be an integer of at least 1')
+    throw refuseParameter('limit', 'must be an integer of at least 1')
   }
   if (value > maxLimit) {
     throw new DatabaseException(DATABASE_ERROR_CODES.LIMIT_EXCEEDED, {
@@ -211,7 +214,7 @@ export function readMinCalls(value: unknown, defaultMinCalls: number): number {
     value < MIN_CALLS_MINIMUM ||
     value > MIN_CALLS_MAXIMUM
   ) {
-    throw refuse('minCalls', 'must be an integer from 1 to 1000000')
+    throw refuseParameter('minCalls', 'must be an integer from 1 to 1000000')
   }
   return value
 }
@@ -234,7 +237,7 @@ export function readSortBy<TKey extends string>(
   const key = value === undefined ? defaultKey : value
   const match = allowed.find((candidate) => candidate === key)
   if (match === undefined) {
-    throw refuse('sortBy', 'must be one of the sort keys of the connection')
+    throw refuseParameter('sortBy', 'must be one of the sort keys of the connection')
   }
   return match
 }

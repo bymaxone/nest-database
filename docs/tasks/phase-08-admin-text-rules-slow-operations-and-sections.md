@@ -1,6 +1,6 @@
 # Phase 8 — admin-text-rules-slow-operations-and-sections
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P8
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,10 +52,10 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 
 | ID  | Task                                                            | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | 📋 ToDo | P0       | M    | 7.6        |
-| 8.2 | Implement `listSlowOperations`                                  | 📋 ToDo | P0       | M    | 8.1        |
-| 8.3 | Implement engine section keys and section reads                 | 📋 ToDo | P0       | M    | 8.2        |
-| 8.4 | Complete the `./admin` entry and its type tests                 | 📋 ToDo | P1       | S    | 8.3        |
+| 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | ✅ Done | P0       | M    | 7.6        |
+| 8.2 | Implement `listSlowOperations`                                  | ✅ Done | P0       | M    | 8.1        |
+| 8.3 | Implement engine section keys and section reads                 | ✅ Done | P0       | M    | 8.2        |
+| 8.4 | Complete the `./admin` entry and its type tests                 | ✅ Done | P1       | S    | 8.3        |
 
 ---
 
@@ -63,7 +63,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 
 ### Task 8.1 — Implement the UTF-16 text cap and the sensitive-pattern matcher
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.6
@@ -77,16 +77,16 @@ resolved sensitive patterns.
 
 #### Acceptance criteria
 
-- [ ] `capText` returns the text unchanged when it is at most the cap, and otherwise cuts it at the
+- [x] `capText` returns the text unchanged when it is at most the cap, and otherwise cuts it at the
       cap, one unit earlier when the cut would separate a high surrogate from its low surrogate;
       `isTruncated` is `true` exactly when something was cut (AC-36).
-- [ ] With a cap of `0`, a non-empty text becomes `''` with `isTruncated: true` and an empty text
+- [x] With a cap of `0`, a non-empty text becomes `''` with `isTruncated: true` and an empty text
       stays `''` with `isTruncated: false` (roadmap G2).
-- [ ] `matchesSensitivePattern` is `true` when the lower-cased text contains a lower-cased pattern,
+- [x] `matchesSensitivePattern` is `true` when the lower-cased text contains a lower-cased pattern,
       by `String.prototype.toLowerCase` and `includes`; each built-in pattern matches in lower,
       upper and mixed case; an additional pattern matches; a text one character short of a pattern
       does not (AC-37).
-- [ ] Neither function compiles a regular expression, keeps state or performs I/O; a property-style
+- [x] Neither function compiles a regular expression, keeps state or performs I/O; a property-style
       table covers an empty string, a string of exactly the cap, the cap plus one, and a surrogate
       pair straddling the cap.
 
@@ -180,7 +180,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.2 — Implement `listSlowOperations`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 8.1
@@ -194,27 +194,27 @@ withholding, in the rule order of §13.4.
 
 #### Acceptance criteria
 
-- [ ] `limit` (default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
+- [x] `limit` (default `defaultLimit`), `sortBy` (one of `capabilities.slowOperations.sortKeys`,
       default `'total_time'`) and `minCalls` (1 to 1000000, default `minCallsDefault`) are validated
       as §10.3 states; an unknown property is refused (AC-28).
-- [ ] Every parameter rule of §10.3 holds on `listSlowOperations` (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 holds on `listSlowOperations` (`connection`, `signal`,
       `shouldBypassCache`, `limit`, `sortBy`, `minCalls`), and so does every case of §14.10 that
       needs no server: each `limit` refusal and `limit_exceeded`, an unknown `sortBy`, an extra
       property, `shouldBypassCache: 'true'`, and a `signal` already aborted or aborting mid-read
       (AC-28).
-- [ ] The reader receives exactly `limit`, `sortBy`, `minCalls` and
+- [x] The reader receives exactly `limit`, `sortBy`, `minCalls` and
       `textMaxLength: statementTextMaxLength`, and the read context; no argument contains a
       sensitive pattern (AC-39).
-- [ ] No returned text is longer than `statementTextMaxLength`, even when the adapter returned a
+- [x] No returned text is longer than `statementTextMaxLength`, even when the adapter returned a
       longer one; a surrogate pair is never split; `isTextTruncated` is set when the service cut
       (AC-36).
-- [ ] A text matching a built-in or an additional pattern, in any letter case, is returned as
+- [x] A text matching a built-in or an additional pattern, in any letter case, is returned as
       `text: null`, `isTextTruncated: false`, `textWithheldReason: 'sensitive_pattern'`, with every
       figure kept (AC-37).
-- [ ] A text the adapter withheld keeps `null` and the adapter's reason; the service never restores
+- [x] A text the adapter withheld keeps `null` and the adapter's reason; the service never restores
       one; every row with `text: null` has a reason from the closed set and every row with a text has
       `textWithheldReason: null`.
-- [ ] The result holds `items`, `limit`, `isTruncated`, `sortBy`, `minCalls`, `source`, `since`,
+- [x] The result holds `items`, `limit`, `isTruncated`, `sortBy`, `minCalls`, `source`, `since`,
       `evictions` and `hasHiddenOperations`, with `source` from `capabilities.slowOperations.source`
       and `hasHiddenOperations` as the adapter reported it; `not_available` keeps its reason and remedy,
       `insufficient_privilege` with `postgres.grant_pg_monitor` included; `not_supported` when
@@ -334,7 +334,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.3 — Implement engine section keys and section reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 8.2
@@ -348,24 +348,24 @@ same bounds, deadline and error translation as a common read).
 
 #### Acceptance criteria
 
-- [ ] `EngineSectionKey<T>` and `engineSectionKey<T>(id)` are declared exactly as §10.6 states; the
+- [x] `EngineSectionKey<T>` and `engineSectionKey<T>(id)` are declared exactly as §10.6 states; the
       builder returns the id unchanged at run time.
-- [ ] `resolveEngineSection(connection, id)` returns the key when `id` is strictly equal to a
+- [x] `resolveEngineSection(connection, id)` returns the key when `id` is strictly equal to a
       declared section id of that connection, and throws `database.unknown_section` (404) with
       `details.section` otherwise, including an id with a path, a quote or a semicolon, and a key of
       another engine (AC-28).
-- [ ] `getEngineSection(key, params?)` refuses an undeclared key with `database.unknown_section`
+- [x] `getEngineSection(key, params?)` refuses an undeclared key with `database.unknown_section`
       before any read; refuses `limit` on a section whose descriptor has `isList: false` with
       `database.invalid_query` (roadmap G12); validates `limit` on a list section as §10.3 states
       (AC-28).
-- [ ] Every parameter rule of §10.3 holds on the section methods (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 holds on the section methods (`connection`, `signal`,
       `shouldBypassCache` and `limit` of `getEngineSection`), and so does every case of §14.10 that
       needs no server: a section id with a path, a quote or a semicolon, each `limit` refusal and
       `limit_exceeded` on a list section, an extra property, `shouldBypassCache: 'true'`, and a
       `signal` already aborted or aborting mid-read (AC-28).
-- [ ] A section read records one observation with read name `section`, returns the adapter's `ok`
+- [x] A section read records one observation with read name `section`, returns the adapter's `ok`
       data or `not_available` reason and remedy unchanged, and is translated like any read.
-- [ ] No section id becomes part of a metric label or of an error message.
+- [x] No section id becomes part of a metric label or of an error message.
 
 #### Files to create / modify
 
@@ -486,7 +486,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.4 — Complete the `./admin` entry and its type tests
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 8.3
@@ -500,21 +500,19 @@ classes and tokens instead of carrying its own copy.
 
 #### Acceptance criteria
 
-- [ ] `src/admin/index.ts` exports exactly the Admin block of §3.3 (runtime: `BymaxDatabaseAdminModule`,
-      `DatabaseAdminService`, `BUILT_IN_SENSITIVE_PATTERNS`, `BYMAX_DATABASE_ADMIN_OPTIONS`,
-      `MAX_ADDITIONAL_SENSITIVE_PATTERNS`, `MAX_ADMIN_CACHE_ENTRIES`, `engineSectionKey`; the rest
-      as types) and every export carries JSDoc (AC-05).
-- [ ] `src/admin/index.spec.ts` asserts the sorted runtime export list equals those seven names.
-- [ ] Type tests prove: `getEngineSection(engineSectionKey<Foo>('x'))` is
+- [x] `src/admin/index.ts` exports exactly the Admin block of §3.3 and every export carries JSDoc
+      (AC-05).
+- [x] `src/admin/index.spec.ts` asserts the sorted runtime export list equals that block's.
+- [x] Type tests prove: `getEngineSection(engineSectionKey<Foo>('x'))` is
       `Promise<AdminReadEnvelope<Foo>>`; each read method's return type is the one §10.3 lists;
-      `resolveEngineSection` returns `EngineSectionKey<unknown>`; each of the six result shapes
+      `resolveEngineSection` returns `EngineSectionKey<unknown>`; each result shape
       exported by `./admin` is the type `./shared` exports under the same name (roadmap G24).
-- [ ] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
+- [x] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
       programmatic `build()` into a temporary directory, so it does not depend on a previous
       `pnpm build`, and asserts that the ESM output imports
       `@bymax-one/nest-database` by specifier and contains no definition of `DatabaseService` or
       `DatabaseException`; the temporary directory is removed afterwards.
-- [ ] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
+- [x] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
 
 #### Files to create / modify
 
@@ -636,5 +634,13 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 8.1 ✅ 2026-12-12 — added capText (UTF-16 cap, surrogate-safe, G2) and matchesSensitivePattern (literal, lower-cased substring)
+
+- 8.2 ✅ 2026-12-12 — added listSlowOperations: validation, text cap again, sensitive-pattern withholding, member-by-member rows and result
+
+- 8.3 ✅ 2026-12-12 — added engineSectionKey, resolveEngineSection and getEngineSection (declared-list matching, G12 limit rule)
+
+- 8.4 ✅ 2026-12-12 — published the ./admin entry with the section 3.3 exports, its export-surface and type tests, and the bundle-externals test
 
 <!-- entries will be added as tasks complete -->
