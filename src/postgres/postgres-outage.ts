@@ -5,7 +5,8 @@
  * `classifyError`: it maps one error value to a member of the closed set of outage reasons, using
  * Node's socket codes, PostgreSQL's SQLSTATE codes and the driver's exact messages. Codes and
  * messages are matched by equality in lookup tables, never by substring or pattern, so an
- * application error that merely quotes a driver message is not an outage.
+ * application error that merely quotes a driver message is not an outage. The one value matched by
+ * class is the adapter's own ping timeout, which the driver never produces.
  */
 import {
   CLIENT_CLOSED_MESSAGE,
@@ -17,6 +18,7 @@ import {
   POOL_CONNECT_TIMEOUT_MESSAGE,
   POOL_ENDED_MESSAGE
 } from './driver-messages'
+import { PostgresPingTimeoutError } from './postgres-ping'
 
 import type { DatabaseOutageReason } from '@bymax-one/nest-database'
 
@@ -94,8 +96,9 @@ function lookup(table: ReasonTable, value: unknown): DatabaseOutageReason | unde
 /**
  * Classifies one error value as an outage reason.
  *
- * Only the value itself is examined: walking `cause` is the core's job. The `code` is consulted
- * first (Node's socket codes, then SQLSTATE), then the `message`; a value that is not an object,
+ * Only the value itself is examined: walking `cause` is the core's job. The adapter's own ping
+ * timeout is `timeout`. Otherwise the `code` is consulted first (Node's socket codes, then
+ * SQLSTATE), then the `message`; a value that is not an object,
  * a `Proxy` whose traps throw and an object with a throwing getter all yield `null`, so the
  * function never throws.
  *
@@ -113,6 +116,9 @@ export function classifyPostgresError(error: unknown): DatabaseOutageReason | nu
     return null
   }
   try {
+    if (error instanceof PostgresPingTimeoutError) {
+      return 'timeout'
+    }
     const code: unknown = Reflect.get(error, 'code')
     const message: unknown = Reflect.get(error, 'message')
     return (

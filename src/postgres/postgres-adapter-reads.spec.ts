@@ -1,0 +1,238 @@
+/**
+ * Unit tests for the ping and the reader of the PostgreSQL adapter, as the adapter wires them.
+ *
+ * Layer: unit.
+ * Goal: the ping runs the constant statement on the application pool and classifies its timeout;
+ * every member of the reader runs on the admin pool only, even while every connection of the
+ * application pool is held; and an unknown section id reaches no statement.
+ * Mocks: `pg` is replaced by a module whose pool is the double; time is advanced with fake timers.
+ */
+import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
+
+import {
+  createMockPgModule,
+  mockPgState,
+  openOnDouble,
+  readContextOf,
+  resetMockPg
+} from '../../test/support/pg-adapter-helpers'
+import { postgresAdapter } from './postgres-adapter'
+import { PostgresPingTimeoutError } from './postgres-ping'
+import { PING } from './sql/ping.sql'
+import { STORE_SIZE } from './sql/store-size.sql'
+
+import type { OpenedAdapter } from '../../test/support/pg-adapter-helpers'
+import type { PostgresAdapterOptions } from './postgres-options'
+import type { IDatabaseAdminReader } from '@bymax-one/nest-database'
+
+jest.mock('pg', () => createMockPgModule())
+
+/** The options these specs use: a small application pool, which a test can hold entirely. */
+const SMALL_POOL: PostgresAdapterOptions = { host: 'db.example.test', pool: { max: 2 } }
+
+/**
+ * Holds every connection of the application pool.
+ *
+ * @param opened - The opened adapter.
+ * @returns How many connections are held.
+ */
+async function holdApplicationPool(opened: OpenedAdapter): Promise<number> {
+  await opened.application.connect()
+  await opened.application.connect()
+  return opened.application.connectCalls
+}
+
+/** One call per member of the reader, each with the context of a fresh read. */
+const READ_CALLS: readonly (readonly [
+  string,
+  (reader: IDatabaseAdminReader) => Promise<unknown>
+])[] = [
+  ['readStoreSize', (reader): Promise<unknown> => reader.readStoreSize(readContextOf().context)],
+  [
+    'readDatasets',
+    (reader): Promise<unknown> =>
+      reader.readDatasets({ limit: 5, sortBy: 'total_bytes' }, readContextOf().context)
+  ],
+  [
+    'readSessions',
+    (reader): Promise<unknown> =>
+      reader.readSessions({ clientAddressLimit: 3 }, readContextOf().context)
+  ],
+  [
+    'readAdminAccess',
+    (reader): Promise<unknown> => reader.readAdminAccess(readContextOf().context)
+  ],
+  [
+    'readSlowOperationSource',
+    (reader): Promise<unknown> => reader.readSlowOperationSource(readContextOf().context)
+  ],
+  [
+    'readServerVersion',
+    (reader): Promise<unknown> => reader.readServerVersion(readContextOf().context)
+  ],
+  [
+    'readSlowOperations',
+    (reader): Promise<unknown> =>
+      reader.readSlowOperations(
+        { limit: 5, sortBy: 'total_time', minCalls: 1, textMaxLength: 100 },
+        readContextOf().context
+      )
+  ],
+  ...[
+    'postgres.vacuum',
+    'postgres.buffer_cache',
+    'postgres.database_activity',
+    'postgres.server'
+  ].map((id): readonly [string, (reader: IDatabaseAdminReader) => Promise<unknown>] => [
+    `readSection ${id}`,
+    (reader): Promise<unknown> => reader.readSection(id, { limit: 5 }, readContextOf().context)
+  ])
+]
+
+describe('the ping of the adapter', () => {
+  beforeEach(() => {
+    resetMockPg()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  /** The ping is the constant statement on a client of the application pool. */
+  it('sends SELECT 1 on the application pool and never touches the admin pool', async () => {
+    // Scenario: readiness is a statement about the pool requests use (§2.4).
+    const { adapter, application, admin } = await openOnDouble(postgresAdapter(SMALL_POOL))
+
+    await adapter.ping(readContextOf().context)
+
+    expect(application.board.statements).toStrictEqual([{ text: PING, values: undefined }])
+    expect(application.board.releases).toStrictEqual([{ isDestroyed: false }])
+    expect(admin.connectCalls).toBe(0)
+  })
+
+  /** A ping that outlasts its limit is a timeout the classifier recognises. */
+  it('rejects with an error that classifies as timeout when the deadline passes', async () => {
+    // Scenario: G49: §5.3 promises database.unavailable for a ping that times out.
+    jest.useFakeTimers()
+    const { adapter, application } = await openOnDouble(postgresAdapter(SMALL_POOL))
+    application.queueConnect({ kind: 'client', delayMs: 10_000 })
+    const outcome = adapter.ping(readContextOf(2000).context).catch((error: unknown) => error)
+
+    await jest.advanceTimersByTimeAsync(2000)
+    const failure = await outcome
+
+    expect(failure).toBeInstanceOf(PostgresPingTimeoutError)
+    expect(adapter.classifyError(failure)).toBe('timeout')
+  })
+
+  /** An abort is the same timeout error and releases what arrives later. */
+  it('rejects with the ping timeout when the caller aborts', async () => {
+    // Scenario: the core aborts the signal at its own deadline.
+    jest.useFakeTimers()
+    const { adapter, application } = await openOnDouble(postgresAdapter(SMALL_POOL))
+    application.queueConnect({ kind: 'client', delayMs: 10_000 })
+    const { context, controller } = readContextOf(60_000)
+    const outcome = adapter.ping(context).catch((error: unknown) => error)
+
+    controller.abort(new Error('caller gave up'))
+    const failure = await outcome
+    await jest.advanceTimersByTimeAsync(10_000)
+
+    expect(failure).toBeInstanceOf(PostgresPingTimeoutError)
+    expect(application.board.releases).toStrictEqual([{ isDestroyed: true }])
+  })
+
+  /** A refused connection is the driver's own error, which the core translates. */
+  it('rejects with the driver error when the connection is refused', async () => {
+    // Scenario: the adapter adds nothing to a driver failure.
+    const { adapter, application } = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const refusal = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+    application.queueConnect({ kind: 'error', error: refusal })
+
+    const failure = await adapter.ping(readContextOf().context).catch((error: unknown) => error)
+
+    expect(failure).toBe(refusal)
+    expect(adapter.classifyError(failure)).toBe('unreachable')
+  })
+
+  /** A statement failure is the driver's own error and destroys the client. */
+  it('rejects with the driver error when the statement fails', async () => {
+    // Scenario: a connection that failed a ping is not returned to the pool.
+    const { adapter, application } = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const failure = new Error('Connection terminated unexpectedly')
+    application.scriptStatement(PING, { error: failure })
+
+    const outcome = await adapter.ping(readContextOf().context).catch((error: unknown) => error)
+
+    expect(outcome).toBe(failure)
+    expect(application.board.releases).toStrictEqual([{ isDestroyed: true }])
+  })
+})
+
+describe('the reader of the adapter', () => {
+  beforeEach(() => {
+    resetMockPg()
+  })
+
+  /** A read resolves with its data while every application connection is held. */
+  it('answers a read while every connection of the application pool is held', async () => {
+    // Scenario: §6.7 rule 5: the admin pool is separate, so a saturated application pool cannot
+    // starve the dashboard that would show the saturation.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const held = await holdApplicationPool(opened)
+    opened.admin.scriptStatement(STORE_SIZE, { rows: [{ store: 'shop', total_bytes: '4096' }] })
+
+    const outcome = await opened.adapter.admin().readStoreSize(readContextOf().context)
+
+    expect(outcome).toStrictEqual({
+      status: 'ok',
+      data: { store: 'shop', totalBytes: 4096, dataBytes: null, indexBytes: null }
+    })
+    expect(opened.application.connectCalls).toBe(held)
+    expect(opened.application.board.statements).toStrictEqual([])
+  })
+
+  /** No member of the reader reaches the application pool. */
+  it.each(READ_CALLS)('runs %s on the admin pool only', async (_name, call) => {
+    // Scenario: with every application connection held, the read still starts on the admin pool
+    // (its first statement is the envelope's BEGIN) and sends nothing to the application pool.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const held = await holdApplicationPool(opened)
+
+    await call(opened.adapter.admin()).catch(() => undefined)
+
+    expect(opened.admin.connectCalls).toBeGreaterThanOrEqual(1)
+    expect(opened.admin.board.statements.length).toBeGreaterThanOrEqual(1)
+    expect(opened.application.connectCalls).toBe(held)
+    expect(opened.application.board.statements).toStrictEqual([])
+  })
+
+  /** An id outside the four is refused before any statement. */
+  it('sends no statement for an unknown section id', async () => {
+    // Scenario: the service already refused it; the reader refuses again, to no pool.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+
+    const failure = await opened.adapter
+      .admin()
+      .readSection('postgres.unknown', { limit: 5 }, readContextOf().context)
+      .catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(DatabaseException)
+    expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+    expect(opened.admin.connectCalls).toBe(0)
+    expect(opened.application.connectCalls).toBe(0)
+    expect(mockPgState.pools).toHaveLength(2)
+  })
+
+  /** The admin pool's acquisitions are reported against the admin pool. */
+  it('reports the admin acquisitions against the admin pool', async () => {
+    // Scenario: the metrics can tell the two pools apart.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    opened.admin.scriptStatement(STORE_SIZE, { rows: [{ store: 's', total_bytes: '1' }] })
+
+    await opened.adapter.admin().readStoreSize(readContextOf().context)
+
+    expect(opened.acquires).toHaveLength(1)
+    expect(opened.acquires[0]).toMatchObject({ pool: 'admin', outcome: 'acquired' })
+  })
+})

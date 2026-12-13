@@ -4,8 +4,10 @@
  * Layer: driver integration. `pg` reports no acquire duration, so the adapter builds its pools from
  * a subclass that overrides `connect` and measures from the call to its outcome. `pool.query`
  * obtains its client through `this.connect`, so a query issued directly on the pool is measured
- * too. `pg` is imported as a type only: the class to extend is handed in by the adapter when it
- * opens, so this module loads without the driver.
+ * too. The subclass also keeps the clients it handed out until they are released, so the adapter
+ * can count and destroy what is still checked out when it closes, and makes `end` idempotent. `pg`
+ * is imported as a type only: the class to extend is handed in by the adapter when it opens, so
+ * this module loads without the driver.
  */
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from './driver-messages'
 
@@ -25,6 +27,11 @@ export interface AcquireProbe {
   readonly observer: IDatabaseAdapterObserver
   /** The clock, in milliseconds. Default: `performance.now`. */
   readonly now?: () => number
+  /**
+   * Where the pool keeps the clients it handed out and that were not released yet. The pool adds a
+   * client when an acquisition succeeds and removes it when the pool reports its release.
+   */
+  readonly checkedOut?: Set<PoolClient>
 }
 
 /** The callback of the callback form of `Pool.connect`, as the driver declares it. */
@@ -104,7 +111,10 @@ function beginAcquire(probe: AcquireProbe): {
  * `acquired` when the promise resolves and `timeout` or `error` when it rejects, then rejects with
  * the very same error. In the callback form it reports before calling the caller's callback with
  * the original arguments. `pool.query` is measured through the callback form, because the driver's
- * `query` calls `this.connect`.
+ * `query` calls `this.connect`. A client is recorded in `probe.checkedOut` before the caller sees
+ * it and dropped when the pool emits `release` for it. `end` starts the driver's `end` once and
+ * returns that same promise to every later call, so a second `end` (the application's own, then the
+ * adapter's) is absorbed instead of rejecting.
  *
  * @param PoolClass - The `pg.Pool` class, loaded by the adapter when it opens.
  * @returns A class whose constructor takes the pool configuration and the probe.
@@ -114,10 +124,24 @@ export function createInstrumentedPoolClass(
 ): new (config: PoolConfig, probe: AcquireProbe) => Pool {
   return class InstrumentedPool extends PoolClass {
     readonly #probe: AcquireProbe
+    #ending: Promise<void> | undefined
 
     constructor(config: PoolConfig, probe: AcquireProbe) {
       super(config)
       this.#probe = probe
+      this.on('release', (_error: unknown, client: PoolClient) => {
+        this.#probe.checkedOut?.delete(client)
+      })
+    }
+
+    override end(): Promise<void>
+    override end(callback: () => void): void
+    override end(callback?: () => void): Promise<void> | void {
+      this.#ending ??= super.end()
+      if (callback === undefined) {
+        return this.#ending
+      }
+      void this.#ending.then(callback)
     }
 
     override connect(): Promise<PoolClient>
@@ -130,6 +154,7 @@ export function createInstrumentedPoolClass(
             acquire.failed(error)
           } else {
             acquire.acquired()
+            this.#track(client)
           }
           callback(error, client, done)
         })
@@ -138,6 +163,7 @@ export function createInstrumentedPoolClass(
       return super.connect().then(
         (client) => {
           acquire.acquired()
+          this.#track(client)
           return client
         },
         (error: unknown) => {
@@ -145,6 +171,12 @@ export function createInstrumentedPoolClass(
           throw error
         }
       )
+    }
+
+    #track(client: PoolClient | undefined): void {
+      if (client !== undefined) {
+        this.#probe.checkedOut?.add(client)
+      }
     }
   }
 }

@@ -441,6 +441,169 @@ describe('createInstrumentedPoolClass', () => {
     })
   })
 
+  describe('the checked-out clients', () => {
+    /** Builds a pool whose probe keeps the clients it hands out. */
+    function buildTracked(): { pool: Pool; double: PoolDouble; checkedOut: Set<PoolClient> } {
+      const checkedOut = new Set<PoolClient>()
+      const InstrumentedPool = createInstrumentedPoolClass(poolDoubleClass())
+      const pool = new InstrumentedPool(
+        { max: 3 },
+        { pool: 'application', observer: spyObserver().observer, checkedOut }
+      )
+      return { pool, double: pool as unknown as PoolDouble, checkedOut }
+    }
+
+    /** A client of the promise form is recorded until it is released. */
+    it('records a client of the promise form until it is released', async () => {
+      // Scenario: the adapter can count what is still checked out at close.
+      const { pool, checkedOut } = buildTracked()
+
+      const client = await pool.connect()
+      const sizeWhileHeld = checkedOut.size
+      const isRecorded = checkedOut.has(client)
+      client.release()
+
+      expect(sizeWhileHeld).toBe(1)
+      expect(isRecorded).toBe(true)
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A client of the callback form is recorded before the caller's callback runs. */
+    it('records a client of the callback form before the callback runs', async () => {
+      // Scenario: the caller's callback already sees the client in the set.
+      const { pool, checkedOut } = buildTracked()
+      let sizeInCallback = -1
+
+      await new Promise<void>((resolve) => {
+        pool.connect((_error, client, done) => {
+          sizeInCallback = checkedOut.size
+          done()
+          expect(client).toBeDefined()
+          resolve()
+        })
+      })
+
+      expect(sizeInCallback).toBe(1)
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A query on the pool records its client and drops it when the query finishes. */
+    it('drops the client of a query once the query finished', async () => {
+      // Scenario: pool.query checks a client out and releases it itself.
+      const { pool, checkedOut } = buildTracked()
+
+      await pool.query('SELECT 1')
+
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A destroyed release drops the client as well. */
+    it('drops a client released with the destroy flag', async () => {
+      // Scenario: release(true) is a release like any other for the record.
+      const { pool, checkedOut } = buildTracked()
+      const client = await pool.connect()
+
+      client.release(true)
+
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A failed acquisition records nothing. */
+    it('records nothing when the acquisition fails', async () => {
+      // Scenario: no client arrived, so there is nothing to destroy at close.
+      const { pool, double, checkedOut } = buildTracked()
+      double.queueConnect({ kind: 'error', error: new Error('refused') })
+
+      await pool.connect().catch(() => undefined)
+
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A callback with neither an error nor a client records nothing. */
+    it('records nothing when the callback form delivers no client', () => {
+      // Scenario: the driver's types allow an absent client; the pool must not record `undefined`.
+      const { pool, checkedOut } = buildTracked()
+      jest.spyOn(PoolDouble.prototype, 'connect').mockImplementation(((
+        callback: (
+          error: Error | undefined,
+          client: PoolClient | undefined,
+          done: () => void
+        ) => void
+      ) => {
+        callback(undefined, undefined, () => undefined)
+      }) as never)
+      const callback = jest.fn()
+
+      pool.connect(callback)
+
+      expect(callback).toHaveBeenCalledTimes(1)
+      expect(checkedOut.size).toBe(0)
+    })
+
+    /** A pool whose probe has no record still works. */
+    it('works without a record to keep', async () => {
+      // Scenario: the record is optional; release has nothing to drop.
+      const { pool } = build()
+
+      const client = await pool.connect()
+
+      expect(() => {
+        client.release()
+      }).not.toThrow()
+    })
+  })
+
+  describe('end', () => {
+    /** The driver's end runs once; every call returns that promise. */
+    it('starts the driver end once and returns the same promise to a second call', async () => {
+      // Scenario: the application ends the pool, then the adapter does; neither rejects.
+      const { pool, double } = build()
+      const endSpy = jest.spyOn(PoolDouble.prototype, 'end')
+
+      const first = pool.end()
+      const second = pool.end()
+      await Promise.all([first, second])
+
+      expect(second).toBe(first)
+      expect(endSpy).toHaveBeenCalledTimes(1)
+      expect(double.ended).toBe(true)
+    })
+
+    /** The callback form is called once the pool ended, also when the pool was already ending. */
+    it('calls the callback form back after the end, also on a second call', async () => {
+      // Scenario: the callback form shares the first end.
+      const { pool } = build()
+      const first = jest.fn()
+      const second = jest.fn()
+
+      pool.end(first)
+      pool.end(second)
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(first).toHaveBeenCalledTimes(1)
+      expect(second).toHaveBeenCalledTimes(1)
+    })
+
+    /** The promise returned to a call waits for the clients checked out. */
+    it('waits for a client that is still checked out', async () => {
+      // Scenario: end settles only after the held client is released.
+      const { pool, double } = build()
+      const client = await pool.connect()
+      const settled = jest.fn()
+
+      const ending = pool.end().then(settled)
+      await Promise.resolve()
+      const callsWhileHeld = settled.mock.calls.length
+      client.release()
+      await ending
+
+      expect(callsWhileHeld).toBe(0)
+      expect(settled).toHaveBeenCalledTimes(1)
+      expect(double.ended).toBe(true)
+    })
+  })
+
   describe('the subclass', () => {
     /** The subclass extends the class it was given. */
     it('extends the class it is given', () => {
@@ -454,8 +617,8 @@ describe('createInstrumentedPoolClass', () => {
       expect(pool).toBeInstanceOf(PoolDouble)
     })
 
-    /** It overrides `connect` and defines nothing else on its prototype. */
-    it('defines only connect beside the constructor', () => {
+    /** It overrides `connect` and `end` and defines nothing else on its prototype. */
+    it('defines only connect and end beside the constructor', () => {
       // Arrange
       const InstrumentedPool = createInstrumentedPoolClass(poolDoubleClass())
 
@@ -463,7 +626,7 @@ describe('createInstrumentedPoolClass', () => {
       const names = Object.getOwnPropertyNames(InstrumentedPool.prototype).sort()
 
       // Assert
-      expect(names).toStrictEqual(['connect', 'constructor'])
+      expect(names).toStrictEqual(['connect', 'constructor', 'end'])
     })
 
     /** An instance has no own property the base class does not give it: the probe is private. */
