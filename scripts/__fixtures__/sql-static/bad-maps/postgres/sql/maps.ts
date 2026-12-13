@@ -18,7 +18,7 @@ export const LIST = ['SELECT 1']
 export const WITH_SUBSTITUTION = Object.freeze({ a: A, b: `SELECT ${B}` })
 export const WITH_CALL = Object.freeze({ a: A, b: build() })
 export const WITH_SPREAD = Object.freeze({ ...OTHER })
-export const WITH_COMPUTED = Object.freeze({ [KEY]: A })
+export const WITH_COMPUTED = Object.freeze({ [KEY]: A }) // violation: computed-member
 export const WITH_METHOD = Object.freeze({
   a: A,
   b() {

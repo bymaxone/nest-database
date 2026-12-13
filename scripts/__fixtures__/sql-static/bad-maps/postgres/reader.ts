@@ -39,6 +39,6 @@ export async function run(client: Queryable, key: string): Promise<void> {
   await client.query(WITH_SHORTHAND_VARIABLE[key]) // violation: map-value-not-constant
   await client.query(OUTSIDE_MAP[key]) // violation: map-outside-sql
   await client.query(getMap()[key]) // violation: not-constant
-  const text = NOT_FROZEN[key]
+  const text = NOT_FROZEN[key] // violation: computed-member
   await client.query(text) // violation: not-module-constant
 }

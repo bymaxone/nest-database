@@ -149,7 +149,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-maps'))
 
       // Assert
-      expect(expected).toHaveLength(17)
+      expect(expected).toHaveLength(19)
       expect(violations).toEqual(expected)
     })
 
@@ -157,7 +157,7 @@ describe('check-sql-static', () => {
      * A `query` member that is not called.
      *
      * A bound method, a destructured `query`, a renamed destructuring and an element read all
-     * carry text past the check and fail.
+     * carry text past the check and fail, and so does every later use of a variable named `query`.
      */
     it('fails a query member that is not called', () => {
       // Arrange
@@ -167,16 +167,18 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-query-reference'))
 
       // Assert
-      expect(expected).toHaveLength(4)
+      expect(expected).toHaveLength(5)
       expect(violations).toEqual(expected)
     })
 
     /**
-     * The closed list of ways to reach a `query` member other than a checked call: a member read,
-     * a binding by name or by computed name, a computed member that is called or read from a value
-     * with a `query` member, every use of `Reflect` but a `Reflect.get` of another literal name,
-     * and the string `query` handed elsewhere. One line per case fails on its rule; a computed read
-     * of a value with no `query` member and `Reflect.get(x, 'code')` pass.
+     * The three rules that close every way of reaching a `query` member other than a checked call.
+     *
+     * The name `query` outside a call or a type, a computed key whose type may be `query`
+     * (bindings, assignment patterns, calls and reads alike) and every use of `Reflect` or of the
+     * reflective `Object` reads on a value with a `query` member fail, one case per line; a local
+     * `Reflect` is not the global one. Keys typed as numbers or other names, the global
+     * `Reflect.get(x, 'code')` and `Object.entries` of a value with no `query` member pass.
      */
     it('fails every way of reaching the member that is not a checked call', () => {
       // Arrange
@@ -186,7 +188,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-computed'))
 
       // Assert
-      expect(expected).toHaveLength(23)
+      expect(expected).toHaveLength(36)
       expect(violations).toEqual(expected)
     })
   })

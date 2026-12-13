@@ -8,5 +8,5 @@ export function run(client: Queryable): void {
   const { query } = client // violation: query-reference
   const { query: renamed } = client // violation: query-reference
   const picked = client['query'] // violation: query-reference
-  void [bound, query, renamed, picked]
+  void [bound, query, renamed, picked] // violation: query-reference
 }

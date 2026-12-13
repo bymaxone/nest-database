@@ -18,9 +18,9 @@
  * A template literal with a substitution, a concatenation, a parameter, a property access, a local
  * variable, a configuration object and a spread all fail. So does any reference to a `query`
  * member that is not itself called, because `client.query.bind(client)` or a destructured `query`
- * would carry text past the check; `reachRule` lists every other way of reaching the member that
- * fails. Reflection through `Object` with a computed key is beyond a static check, and review
- * covers it.
+ * would carry text past the check: `reachRule` states the three rules that close every other way
+ * of reaching the member. Under `src/postgres/` the name `query` is therefore reserved for calls
+ * and types; an event or a variable of that name takes another.
  *
  * Identifiers are resolved by the compiler's checker, so a local that shadows an import, an alias
  * and a re-export are followed correctly.
@@ -48,16 +48,27 @@ import {
  */
 export const AUDITED_COMPLETION = Object.freeze({ file: null, name: null })
 
-/** Compiler options for the resolution of identifiers: syntax and symbols only, no library. */
+/**
+ * Compiler options for the resolution of identifiers and of the types of computed keys. The
+ * standard library is loaded so that a key's type, and the globals `Reflect` and `Object`, resolve.
+ */
 const COMPILER_OPTIONS = Object.freeze({
   target: ts.ScriptTarget.ES2024,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
-  noLib: true,
+  lib: ['lib.es2024.d.ts'],
   types: [],
   noEmit: true,
   skipLibCheck: true
 })
+
+/** The `Object` functions that hand member values over without naming the member. */
+const REFLECTIVE_OBJECT_READS = Object.freeze([
+  'values',
+  'entries',
+  'getOwnPropertyDescriptor',
+  'getOwnPropertyDescriptors'
+])
 
 /** The directory, relative to `src/`, whose constants are the only statement texts. */
 const SQL_DIRECTORY = 'postgres/sql/'
@@ -285,8 +296,23 @@ function createScanner(srcDir, completion, program) {
   }
 
   /**
-   * Tells whether a use of `Reflect` is the one form allowed: `Reflect.get(x, 'name')` with a
-   * string-literal name other than `query`.
+   * Tells whether an identifier names a global the runtime provides, declared only in declaration
+   * files, and not a local that shadows it.
+   *
+   * @param {ts.Identifier} node - The identifier.
+   * @returns {boolean} True when every declaration of its symbol lies in a declaration file.
+   */
+  function isAmbientGlobal(node) {
+    const declarations = checker.getSymbolAtLocation(node)?.declarations ?? []
+    return (
+      declarations.length > 0 &&
+      declarations.every((declaration) => declaration.getSourceFile().isDeclarationFile)
+    )
+  }
+
+  /**
+   * Tells whether a use of `Reflect` is the one form allowed: the global `Reflect.get(x, 'name')`
+   * with a string-literal name other than `query`.
    *
    * @param {ts.Identifier} node - An identifier spelled `Reflect`.
    * @returns {boolean} True for the allowed form.
@@ -300,54 +326,144 @@ function createScanner(srcDir, completion, program) {
       ts.isCallExpression(call) &&
       call.expression === access &&
       isPlainString(call.arguments[1]) &&
-      call.arguments[1].text !== 'query'
+      call.arguments[1].text !== 'query' &&
+      isAmbientGlobal(node)
     )
+  }
+
+  /**
+   * Tells whether a node reads member values through the global `Object`, without naming them,
+   * from a value that may have a `query` member.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True for a call of `Object.values`, `Object.entries` or the property
+   *   descriptors whose argument has a `query` member, or a type that does not say.
+   */
+  function isReflectiveObjectRead(node) {
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+      return false
+    }
+    const { expression: target, name } = node.expression
+    const argument = node.arguments[0]
+    return (
+      ts.isIdentifier(target) &&
+      target.text === 'Object' &&
+      REFLECTIVE_OBJECT_READS.includes(name.text) &&
+      isAmbientGlobal(target) &&
+      (argument === undefined || mayHoldQuery(checker.getTypeAtLocation(argument)))
+    )
+  }
+
+  /**
+   * Tells whether a value of a type may carry a `query` member.
+   *
+   * @param {ts.Type} type - The type.
+   * @returns {boolean} True for a type with a `query` property, for `any` and `unknown`, and for a
+   *   type parameter whose constraint may carry one.
+   */
+  function mayHoldQuery(type) {
+    if ((type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) {
+      return true
+    }
+    const constraint = type.isTypeParameter() ? checker.getBaseConstraintOfType(type) : type
+    return constraint === undefined || constraint.getProperty('query') !== undefined
+  }
+
+  /**
+   * Tells whether a node lies within the statement text of a `query` call, which the text rules
+   * judge: a map read there selects among constants, whatever its key.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True when it is, or is inside, the first argument of a call of a `query`
+   *   member.
+   */
+  function isStatementText(node) {
+    for (let current = node; current.parent !== undefined; current = current.parent) {
+      const call = current.parent
+      if (
+        ts.isCallExpression(call) &&
+        call.arguments[0] === current &&
+        isQueryMember(call.expression)
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Tells whether the type of a computed key can never be `query`: a number, or string literals
+   * that are all other names.
+   *
+   * @param {ts.Type} type - The type of the key.
+   * @returns {boolean} True when no value of the type names the `query` member.
+   */
+  function isSafeKey(type) {
+    if (type.isUnion()) {
+      return type.types.every(isSafeKey)
+    }
+    if (type.isStringLiteral()) {
+      return type.value !== 'query'
+    }
+    return (type.flags & ts.TypeFlags.NumberLike) !== 0
+  }
+
+  /**
+   * Tells whether the name `query` sits where it may: as the member of a call, or in a type.
+   *
+   * @param {ts.Node} node - An identifier or a string spelled `query`.
+   * @returns {boolean} True for `x.query(...)`, `x['query'](...)`, a member of an interface or a
+   *   type literal, and anything inside a type.
+   */
+  function isAllowedQueryName(node) {
+    const parent = node.parent
+    if (isQueryMember(parent) && (parent.name === node || parent.argumentExpression === node)) {
+      return isCallee(parent)
+    }
+    if (ts.isPropertySignature(parent) || ts.isMethodSignature(parent)) {
+      return true
+    }
+    for (let current = parent; current !== undefined; current = current.parent) {
+      if (ts.isTypeNode(current)) {
+        return true
+      }
+    }
+    return false
   }
 
   /**
    * Names the rule a node breaks by reaching a `query` member other than by a checked call.
    *
-   * The cases are closed: (1) `x.query` or `x['query']` that is not called; (2) a binding named
-   * `query`, by identifier or by string; (3) a binding whose name is computed; (4) `x[key]` whose
-   * key is not a string literal, when it is called or when `x` has a `query` member; (5) any use
-   * of `Reflect` but `Reflect.get(x, 'name')` for a name other than `query`; (6) the string
-   * `query` anywhere else in an expression, such as a key handed to
-   * `Object.getOwnPropertyDescriptor`.
+   * Three rules close every way of reaching the member: (1) the name `query`, as an identifier or
+   * a string, appears only as the member of a call or in a type, so an uncalled member, a binding,
+   * an object key, a destructuring and a string key handed elsewhere all fail; (2) a computed key
+   * has a type that can never be `query`, a number or other string literals, whatever the object,
+   * outside the statement text that the text rules judge; (3) `Reflect` is used only as the global
+   * `Reflect.get(x, 'name')` for another name, and `Object.values`, `Object.entries` and the
+   * property descriptors, which hand a member over without naming it, read no value that may have
+   * a `query` member. A value whose type hides the member, such as a generic constrained only to
+   * `object`, is beyond a static check, and review covers it.
    *
    * @param {ts.Node} node - The node.
    * @returns {string | null} The rule, or `null` when the node reaches no `query` member.
    */
   function reachRule(node) {
-    if (isQueryMember(node)) {
-      return isCallee(node) ? null : 'query-reference'
+    if ((ts.isIdentifier(node) || isPlainString(node)) && node.text === 'query') {
+      return isAllowedQueryName(node) ? null : 'query-reference'
     }
-    if (ts.isBindingElement(node)) {
-      const name = node.propertyName ?? node.name
-      if (ts.isComputedPropertyName(name)) {
-        return 'computed-member'
-      }
-      // A nested pattern has no text; an identifier or a string names the member.
-      return name.text === 'query' ? 'query-reference' : null
-    }
-    if (ts.isElementAccessExpression(node) && !isPlainString(node.argumentExpression)) {
-      const isReachable =
-        isCallee(node) ||
-        checker.getTypeAtLocation(node.expression).getProperty('query') !== undefined
-      return isReachable ? 'computed-member' : null
+    const key = ts.isElementAccessExpression(node)
+      ? node.argumentExpression
+      : ts.isComputedPropertyName(node)
+        ? node.expression
+        : undefined
+    if (key !== undefined && !isPlainString(key)) {
+      const isSafe = isSafeKey(checker.getTypeAtLocation(key)) || isStatementText(node)
+      return isSafe ? null : 'computed-member'
     }
     if (ts.isIdentifier(node) && node.text === 'Reflect') {
       return isAllowedReflect(node) ? null : 'reflect'
     }
-    if (isPlainString(node) && node.text === 'query') {
-      const parent = node.parent
-      const isKeyOfMember =
-        ts.isElementAccessExpression(parent) ||
-        ts.isBindingElement(parent) ||
-        (ts.isComputedPropertyName(parent) && ts.isBindingElement(parent.parent))
-      const isType = ts.isLiteralTypeNode(parent)
-      return isKeyOfMember || isType ? null : 'query-literal'
-    }
-    return null
+    return isReflectiveObjectRead(node) ? 'reflect' : null
   }
 
   return (sourceFile) => {
