@@ -1,6 +1,6 @@
 # Phase 12 — postgres-reader-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P12
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 | ID   | Task                                       | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 12.1 | Implement the read envelope executor       | ✅ Done | P0       | L    | 11.4, 6.5  |
-| 12.2 | Implement the store size and dataset reads | 📋 ToDo | P0       | M    | 12.1       |
+| 12.2 | Implement the store size and dataset reads | ✅ Done | P0       | M    | 12.1       |
 | 12.3 | Implement the session reads                | 📋 ToDo | P0       | M    | 12.1       |
 | 12.4 | Implement the admin-access read            | 📋 ToDo | P0       | L    | 12.1       |
 
@@ -240,7 +240,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.2 — Implement the store size and dataset reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 12.1
@@ -253,11 +253,11 @@ and map their rows onto `StoreSize` and `RawDatasets`, choosing the dataset stat
 
 #### Acceptance criteria
 
-- [ ] `STORE_SIZE`, `DATASETS_BY_TOTAL_BYTES` and `DATASETS_BY_RECORD_ESTIMATE` equal the statements
+- [x] `STORE_SIZE`, `DATASETS_BY_TOTAL_BYTES` and `DATASETS_BY_RECORD_ESTIMATE` equal the statements
       of §11.2 and §11.3 and are asserted by text (AC-32).
-- [ ] `readStoreSize` resolves `ok` with `store`, `totalBytes` converted exactly, and `dataBytes`
+- [x] `readStoreSize` resolves `ok` with `store`, `totalBytes` converted exactly, and `dataBytes`
       and `indexBytes` `null` (PostgreSQL reports no split for a database).
-- [ ] `readDatasets` selects the statement by `sortBy` from `DATASET_STATEMENTS`, a frozen map
+- [x] `readDatasets` selects the statement by `sortBy` from `DATASET_STATEMENTS`, a frozen map
       exported from `src/postgres/sql/datasets.sql.ts` whose two values are the two constants, and
       passes the element access `DATASET_STATEMENTS[params.sortBy]` directly to the query call:
       form (c) of `check:sql-static` (task 11.4), so no string is assembled and the gate passes
@@ -265,9 +265,9 @@ and map their rows onto `StoreSize` and `RawDatasets`, choosing the dataset stat
       items, each with `kind: 'table'` and every figure converted exactly, and
       `isScanTruncated: false`, because the statement ranks every table and the adapter sets no
       ceiling on the tables examined (§11.3, AC-31).
-- [ ] SQLSTATE `42501` resolves `not_available` / `insufficient_privilege` with `remedy: null`;
+- [x] SQLSTATE `42501` resolves `not_available` / `insufficient_privilege` with `remedy: null`;
       every other failure propagates from the executor.
-- [ ] A figure above `Number.MAX_SAFE_INTEGER` rejects with `database.admin_read_failed`.
+- [x] A figure above `Number.MAX_SAFE_INTEGER` rejects with `database.admin_read_failed`.
 
 #### Files to create / modify
 
@@ -675,3 +675,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 12.1 ✅ 2026-12-13 — the read envelope executor, its four statements and the exact 64-bit conversion
+- 12.2 ✅ 2026-12-13 — the store size and dataset reads with their three statements, selected by sort key from a frozen map

@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 12 / 19 phases done (63%)
-**Tasks done**: 55 / 86
+**Tasks done**: 56 / 86
 **Active phase**: P12 — postgres-reader-common-reads
 **Blocked**: —
 
@@ -49,7 +49,7 @@
 | P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | ✅ Done        | 3/3      | M    | 2026-12-13   |
 | P10 | observability — readiness indicator, pool metrics, log event codes                                          | ✅ Done        | 5/5      | M    | 2026-12-13   |
 | P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | ✅ Done        | 4/4      | L    | 2026-12-13   |
-| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 🔄 In Progress | 1/4      | L    | 2026-12-13   |
+| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 🔄 In Progress | 2/4      | L    | 2026-12-13   |
 | P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | 📋 ToDo        | 0/4      | L    | —            |
 | P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | 📋 ToDo        | 0/4      | M    | —            |
 | P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | 📋 ToDo        | 0/5      | L    | —            |
