@@ -175,10 +175,13 @@ describe('check-sql-static', () => {
      * The three rules that close every way of reaching a `query` member other than a checked call.
      *
      * The name `query` outside a call or a type, a computed key whose type may be `query`
-     * (bindings, assignment patterns, calls and reads alike) and every use of `Reflect` or of the
-     * reflective `Object` reads on a value with a `query` member fail, one case per line; a local
-     * `Reflect` is not the global one. Keys typed as numbers or other names, the global
-     * `Reflect.get(x, 'code')` and `Object.entries` of a value with no `query` member pass.
+     * (bindings, assignment patterns, calls and reads alike, and a read nested in the statement
+     * text), a type assertion that could mint a key type, every use of `Reflect`, `globalThis` or
+     * of the global `Object` but `Object.name`, and the reflective `Object` reads on a value that
+     * may have a `query` member fail, one case per line; a local `Reflect` is not the global one.
+     * Keys typed as numbers or other names, a map read that is itself the statement text,
+     * `as const`, the global `Reflect.get(x, 'code')`, `Object.freeze` and `Object.entries` of a
+     * value with no `query` member pass.
      */
     it('fails every way of reaching the member that is not a checked call', () => {
       // Arrange
@@ -188,7 +191,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-computed'))
 
       // Assert
-      expect(expected).toHaveLength(36)
+      expect(expected).toHaveLength(51)
       expect(violations).toEqual(expected)
     })
   })

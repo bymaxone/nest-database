@@ -1,3 +1,5 @@
+import { MAP } from './sql/maps'
+
 interface Queryable {
   query: (text: string) => Promise<unknown>
 }
@@ -16,7 +18,10 @@ export async function run(
   name: 'a' | 'b',
   loose: string,
   mixed: 'a' | 'query',
-  error: object
+  error: object,
+  record: Record<string, number>,
+  opaque: unknown,
+  either: Queryable | Plain
 ): Promise<void> {
   const { ['query']: literal } = client // violation: query-reference
   const { [key]: chosen } = client // violation: computed-member
@@ -28,7 +33,7 @@ export async function run(
   const aliased = client[key] // violation: computed-member
   await client[key]!(callerText) // violation: computed-member
   await client[key].call(client, callerText) // violation: computed-member
-  const anyKey = (plain as unknown as Record<string, number>)[loose] // violation: computed-member
+  const anyKey = record[loose] // violation: computed-member
   const shape = { ['query']: 1 } // violation: query-reference
   const named = { query: 1 } // violation: query-reference
   const event = ['query', 'end'] // violation: query-reference
@@ -40,10 +45,27 @@ export async function run(
   const unnamed = Reflect.get(error) // violation: reflect
   const passed = wrap(Reflect.get, 'a') // violation: reflect
   const values = Object.values(client) // violation: reflect
-  const entries = Object.entries(client as unknown) // violation: reflect
+  const entries = Object.entries(opaque) // violation: reflect
   const descriptor = Object.getOwnPropertyDescriptors(client) // violation: reflect
-  const mixedRead = (plain as unknown as Record<string, number>)[mixed] // violation: computed-member
-  await client.query(callerText, [(plain as unknown as Record<string, number>)[loose]]) // violation: not-module-constant, computed-member
+  const mixedRead = record[mixed] // violation: computed-member
+  await client.query(callerText, [record[loose]]) // violation: not-module-constant, computed-member
+  await client.query(String(record[loose])) // violation: not-constant, computed-member
+  let captured: unknown
+  await client.query(MAP[((captured = client[key]), loose)]) // violation: computed-member
+  await client.query(MAP[loose])
+  await client.query(MAP[loose], record[loose]) // violation: computed-member
+  const same = Object.freeze(client)
+  const handed = wrap(Object.values, 'a') // violation: reflect
+  await client[loose as 'a'](callerText) // violation: type-assertion
+  const minted = <'a'>loose // violation: type-assertion
+  const lookup = Object.getOwnPropertyDescriptor // violation: reflect
+  const alias = Object // violation: reflect
+  const byElement = Object['values'](client) // violation: reflect
+  const { values: taken } = Object // violation: reflect
+  const viaGlobal = globalThis.Object // violation: reflect, reflect
+  const fromUnion = Object.values(either) // violation: reflect
+  const frozen = Object.freeze({ a: 1 })
+  const fixed = ['a', 'b'] as const
   const none = Object.values() // violation: reflect
   const notObject = JSON.values(client)
   const label = `query${name}`
@@ -54,7 +76,8 @@ export async function run(
   const { a } = plain
   void [literal, chosen, aliased, anyKey, shape, named, event, read, dynamic, reflection]
   void [viaElement, has, unnamed, passed, values, entries, descriptor, code, value, indexed]
-  void [plainEntries, a, mixedRead, none, notObject, label]
+  void [plainEntries, a, mixedRead, none, notObject, label, minted, lookup, alias, byElement]
+  void [taken, viaGlobal, fromUnion, frozen, fixed, captured, same, handed]
 }
 
 /** A variable named `query` is reported wherever it appears, also as the object of a call. */
@@ -68,7 +91,7 @@ export async function named(
 
 /** A generic value reveals nothing: unconstrained, its members are refused. */
 export function generic<T, U extends object>(open: T, closed: U): unknown {
-  return [Object.values(open), Object.entries(closed)] // violation: reflect
+  return [Object.values(open), Object.entries(closed), closed as unknown as T] // violation: reflect, type-assertion
 }
 
 /** A local `Reflect` that hands the member over is not the global one. */

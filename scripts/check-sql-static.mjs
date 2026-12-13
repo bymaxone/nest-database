@@ -332,25 +332,37 @@ function createScanner(srcDir, completion, program) {
   }
 
   /**
-   * Tells whether a node reads member values through the global `Object`, without naming them,
-   * from a value that may have a `query` member.
+   * Tells whether a use of the global `Object` is allowed: as `Object.name`, where a name that
+   * hands member values over without naming them (`values`, `entries`, the property descriptors)
+   * is called at once on a value that cannot have a `query` member.
    *
-   * @param {ts.Node} node - The node.
-   * @returns {boolean} True for a call of `Object.values`, `Object.entries` or the property
-   *   descriptors whose argument has a `query` member, or a type that does not say.
+   * @param {ts.Identifier} node - An identifier spelled `Object` that names the global.
+   * @returns {boolean} True for the allowed forms.
    */
-  function isReflectiveObjectRead(node) {
-    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+  function isAllowedObject(node) {
+    const access = node.parent
+    if (!ts.isPropertyAccessExpression(access) || access.expression !== node) {
       return false
     }
-    const { expression: target, name } = node.expression
-    const argument = node.arguments[0]
+    if (!REFLECTIVE_OBJECT_READS.includes(access.name.text)) {
+      return true
+    }
+    const call = access.parent
+    const argument =
+      ts.isCallExpression(call) && call.expression === access ? call.arguments[0] : undefined
+    return argument !== undefined && !mayHoldQuery(checker.getTypeAtLocation(argument))
+  }
+
+  /**
+   * Tells whether a type assertion is one that cannot mint the type of a key: `as const`, or an
+   * assertion to a type parameter.
+   *
+   * @param {ts.AsExpression | ts.TypeAssertion} node - The assertion.
+   * @returns {boolean} True for the allowed forms.
+   */
+  function isAllowedAssertion(node) {
     return (
-      ts.isIdentifier(target) &&
-      target.text === 'Object' &&
-      REFLECTIVE_OBJECT_READS.includes(name.text) &&
-      isAmbientGlobal(target) &&
-      (argument === undefined || mayHoldQuery(checker.getTypeAtLocation(argument)))
+      ts.isConstTypeReference(node.type) || checker.getTypeFromTypeNode(node.type).isTypeParameter()
     )
   }
 
@@ -358,37 +370,30 @@ function createScanner(srcDir, completion, program) {
    * Tells whether a value of a type may carry a `query` member.
    *
    * @param {ts.Type} type - The type.
-   * @returns {boolean} True for a type with a `query` property, for `any` and `unknown`, and for a
-   *   type parameter whose constraint may carry one.
+   * @returns {boolean} True for a type with a `query` property, for a union one of whose members
+   *   has one, for `any` and `unknown`, and for a type parameter whose constraint may carry one.
    */
   function mayHoldQuery(type) {
     if ((type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) {
       return true
+    }
+    if (type.isUnion()) {
+      return type.types.some(mayHoldQuery)
     }
     const constraint = type.isTypeParameter() ? checker.getBaseConstraintOfType(type) : type
     return constraint === undefined || constraint.getProperty('query') !== undefined
   }
 
   /**
-   * Tells whether a node lies within the statement text of a `query` call, which the text rules
+   * Tells whether a node is itself the statement text of a `query` call, which the text rules
    * judge: a map read there selects among constants, whatever its key.
    *
    * @param {ts.Node} node - The node.
-   * @returns {boolean} True when it is, or is inside, the first argument of a call of a `query`
-   *   member.
+   * @returns {boolean} True for the first argument of a call of a `query` member.
    */
   function isStatementText(node) {
-    for (let current = node; current.parent !== undefined; current = current.parent) {
-      const call = current.parent
-      if (
-        ts.isCallExpression(call) &&
-        call.arguments[0] === current &&
-        isQueryMember(call.expression)
-      ) {
-        return true
-      }
-    }
-    return false
+    const call = node.parent
+    return ts.isCallExpression(call) && call.arguments[0] === node && isQueryMember(call.expression)
   }
 
   /**
@@ -438,11 +443,14 @@ function createScanner(srcDir, completion, program) {
    * a string, appears only as the member of a call or in a type, so an uncalled member, a binding,
    * an object key, a destructuring and a string key handed elsewhere all fail; (2) a computed key
    * has a type that can never be `query`, a number or other string literals, whatever the object,
-   * outside the statement text that the text rules judge; (3) `Reflect` is used only as the global
-   * `Reflect.get(x, 'name')` for another name, and `Object.values`, `Object.entries` and the
-   * property descriptors, which hand a member over without naming it, read no value that may have
-   * a `query` member. A value whose type hides the member, such as a generic constrained only to
-   * `object`, is beyond a static check, and review covers it.
+   * unless the access is itself the statement text that the text rules judge, and since a type
+   * assertion could mint that type, none is allowed but `as const`, one to a type parameter and
+   * one that is itself the statement text;
+   * (3) `Reflect` is used only as the global `Reflect.get(x, 'name')` for another name, the global
+   * `Object` only as `Object.name`, with `values`, `entries` and the property descriptors called at
+   * once on no value that may have a `query` member, and `globalThis` not at all. A value whose
+   * type hides the member, such as a generic constrained only to `object`, is beyond a static
+   * check, and review covers it.
    *
    * @param {ts.Node} node - The node.
    * @returns {string | null} The rule, or `null` when the node reaches no `query` member.
@@ -460,10 +468,16 @@ function createScanner(srcDir, completion, program) {
       const isSafe = isSafeKey(checker.getTypeAtLocation(key)) || isStatementText(node)
       return isSafe ? null : 'computed-member'
     }
+    if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+      return isAllowedAssertion(node) || isStatementText(node) ? null : 'type-assertion'
+    }
     if (ts.isIdentifier(node) && node.text === 'Reflect') {
       return isAllowedReflect(node) ? null : 'reflect'
     }
-    return isReflectiveObjectRead(node) ? 'reflect' : null
+    if (ts.isIdentifier(node) && node.text === 'Object' && isAmbientGlobal(node)) {
+      return isAllowedObject(node) ? null : 'reflect'
+    }
+    return ts.isIdentifier(node) && node.text === 'globalThis' ? 'reflect' : null
   }
 
   return (sourceFile) => {
