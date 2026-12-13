@@ -154,7 +154,7 @@ describe('DatabaseAdminService.resolveEngineSection', () => {
 
       // Assert
       expect(error.code).toBe(DATABASE_ERROR_CODES.INVALID_QUERY)
-      expect(error.details).toMatchObject({ parameter: 'id' })
+      expect(error.details).toStrictEqual({ parameter: 'id', rule: 'must be a string' })
       await moduleRef.close()
     }
   )
@@ -266,7 +266,10 @@ describe('DatabaseAdminService.getEngineSection: parameters', () => {
       )
 
       // Assert
-      expect(error.details).toMatchObject({ parameter: 'limit' })
+      expect(error.details).toStrictEqual({
+        parameter: 'limit',
+        rule: 'is not a parameter of a section that is not a list'
+      })
       expect(section).not.toHaveBeenCalled()
       await current.moduleRef.close()
     }
