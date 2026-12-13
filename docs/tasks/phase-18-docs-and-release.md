@@ -585,7 +585,7 @@ Completion Protocol (after the agent reports done):
 Add the release workflow of §21 (a tag on `main`, the full gate set, `npm publish --provenance`
 through OIDC trusted publishing, no long-lived token), prove it with a dry run, set the package
 version to `0.1.0`, and audit every one of the 67 items of §26 against evidence, listing the
-readings G1–G60, R4-a, R7-a to R7-f and R9-a that remain open for the owner. No tag is created and nothing is published.
+readings G1–G60, R4-a, R7-a to R7-f, R9-a and R9-b that remain open for the owner. No tag is created and nothing is published.
 
 #### Acceptance criteria
 
@@ -610,7 +610,7 @@ readings G1–G60, R4-a, R7-a to R7-f and R9-a that remain open for the owner. N
 - [ ] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
       the "Acceptance traceability (§26)" table of the roadmap; an item without evidence is a
       blocker reported to the owner, never ticked.
-- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f and R9-a, is marked "confirmed by the owner" or "open", and the
+- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f, R9-a and R9-b, is marked "confirmed by the owner" or "open", and the
       open ones are listed in the pull request for the owner's decision.
 
 #### Files to create / modify
@@ -645,7 +645,7 @@ REQUIRED READING (only these sections — do not load more):
   § Acceptance traceability (§26), § Facts not confirmed in official documentation
 - The "Phase-local reading" sections of `docs/tasks/phase-04-database-service-and-module.md`,
   `docs/tasks/phase-07-admin-module-and-common-reads.md` and
-  `docs/tasks/phase-09-admin-result-cache.md` (readings R4-a, R7-a to R7-f and R9-a)
+  `docs/tasks/phase-09-admin-result-cache.md` (readings R4-a, R7-a to R7-f, R9-a and R9-b)
 - npm's documentation of trusted publishing and `npm publish --provenance` — read it for the npm
   CLI version and the workflow permissions it requires; do not configure from memory
 - `.github/workflows/ci.yml` and `.github/workflows/mutation.yml` (actions pinned by commit SHA)
@@ -695,9 +695,9 @@ DELIVERABLES
      inconsistent" table: "confirmed by the owner" only where the owner has said so in an issue or
      a review on the repository, otherwise "open".
    - Below that table, add a table "Phase-local readings" with one row for each of R4-a, R7-a to
-     R7-f and R9-a (its identifier, the task file that states it, a one-line summary) and the same
+     R7-f, R9-a and R9-b (its identifier, the task file that states it, a one-line summary) and the same
      "Status" column under the same rule. The roadmap's table holds only G1–G60, so without this
-     table those eight readings would get no status.
+     table those readings would get no status.
    - Do not edit `docs/technical_specification.md`: its checklist is the owner's to tick
      (roadmap G55).
 6. Pull request description: the dry-run result, the coverage and mutation summaries, every ⛔

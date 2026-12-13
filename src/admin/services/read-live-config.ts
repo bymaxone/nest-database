@@ -6,7 +6,8 @@
  * translation and exactly one observation. A read that rejects leaves its member `null` and never
  * fails the call: a dashboard must render the configuration of a server that is down. Only the
  * caller withdrawing, by aborting its signal, rejects the call. Every read runs with `cacheKey: null`
- * because the live members are stored only together, as one entry, never one by one.
+ * because the live members are stored only together, as one entry, never one by one (see
+ * `readCachedLiveConfig`).
  */
 import type { AdminReadRequest, AdminReadRunner } from './admin-read-runner'
 import type { AdminReadOutcome } from '@bymax-one/nest-database'
@@ -21,6 +22,8 @@ import type {
 export interface LiveConfigMembers {
   /** True when at least one live read resolved. */
   isReachable: boolean
+  /** True when any live read that was made rejected, whatever its member says. */
+  hasRejectedRead: boolean
   /** The slow-operation source, or `null`. */
   slowOperationSource: SlowOperationSourceState | null
   /** The server version, or `null`. */
@@ -194,11 +197,13 @@ export async function readLiveConfig(
     settle(readVersion(runner, common))
   ])
   const settledReads = [source, access, version]
-  if (signal?.aborted === true && settledReads.some((read) => read?.isRejected === true)) {
+  const hasRejectedRead = settledReads.some((read) => read?.isRejected === true)
+  if (signal?.aborted === true && hasRejectedRead) {
     throw signal.reason
   }
   return {
     isReachable: settledReads.some((read) => read !== null && !read.isRejected),
+    hasRejectedRead,
     slowOperationSource: source?.isRejected === false ? held.source : null,
     serverVersion: dataOf(version),
     adminAccess: dataOf(access)

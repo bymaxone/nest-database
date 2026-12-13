@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 8 / 19 phases done (42%) · **Tasks done**: 42 / 86
+**Overall progress**: 🔄 9 / 19 phases done (47%) · **Tasks done**: 45 / 86
 
 | ID  | Phase file                                                                                                                             | Status    | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- |
@@ -24,8 +24,8 @@ the roadmap (roadmap § "Update protocol").
 | P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | ✅ Done   | 3/3      | M    |
 | P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | ✅ Done   | 5/5      | L    |
 | P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | ✅ Done   | 6/6      | L    |
-| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | 👀 Review | 4/4      | M    |
-| P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | 📋 ToDo   | 0/3      | M    |
+| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | ✅ Done   | 4/4      | M    |
+| P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | 👀 Review | 3/3      | M    |
 | P10 | [phase-10-observability.md](./phase-10-observability.md)                                                                               | 📋 ToDo   | 0/5      | M    |
 | P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 📋 ToDo   | 0/4      | L    |
 | P12 | [phase-12-postgres-reader-common-reads.md](./phase-12-postgres-reader-common-reads.md)                                                 | 📋 ToDo   | 0/4      | L    |
@@ -197,7 +197,7 @@ Tasks absent from the register own tooling, tests or proofs, not a public name. 
   PROJECT, CURRENT PHASE, PRECONDITIONS, REQUIRED READING, TASK, DELIVERABLES, Constraints,
   Verification and Completion Protocol.
 - **References**: every task cites the specification sections it implements as `§N.M`; readings
-  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P4, P7 and P9 also carry phase-local readings `R4-a`, `R7-a` to `R7-f` and `R9-a`).
+  where the specification is silent are cited by their roadmap ID (`G1` to `G60`; P4, P7 and P9 also carry phase-local readings `R4-a`, `R7-a` to `R7-f`, `R9-a` and `R9-b`).
 - **Gates**: `pnpm verify` is the aggregate every task runs; it grows as phases add gates
   (P0 defines it; P11 adds the statement gates; P17 adds the public-surface gate, and runs the
   threat matrix as a CI step outside `pnpm verify`; P18 adds the API-surface gate and the smoke

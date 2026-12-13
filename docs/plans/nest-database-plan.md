@@ -26,9 +26,9 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 8 / 19 phases done (42%)
-**Tasks done**: 42 / 86
-**Active phase**: P8 — admin-text-rules-slow-operations-and-sections
+**Overall progress**: 🔄 9 / 19 phases done (47%)
+**Tasks done**: 45 / 86
+**Active phase**: P9 — admin-result-cache
 **Blocked**: —
 
 ---
@@ -45,8 +45,8 @@
 | P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done   | 3/3      | M    | 2026-12-12   |
 | P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done   | 5/5      | L    | 2026-12-12   |
 | P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done   | 6/6      | L    | 2026-12-12   |
-| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | 👀 Review | 4/4      | M    | 2026-12-12   |
-| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 📋 ToDo   | 0/3      | M    | —            |
+| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done   | 4/4      | M    | 2026-12-12   |
+| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 👀 Review | 3/3      | M    | 2026-12-12   |
 | P10 | observability — readiness indicator, pool metrics, log event codes                                          | 📋 ToDo   | 0/5      | M    | —            |
 | P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | 📋 ToDo   | 0/4      | L    | —            |
 | P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 📋 ToDo   | 0/4      | L    | —            |
@@ -179,11 +179,11 @@ overturn any of them, and the release audit (task 18.5) lists those still standi
 
 Writing each task against the specification's text surfaced the points below. Each is stated in
 full in the task that applies it; this table indexes them so the release audit (task 18.5) can
-list every one. Phases P4, P7 and P9 also keep phase-local readings R4-a, R7-a to R7-f and R9-a in
+list every one. Phases P4, P7 and P9 also keep phase-local readings R4-a, R7-a to R7-f, R9-a and R9-b in
 their task files (a classifier answer outside the closed set of outage reasons, absent versus
 `undefined` parameters, counting of refused and aborted reads, a clearable client deadline timer,
 the readiness flag read from `BYMAX_DATABASE_OPTIONS`, the envelope of a `not_supported` answer, a
-rejected live read of `describeConfig`, and counting a joined read that rejects).
+rejected live read of `describeConfig`, counting a joined read that rejects, and which rejected live read keeps a `describeConfig` result out of the cache).
 
 | ID  | Applied in               | The gap and the reading                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -904,7 +904,7 @@ evidence before the release.
   - [ ] `pnpm check:api` and `pnpm smoke` join the gates and pass.
   - [ ] The release workflow passes a dry run with provenance and no long-lived token.
   - [ ] Every §26 item is ticked with its evidence, and each reading (G1–G60 and the phase-local
-        readings R4-a, R7-a to R7-f and R9-a) is either confirmed by the owner or listed as open.
+        readings R4-a, R7-a to R7-f, R9-a and R9-b) is either confirmed by the owner or listed as open.
 - **Context / preconditions**: P17 merged.
 - **Rules-of-phase**:
   1. The README and the CHANGELOG ship in the package: write them as a release would.

@@ -34,7 +34,7 @@ import { engineSectionKey } from '../types/engine-section-key'
 import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
 import { finishSlowOperation } from './finish-slow-operations'
-import { readLiveConfig } from './read-live-config'
+import { readCachedLiveConfig } from './read-cached-live-config'
 
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
 import type {
@@ -64,6 +64,7 @@ import type {
   SlowOperationListResult,
   SlowOperationSortKey
 } from '@bymax-one/nest-database/shared'
+import type { OnApplicationShutdown } from '@nestjs/common'
 
 /** The sort key `listDatasets` uses when the caller names none. */
 const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
@@ -100,7 +101,7 @@ function toDatasetStats(dataset: DatasetStats): DatasetStats {
  * member and every value of the wrong type with `database.invalid_query`; nothing is coerced.
  */
 @Injectable()
-export class DatabaseAdminService {
+export class DatabaseAdminService implements OnApplicationShutdown {
   readonly #databaseService: DatabaseService
   readonly #moduleOptions: BymaxDatabaseModuleOptions
   readonly #options: ResolvedDatabaseAdminOptions
@@ -123,6 +124,16 @@ export class DatabaseAdminService {
     this.#moduleOptions = moduleOptions
     this.#options = options
     this.#runner = new AdminReadRunner(databaseService, options)
+  }
+
+  /**
+   * Empties the result cache at application shutdown and stores nothing from then on.
+   *
+   * Reads in flight are not cancelled: the core closes the pools, and the adapter rejects them with
+   * `database.not_ready`, as it rejects every read made after.
+   */
+  onApplicationShutdown(): void {
+    this.#runner.close()
   }
 
   /**
@@ -437,7 +448,9 @@ export class DatabaseAdminService {
    *
    * @param params - `connection`, `signal` and `shouldBypassCache`; nothing else is accepted.
    * @returns The configuration, frozen. `isReachable` is `true` when at least one live read
-   *   resolved.
+   *   resolved. The live members are reused for `cacheTtlMs` as one entry, and only when every live
+   *   read that was made resolved: `readAt` is when they were read and `isCached` says whether this
+   *   call sent a statement.
    * @throws DatabaseException `database.invalid_query` for an unknown member or a value of the wrong
    *   type; `database.connection_not_found` for an unknown connection; the abort reason of `signal`
    *   when the caller aborts.
@@ -447,24 +460,24 @@ export class DatabaseAdminService {
     const adapter = this.#databaseService.adapter(connection)
     const description = adapter.describe()
     const capabilities = adapter.describeCapabilities()
-    const live = await readLiveConfig(this.#runner, {
-      connection,
-      capabilities,
-      signal,
-      shouldBypassCache
-    })
+    const { members, isCached } = await readCachedLiveConfig(
+      this.#runner,
+      this.#databaseService,
+      { connection, capabilities, signal, shouldBypassCache },
+      this.#options.cacheTtlMs
+    )
     return Object.freeze({
       connection,
       engine: this.#databaseService.engineOf(connection),
       bounds: this.#boundsOf(description.adminMaxConnections),
       adapter: description,
       capabilities,
-      isReachable: live.isReachable,
-      slowOperationSource: live.slowOperationSource,
-      serverVersion: live.serverVersion,
-      adminAccess: live.adminAccess,
-      readAt: new Date().toISOString(),
-      isCached: false
+      isReachable: members.isReachable,
+      slowOperationSource: members.slowOperationSource,
+      serverVersion: members.serverVersion,
+      adminAccess: members.adminAccess,
+      readAt: members.readAt,
+      isCached
     })
   }
 
