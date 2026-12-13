@@ -35,30 +35,26 @@ function maskIpv4(address: string): string {
  * Lists the groups of one side of a `::`.
  *
  * @param side - The text on one side of the `::`, possibly empty.
- * @returns Its groups; an embedded dotted quad counts as the two groups it stands for.
+ * @returns Its groups as written; an embedded dotted quad stays one entry.
  */
 function groupsOf(side: string | undefined): string[] {
-  if (side === undefined || side === '') {
-    return []
-  }
-  return side.split(':').flatMap((group) => (group.includes('.') ? ['0', '0'] : [group]))
+  return side === undefined || side === '' ? [] : side.split(':')
 }
 
 /**
- * Expands the address that `isIPv6` accepted to its eight groups.
+ * Expands the address that `isIPv6` accepted far enough to read its first groups.
  *
  * @param address - A valid IPv6 address with no zone.
- * @returns The eight groups, as written (an embedded dotted quad stands for two groups of zero).
+ * @returns The groups with the `::` filled in with zero groups. An embedded dotted quad is the last
+ *   entry and stands for two groups, so it takes one slot less; it is never among the groups kept.
  */
 function expandGroups(address: string): string[] {
   const [head, tail] = address.split('::')
   const left = groupsOf(head)
-  if (tail === undefined) {
-    return left
-  }
   const right = groupsOf(tail)
-  const zeros = Array.from({ length: IPV6_GROUPS - left.length - right.length }, () => '0')
-  return [...left, ...zeros, ...right]
+  const quadSlots = address.includes('.') ? 1 : 0
+  const missing = IPV6_GROUPS - quadSlots - left.length - right.length
+  return [...left, ...Array.from({ length: missing }, () => '0'), ...right]
 }
 
 /**

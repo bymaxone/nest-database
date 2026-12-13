@@ -133,6 +133,26 @@ describe('AdminReadRunner: answers', () => {
   })
 
   /**
+   * `durationMs` is the time the reader took.
+   *
+   * It is the difference of the monotonic clock before and after the reader answered.
+   */
+  it('reports the time the reader took as durationMs', async () => {
+    // Arrange
+    const { runner, moduleRef } = await build()
+    const clock = jest.spyOn(performance, 'now')
+    clock.mockReturnValueOnce(1000).mockReturnValue(1030)
+
+    // Act
+    const envelope = await runner.run(request())
+
+    // Assert
+    expect(envelope.durationMs).toBe(30)
+    clock.mockRestore()
+    await moduleRef.close()
+  })
+
+  /**
    * `readAt` is the time the read finished.
    *
    * It is stamped after the reader answered, by the application's clock.
@@ -260,6 +280,7 @@ describe('AdminReadRunner: answers', () => {
     // Assert
     expect(error.code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
     expect(error.cause).toBeInstanceOf(TypeError)
+    expect(error.cause).toHaveProperty('message', 'The admin reader resolved an unknown status.')
     expect(recorded).toHaveBeenCalledTimes(1)
     expect(recorded).toHaveBeenCalledWith(observation('error'))
     await moduleRef.close()

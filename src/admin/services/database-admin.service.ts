@@ -51,14 +51,8 @@ import type {
 /** The sort key `listDatasets` uses when the caller names none. */
 const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
-/** The members `getStoreSize` accepts besides the common ones: none. */
-const STORE_SIZE_KEYS: readonly string[] = Object.freeze([])
-
-/** The members `describeConfig` accepts besides the common ones: none. */
-const CONFIG_KEYS: readonly string[] = Object.freeze([])
-
-/** The members `getSessionsByState` accepts besides the common ones: none. */
-const SESSION_KEYS: readonly string[] = Object.freeze([])
+/** The members of a read that takes none besides the common ones. */
+const NO_EXTRA_PARAMS: readonly string[] = Object.freeze([])
 
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
@@ -157,7 +151,7 @@ export class DatabaseAdminService {
    *   `database.admin_read_failed` when the read fails; the abort reason of `signal`.
    */
   async getStoreSize(params?: StoreSizeParams): Promise<AdminReadEnvelope<StoreSize>> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, STORE_SIZE_KEYS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
     const capabilities = this.#capabilitiesOf(connection)
     return this.#runner.run({
       connection,
@@ -225,7 +219,7 @@ export class DatabaseAdminService {
    *   read, as `getStoreSize`.
    */
   async getSessionsByState(params?: SessionsParams): Promise<AdminReadEnvelope<SessionsByState>> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, SESSION_KEYS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
     const { clientLimit, clientAddressLimit } = this.#options
     return this.#runner.run({
       connection,
@@ -271,7 +265,7 @@ export class DatabaseAdminService {
    *   when the caller aborts.
    */
   async describeConfig(params?: StoreSizeParams): Promise<DatabaseAdminConfig> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, CONFIG_KEYS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
     const adapter = this.#databaseService.adapter(connection)
     const description = adapter.describe()
     const capabilities = adapter.describeCapabilities()

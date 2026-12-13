@@ -661,3 +661,33 @@ describe('DatabaseAdminService: describeConfig leaks nothing', () => {
     await moduleRef.close()
   })
 })
+
+describe('DatabaseAdminService: reads that take only the common members', () => {
+  /**
+   * A member with an unusual name.
+   *
+   * The three reads that take no member of their own refuse any other name, spaces included, and
+   * never repeat a name that is not a short identifier.
+   */
+  it.each([['getStoreSize'], ['getSessionsByState'], ['describeConfig']] as const)(
+    '%s refuses a member whose name is not an identifier',
+    async (method) => {
+      // Arrange
+      const { admin, recorded, moduleRef } = await rig()
+
+      // Act
+      const error = (await rejectionOf(
+        admin[method]({ 'Stryker was here': true } as never)
+      )) as DatabaseException
+
+      // Assert
+      expect(error.code).toBe(DATABASE_ERROR_CODES.INVALID_QUERY)
+      expect(error.details).toStrictEqual({
+        parameter: 'params',
+        rule: 'is not a parameter of this read'
+      })
+      expect(recorded).not.toHaveBeenCalled()
+      await moduleRef.close()
+    }
+  )
+})

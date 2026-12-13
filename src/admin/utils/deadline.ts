@@ -71,6 +71,7 @@ export function createReadDeadline(options: ReadDeadlineOptions): ReadDeadline {
   }
   // Built before anything can abort the controller, so no abort is missed.
   const interruption = new Promise<Raced<never>>((resolve) => {
+    // Stryker disable next-line ObjectLiteral,BooleanLiteral: an `AbortSignal` fires `abort` once, so `once` only releases the listener early and no behaviour depends on it.
     controller.signal.addEventListener(
       'abort',
       () => {
@@ -85,6 +86,7 @@ export function createReadDeadline(options: ReadDeadlineOptions): ReadDeadline {
   if (callerSignal?.aborted === true) {
     onCallerAbort()
   } else {
+    // Stryker disable next-line ObjectLiteral,BooleanLiteral: `dispose` removes the listener, and `abort` fires once, so `once` changes nothing observable.
     callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
   }
   return {

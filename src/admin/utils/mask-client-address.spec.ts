@@ -59,7 +59,10 @@ describe('maskClientAddress: IPv6', () => {
   it.each([
     ['1:2:3:4:5:6:1.2.3.4', '1:2:3:x'],
     ['::1.2.3.4', '0:0:0:x'],
-    ['64:ff9b::192.0.2.1', '64:ff9b:0:x']
+    ['64:ff9b::192.0.2.1', '64:ff9b:0:x'],
+    ['::2:3:4:5:6:1.2.3.4', '0:2:3:x'],
+    ['1::3:4:5:6:1.2.3.4', '1:0:3:x'],
+    ['1:2:3:4:5:6:7:8', '1:2:3:x']
   ])('masks %s as %s', (raw, masked) => {
     // Arrange / Act / Assert
     expect(maskClientAddress(raw)).toBe(masked)

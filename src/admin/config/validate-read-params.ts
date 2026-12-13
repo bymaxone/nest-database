@@ -62,9 +62,10 @@ function refuse(parameter: string, rule: string): DatabaseException {
  * @returns `true` for a plain object; `false` for `null`, an array, a class instance or a primitive.
  */
 function isPlainObject(value: unknown): value is object {
-  if (typeof value !== 'object' || value === null) {
+  if (value === null) {
     return false
   }
+  // A primitive has the prototype of its wrapper, which is neither `Object.prototype` nor `null`.
   const prototype: unknown = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
 }

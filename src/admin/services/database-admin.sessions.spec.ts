@@ -20,6 +20,7 @@ import {
 } from '../../../test/support/admin-helpers'
 
 import type { DatabaseException } from '@bymax-one/nest-database'
+import type { IDatabaseAdapter } from '@bymax-one/nest-database'
 import type { AdminReadOutcome, RawSessions } from '@bymax-one/nest-database/shared'
 import type { FakeAdapterOptions } from '@bymax-one/nest-database/testing'
 
@@ -357,6 +358,33 @@ describe('DatabaseAdminService: getSessionsByState', () => {
     expect(JSON.stringify([error.message, error.details, error.getResponse()])).not.toContain(
       SENTINEL
     )
+    await moduleRef.close()
+  })
+
+  /**
+   * An adapter that ignores `clientAddressLimit: 0`.
+   *
+   * The service does not trust it: with `clientLimit: 0` the answer has `byClient: null` and none of
+   * the addresses the adapter returned.
+   */
+  it('drops the addresses of an adapter that ignores a limit of 0', async () => {
+    // Arrange
+    const base = createFakeAdapter()
+    const adapter: IDatabaseAdapter = {
+      ...base,
+      admin: () => ({
+        ...base.admin(),
+        readSessions: sessions([{ address: SENTINEL, count: 2 }])
+      })
+    }
+    const { admin, moduleRef } = await compileAdmin([{ adapter }], { clientLimit: 0 })
+
+    // Act
+    const envelope = await admin.getSessionsByState()
+
+    // Assert
+    expect(dataOf(envelope).byClient).toBeNull()
+    expect(JSON.stringify(envelope)).not.toContain(SENTINEL)
     await moduleRef.close()
   })
 })

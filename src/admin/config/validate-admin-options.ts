@@ -73,13 +73,10 @@ function isDictionary(value: unknown): value is Dictionary {
  * @returns `true` when one UTF-16 unit of `text` is a control character.
  */
 function hasControlCharacter(text: string): boolean {
-  for (let index = 0; index < text.length; index += 1) {
-    const unit = text.charCodeAt(index)
-    if (unit <= 0x1f || unit === 0x7f) {
-      return true
-    }
-  }
-  return false
+  return Array.from(text).some((character) => {
+    const unit = character.charCodeAt(0)
+    return unit <= 0x1f || unit === 0x7f
+  })
 }
 
 /**

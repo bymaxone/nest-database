@@ -32,10 +32,9 @@ export const {
   optionsInjectionToken: BYMAX_DATABASE_ADMIN_RAW_OPTIONS
 })
   .setClassMethodName('forRoot')
-  .setExtras<BymaxDatabaseAdminModuleExtras>({ isGlobal: false }, (definition, extras) => ({
+  .setExtras<BymaxDatabaseAdminModuleExtras>({}, (definition, extras) => ({
     ...definition,
-    // The extras are merged over the default, so an `isGlobal` given as `undefined` replaces it:
-    // the module is global only when the application said `true`.
+    // The module is global only when the application said `true`.
     global: extras.isGlobal ?? false
   }))
   .build()
