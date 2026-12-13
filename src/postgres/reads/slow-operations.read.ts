@@ -11,6 +11,7 @@ import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-databas
 
 import { parseExactInteger, parseExactIntegerOrNull } from '../postgres-numbers'
 import { hasPostgresConstant } from '../postgres-text-check'
+import { toIsoTimestampOrNull } from '../postgres-timestamps'
 import { runInReadEnvelope } from '../read-envelope'
 import { POSTGRES_REMEDY_CODES } from '../remedy-codes'
 import {
@@ -155,23 +156,6 @@ function toOperation(row: OperationRow, id: string, textMaxLength: number): Slow
 }
 
 /**
- * Turns the `since` column into an ISO 8601 string.
- *
- * @param value - The column: the driver parses `timestamptz` to a `Date`.
- * @returns The ISO string, or `null` when the server reported none.
- * @throws DatabaseException `database.admin_read_failed` for any other value.
- */
-function toIsoOrNull(value: unknown): string | null {
-  if (value === null) {
-    return null
-  }
-  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
-    throw new DatabaseException(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
-  }
-  return value.toISOString()
-}
-
-/**
  * Runs the three steps of §11.5 on a connection inside a read envelope.
  *
  * @param client - A connection of the admin pool inside the envelope.
@@ -214,7 +198,7 @@ async function rank(
     status: 'ok',
     data: {
       items,
-      since: toIsoOrNull(info?.since ?? null),
+      since: toIsoTimestampOrNull(info?.since ?? null),
       evictions: parseExactIntegerOrNull(info?.evictions ?? null),
       hasHiddenOperations: hiddenEntries > 0
     }

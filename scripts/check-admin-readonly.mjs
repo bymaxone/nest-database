@@ -40,7 +40,7 @@ import {
 
 /**
  * The single-quoted literals a statement may hold: exactly those of the statements of the
- * read envelope, the sessions, the admin-access and the slow-operation reads.
+ * read envelope, the sessions, the admin-access, the slow-operation, the section and the server-version reads.
  */
 export const ALLOWED_LITERALS = Object.freeze([
   'statement_timeout',
@@ -51,6 +51,8 @@ export const ALLOWED_LITERALS = Object.freeze([
   'max_connections',
   'USAGE',
   'pg_stat_statements',
+  'server_version',
+  'server_version_num',
   'pg_write_all_data',
   'pg_write_server_files',
   'pg_execute_server_program',

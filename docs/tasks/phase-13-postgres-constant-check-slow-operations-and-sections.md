@@ -1,6 +1,6 @@
 # Phase 13 — postgres-constant-check-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P13
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -58,7 +58,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 | ---- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 13.1 | Implement `hasPostgresConstant`                                 | ✅ Done | P0       | L    | 12.4       |
 | 13.2 | Implement the slow-operation source and the slow-operation read | ✅ Done | P0       | L    | 13.1       |
-| 13.3 | Implement the four PostgreSQL sections and the server version   | 📋 ToDo | P0       | L    | 12.4, 8.4  |
+| 13.3 | Implement the four PostgreSQL sections and the server version   | ✅ Done | P0       | L    | 12.4, 8.4  |
 | 13.4 | Extend the read-only gate to every statement of §11             | 📋 ToDo | P0       | S    | 13.2, 13.3 |
 
 ---
@@ -515,7 +515,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.3 — Implement the four PostgreSQL sections and the server version
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.4, 8.4
@@ -531,31 +531,31 @@ in the same envelope; and the statement of §11.8 with `readServerVersion`, whic
 
 #### Acceptance criteria
 
-- [ ] The four statements are module-level constants whose text equals §11.6, asserted by text
+- [x] The four statements are module-level constants whose text equals §11.6, asserted by text
       (AC-32); `postgres.vacuum` binds `$1 = limit + 1`, returns at most `limit` entries and sets
       `isTruncated` and `limit` itself (roadmap reading G12).
-- [ ] The five section types are copied from §11.6 with every member's JSDoc; every member of every
+- [x] The five section types are copied from §11.6 with every member's JSDoc; every member of every
       section type is documented; `deadRatio` and `hitRatio` are `null` when both terms are zero and
       never default to `0` or `1`; every timestamp is ISO 8601 or `null`.
-- [ ] `postgres.server` runs `SECTION_SERVER` and then statements A, B and C of §11.7 in the same
+- [x] `postgres.server` runs `SECTION_SERVER` and then statements A, B and C of §11.7 in the same
       envelope and reports `adminRole` as the eight-member `PostgresAdminRole`, with the scan table
       of §11.7 applied (AC-47).
-- [ ] `POSTGRES_SECTIONS` holds one typed key per section id (`postgres.vacuum`,
+- [x] `POSTGRES_SECTIONS` holds one typed key per section id (`postgres.vacuum`,
       `postgres.buffer_cache`, `postgres.database_activity`, `postgres.server`), and a frozen list
       of four `DatabaseEngineSectionDescriptor`s exists with `isList: true` for vacuum only.
-- [ ] No section returns a host name, an address, a data directory, a configuration path, a role
+- [x] No section returns a host name, an address, a data directory, a configuration path, a role
       name or a setting value beyond the two version settings; a test asserts the exact key set of
       each section's data.
-- [ ] `SERVER_VERSION` equals the statement of §11.8, asserted by text (AC-32); `readServerVersion`
+- [x] `SERVER_VERSION` equals the statement of §11.8, asserted by text (AC-32); `readServerVersion`
       sends it, with no bind value, inside the envelope of §11.1 on the admin pool, and resolves
       the `server_version` string unchanged, never parsed and never `null` (AC-30).
-- [ ] The failure mapping of §11.8 holds: SQLSTATE `57014` reaches the caller as
+- [x] The failure mapping of §11.8 holds: SQLSTATE `57014` reaches the caller as
       `database.read_timeout` through the envelope, and any other error is rethrown by identity
       for the service to translate (§10.5, step 7); no `42501` is turned into an outcome, because
       the method resolves its value directly (§6.4).
-- [ ] Each read is exported from a file under `src/postgres/reads/`, like the reads of phase
+- [x] Each read is exported from a file under `src/postgres/reads/`, like the reads of phase
       12, so task 14.2 finds it there.
-- [ ] `scripts/check-admin-readonly.mjs` adds exactly the literals of this task's statements,
+- [x] `scripts/check-admin-readonly.mjs` adds exactly the literals of this task's statements,
       `'server_version'` and `'server_version_num'`, to `ALLOWED_LITERALS`; both gates pass on the
       five constants (AC-51).
 
@@ -898,5 +898,7 @@ Completion Protocol (after the agent reports done):
 - 13.1 ✅ 2026-12-13 — hasPostgresConstant: the pure, linear constant check of §11.5 with its accepting, rejecting and cut-text tables
 
 - 13.2 ✅ 2026-12-13 — slow-operation source and read: the six statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
+
+- 13.3 ✅ 2026-12-13 — the four PostgreSQL sections with their statements, types, typed keys and descriptors, the server-version read of §11.8 and the literals they add to the read-only gate
 
 <!-- entries will be added as tasks complete -->

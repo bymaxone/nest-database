@@ -12,6 +12,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  SECTION_BUFFER_CACHE,
+  SECTION_DATABASE_ACTIVITY,
+  SECTION_SERVER,
+  SECTION_VACUUM
+} from '../../src/postgres/sql/sections.sql'
+import { SERVER_VERSION } from '../../src/postgres/sql/server-version.sql'
+import {
   SLOW_OPERATION_SOURCE,
   SLOW_OPERATION_SOURCE_PROBE,
   SLOW_OPERATIONS_BY_CALLS,
@@ -217,7 +224,7 @@ describe('check-admin-readonly checkStatement', () => {
   /** The closed list holds exactly the literals of the audited statements. */
   it('names a closed list of literals', () => {
     // Arrange / Act / Assert
-    expect(ALLOWED_LITERALS).toHaveLength(18)
+    expect(ALLOWED_LITERALS).toHaveLength(20)
     expect(Object.isFrozen(ALLOWED_LITERALS)).toBe(true)
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
@@ -612,18 +619,23 @@ describe('check-admin-readonly locking clauses', () => {
   })
 })
 
-describe('check-admin-readonly slow-operation statements', () => {
+describe('check-admin-readonly slow-operation, section and server-version statements', () => {
   const STATEMENTS: readonly (readonly [string, string])[] = [
     ['SLOW_OPERATION_SOURCE', SLOW_OPERATION_SOURCE],
     ['SLOW_OPERATION_SOURCE_PROBE', SLOW_OPERATION_SOURCE_PROBE],
     ['SLOW_OPERATIONS_BY_TOTAL_TIME', SLOW_OPERATIONS_BY_TOTAL_TIME],
     ['SLOW_OPERATIONS_BY_MEAN_TIME', SLOW_OPERATIONS_BY_MEAN_TIME],
     ['SLOW_OPERATIONS_BY_CALLS', SLOW_OPERATIONS_BY_CALLS],
-    ['SLOW_OPERATIONS_INFO', SLOW_OPERATIONS_INFO]
+    ['SLOW_OPERATIONS_INFO', SLOW_OPERATIONS_INFO],
+    ['SECTION_VACUUM', SECTION_VACUUM],
+    ['SECTION_BUFFER_CACHE', SECTION_BUFFER_CACHE],
+    ['SECTION_DATABASE_ACTIVITY', SECTION_DATABASE_ACTIVITY],
+    ['SECTION_SERVER', SECTION_SERVER],
+    ['SERVER_VERSION', SERVER_VERSION]
   ]
 
   /**
-   * The six statements of §11.5, checked with the `{schema}` placeholder in place.
+   * The statements of §11.5, §11.6 and §11.8, checked with the `{schema}` placeholder in place.
    *
    * The `WITH` statement is checked whole; `left`, `min`, `sum` and `quote_ident` are on the closed
    * function list and the one literal, `'pg_stat_statements'`, is on the closed literal list.
@@ -633,15 +645,20 @@ describe('check-admin-readonly slow-operation statements', () => {
     expect(checkStatement(text)).toEqual([])
   })
 
-  /** The literal of the statements is the only one added for them. */
-  it('refuses the extension name once it is off the list', () => {
+  /** Each literal of these statements is on the list, and refused once it is off it. */
+  it.each([
+    ['pg_stat_statements', SLOW_OPERATION_SOURCE],
+    ['server_version', SERVER_VERSION],
+    ['server_version', SECTION_SERVER],
+    ['server_version_num', SECTION_SERVER]
+  ])('refuses the literal %s once it is off the list', (literal, text) => {
     // Arrange
-    const withoutIt = ALLOWED_LITERALS.filter((literal) => literal !== 'pg_stat_statements')
+    const withoutIt = ALLOWED_LITERALS.filter((allowed) => allowed !== literal)
 
     // Act
-    const broken = checkStatement(SLOW_OPERATION_SOURCE, withoutIt)
+    const broken = checkStatement(text, withoutIt)
 
     // Assert
-    expect(broken).toEqual([{ rule: 'literal', detail: 'pg_stat_statements' }])
+    expect(broken).toEqual([{ rule: 'literal', detail: literal }])
   })
 })
