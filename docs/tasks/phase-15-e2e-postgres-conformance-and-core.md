@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 | 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | ✅ Done | P0       | M    | 15.1            |
 | 15.3 | Prove the pool lifecycle, the module and acquisition timing                | ✅ Done | P0       | M    | 15.1            |
 | 15.4 | Produce every outage reason for real and match the driver messages         | ✅ Done | P0       | L    | 15.1            |
-| 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | 📋 ToDo | P0       | M    | 15.4            |
+| 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | ✅ Done | P0       | M    | 15.4            |
 
 ---
 
@@ -624,7 +624,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.5 — Prove the translation through nest-core's envelope, readiness and a scrape
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 15.4
@@ -640,25 +640,25 @@ a scrape shows all seven metrics.
 
 #### Acceptance criteria
 
-- [ ] With the server stopped, a route with no `guard` answers 503, the body carries the code
+- [x] With the server stopped, a route with no `guard` answers 503, the body carries the code
       `database.unavailable` once inside nest-core's envelope and no `details`, and the
       unexpected-error sink receives the exception with the driver's error on `cause` (AC-15).
-- [ ] Every case of §14.13 that needs a server behaves as stated: `ECONNREFUSED` → 503; wrapped in
+- [x] Every case of §14.13 that needs a server behaves as stated: `ECONNREFUSED` → 503; wrapped in
       `guard` → the same answer and one `unavailable` event; a route's own `HttpException` with an
       outage `cause` untouched; `42601` untouched (500); two connections on one engine → no
       `details.connection` on the exception; one connection → it names it; an `Observable` that
       errors with an outage → translated (AC-14).
-- [ ] A guard's database lookup that fails with an outage is not translated by the interceptor and
+- [x] A guard's database lookup that fails with an outage is not translated by the interceptor and
       is translated when the guard uses `guard`; a controller in a module that does not import
       `BymaxDatabaseModule` is still translated (U17).
-- [ ] `DatabaseHealthIndicator` is discovered by nest-core's health module: `up` with the server
+- [x] `DatabaseHealthIndicator` is discovered by nest-core's health module: `up` with the server
       running, `down` when it is stopped, `details` with `connections` and `reasons` only, no
       message, host or stack (AC-23).
-- [ ] A scrape through nest-core's metrics module shows the seven metrics of §9.2 with their names,
+- [x] A scrape through nest-core's metrics module shows the seven metrics of §9.2 with their names,
       types, label names and histogram buckets, a sample for every label combination from the first
       scrape, all on the registry nest-core handed over and none on the client's default registry
       (AC-24, AC-25).
-- [ ] `pnpm mutation` on the source files this phase changed reaches 100% before the phase pull
+- [x] `pnpm mutation` on the source files this phase changed reaches 100% before the phase pull
       request.
 
 #### Files to create / modify
@@ -791,5 +791,7 @@ Completion Protocol (after the agent reports done):
 - 15.3 ✅ 2026-12-13 — the module's four registration forms with one, two and eight connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
 
 - 15.4 ✅ 2026-12-13 — every outage reason of the PostgreSQL adapter produced against real PostgreSQL 15 and 19 servers, the eight driver messages matched by equality, the deliberately unclassified codes proven null, idle errors and mid-read drops survived, and the recovery conflict recorded as SQLSTATE 40001 (admin_read_failed)
+
+- 15.5 ✅ 2026-12-13 — the automatic outage translation through nest-core's envelope against a real server (the sink, guard, observable, two-connection and cross-module cases), readiness down without a message, and a scrape of the seven metrics on nest-core's registry
 
 <!-- entries will be added as tasks complete -->
