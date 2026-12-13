@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: ✅ Done &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
