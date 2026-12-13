@@ -437,3 +437,30 @@ export function dataOf<T>(envelope: AdminReadEnvelope<T>): T {
 export function recordFinding(label: string, value: unknown): void {
   process.stdout.write(`[finding] ${label}: ${JSON.stringify(value)}\n`)
 }
+
+/**
+ * Returns how a promise ended.
+ *
+ * @param promise - The promise.
+ * @returns The rejection, or `undefined` when it resolved.
+ */
+export async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => undefined,
+    (error: unknown) => error
+  )
+}
+
+/**
+ * Creates a login role with a generated password and nothing else: it holds no `CONNECT` of its
+ * own, so it can connect only where `PUBLIC` may.
+ *
+ * @param client - A superuser client.
+ * @param name - The role name.
+ * @returns The role's credentials.
+ */
+export async function createBareRole(client: Client, name: string): Promise<Account> {
+  const password = generateSecret()
+  await client.query(`CREATE ROLE ${name} LOGIN PASSWORD '${password}'`)
+  return { user: name, password }
+}

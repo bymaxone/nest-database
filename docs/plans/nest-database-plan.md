@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 16 / 19 phases done (84%)
-**Tasks done**: 72 / 86
+**Tasks done**: 73 / 86
 **Active phase**: P16 — e2e-admin-reads
 **Blocked**: —
 
@@ -53,7 +53,7 @@
 | P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | ✅ Done | 4/4      | L    | 2026-12-13   |
 | P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | ✅ Done | 4/4      | M    | 2026-12-13   |
 | P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done | 5/5      | L    | 2026-12-13   |
-| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 🔄      | 1/6      | L    | 2026-12-13   |
+| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 🔄      | 2/6      | L    | 2026-12-13   |
 | P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | 📋 ToDo | 0/4      | M    | —            |
 | P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 📋 ToDo | 0/5      | M    | —            |
 

@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 | ID   | Task                                                                                | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 16.1 | Prove the admin reads against known data                                            | ✅ Done | P0       | L    | 15.5, 9.3  |
-| 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | 📋 ToDo | P0       | M    | 16.1       |
+| 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | ✅ Done | P0       | M    | 16.1       |
 | 16.3 | Prove the admin-access checks role by role                                          | 📋 ToDo | P0       | L    | 16.1       |
 | 16.4 | Prove the operation-text rules and the client-address bounds                        | 📋 ToDo | P0       | L    | 16.1       |
 | 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | 📋 ToDo | P0       | L    | 16.1       |
@@ -252,7 +252,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.2 — Prove the source and privilege states of §14.1 and §14.2
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 16.1
@@ -267,7 +267,7 @@ calling `describeConfig()` never fail because of the server's state.
 
 #### Acceptance criteria
 
-- [ ] Each row of §14.1 produces its stated outcome on 15 and 19: `source_not_installed` with
+- [x] Each row of §14.1 produces its stated outcome on 15 and 19: `source_not_installed` with
       `postgres.create_extension`, `source_not_loaded` with `postgres.preload_library`; for a role
       without `pg_read_all_stats`, `insufficient_privilege` with `postgres.grant_pg_monitor` when
       none of its own statements reaches `minCalls` and another role's are recorded, `ok` with its
@@ -277,25 +277,25 @@ calling `describeConfig()` never fail because of the server's state.
       that ran it); `ok` with no items and
       `hasHiddenOperations: false` under `pg_stat_statements.track = none` and below `minCalls`
       with nothing hidden (AC-33, AC-43).
-- [ ] Each row of §14.2 produces its stated outcome, including a role that cannot connect being
+- [x] Each row of §14.2 produces its stated outcome, including a role that cannot connect being
       reported as `database.admin_read_failed` and never `database.unavailable` (AC-33).
-- [ ] A role without `pg_monitor`, while a second role holds an open session on the database, counts
+- [x] A role without `pg_monitor`, while a second role holds an open session on the database, counts
       that session under `unknown` and in `total`, and not in `byClient`; with `pg_monitor` the same
       session is counted under its own state (AC-42).
-- [ ] The admin module wires and the application boots in every state above, and with the database
+- [x] The admin module wires and the application boots in every state above, and with the database
       stopped (AC-27).
-- [ ] `describeConfig()` reports `slowOperationSource` for each state and, with the database
+- [x] `describeConfig()` reports `slowOperationSource` for each state and, with the database
       stopped, resolves with `isReachable: false` and `serverVersion: null` instead of rejecting,
       and is not stored (AC-29, AC-30, roadmap G13).
-- [ ] U1: for a role without `pg_read_all_stats`, the extension shows another role's entries with
+- [x] U1: for a role without `pg_read_all_stats`, the extension shows another role's entries with
       a `NULL` `queryid` and the text `<insufficient privilege>`; the read counts them as hidden and
       lists none of them; what the view shows that role is recorded in the pull request.
-- [ ] U25: for a role without `pg_read_all_stats`, another role's row of `pg_stat_activity` has
+- [x] U25: for a role without `pg_read_all_stats`, another role's row of `pg_stat_activity` has
       `state`, `wait_event_type`, `client_addr` and `backend_type` `NULL` and `datname` set; the
       observed columns are recorded in the pull request.
-- [ ] U2: the extension created without the preload makes the view raise SQLSTATE `55000`, mapped
+- [x] U2: the extension created without the preload makes the view raise SQLSTATE `55000`, mapped
       to `source_not_loaded`; the SQLSTATE and message observed are recorded.
-- [ ] U8: the suite reads `SHOW compute_query_id` on the default container, asserts query
+- [x] U8: the suite reads `SHOW compute_query_id` on the default container, asserts query
       identifiers are recorded (`queryid IS NOT NULL` rows exist after a statement runs), and
       records the setting's value.
 
@@ -1074,5 +1074,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 16.1 ✅ 2026-12-13 — the admin fixture and the known-data suite: every common read, section and server-version read against the server's own figures on 15 and 19, with U7, U9, U24 and U26 settled
+
+- 16.2 ✅ 2026-12-13 — the unavailable-states suite: each case of 14.1 and 14.2 against real servers on 15 and 19, U1, U2, U8 and U25 settled, and a refused connection reported as admin_read_failed
 
 <!-- entries will be added as tasks complete -->
