@@ -11,7 +11,7 @@
  *   includes `INTO`, so `SELECT ... INTO` fails), a function of the denylist of functions that act
  *   beyond the read, or a locking clause such as `FOR SHARE`;
  * - calls a function outside `ALLOWED_FUNCTIONS`, the closed list of the functions the specified
- *   statements call (a quoted or otherwise qualified name included);
+ *   statements call, or qualified by a schema other than `pg_catalog`, or through a quoted name;
  * - calls `set_config` with a third argument other than `true`;
  * - holds a single-quoted literal that is not in the closed list `ALLOWED_LITERALS`;
  * - hides text from these checks: a comment, a dollar-quoted string, a prefixed string literal
@@ -356,7 +356,7 @@ function splitArguments(code, open) {
  * Lists every name a parenthesis follows, with its qualifiers, in the order of the statement.
  *
  * White space around a dot is removed first, so `pg_catalog . count (` reads as one name; a quoted
- * part is `""` in the code.
+ * part is `""` in the code. A name may hold any letter, as PostgreSQL allows, not only ASCII.
  *
  * @param {string} code - The statement with its literals and quoted identifiers removed.
  * @returns {string[]} The lower-cased names, such as `count`, `pg_catalog.count` or `"".x`.
@@ -367,7 +367,7 @@ function calledNames(code) {
   for (let index = text.indexOf('('); index !== -1; index = text.indexOf('(', index + 1)) {
     const end = text.slice(0, index).trimEnd().length
     let start = end
-    while (start > 0 && /[\w$."]/.test(text.charAt(start - 1))) {
+    while (start > 0 && /[\p{L}\p{M}\p{N}_$."]/u.test(text.charAt(start - 1))) {
       start -= 1
     }
     names.push(text.slice(start, end))
@@ -378,7 +378,7 @@ function calledNames(code) {
 /**
  * Finds the calls of functions outside the closed list.
  *
- * A call of a quoted name is judged with the quoted identifiers, and a keyword or a name on a
+ * A call of a quoted name is refused with the quoted identifiers, and a keyword or a name on a
  * denylist is left to its own rule, so each call is reported once. A name qualified by anything
  * other than `pg_catalog` is not a listed function.
  *
@@ -434,13 +434,14 @@ export function checkStatement(text, allowedLiterals = ALLOWED_LITERALS) {
     broken.push({ rule: 'function', detail: name })
   }
   // A quoted name may be a column called "delete", but never a denied function or `set_config`,
-  // and a quoted name that is called must be a listed function.
+  // and is never called: a quoted name keeps its case and may sit in any schema, so no quoted call
+  // is a listed function.
   // A prefixed name already fails as a whole, so its call is not reported twice.
   const isCalled = problems.includes('quoted-identifier') ? [] : quotedCalls(code)
   for (const [index, name] of identifiers.map((identifier) => identifier.toLowerCase()).entries()) {
     const isDenied =
       name === 'set_config' || DENIED_FUNCTIONS.some((denied) => name.startsWith(denied))
-    if (isDenied || (isCalled[index] === true && !ALLOWED_FUNCTIONS.includes(name))) {
+    if (isDenied || isCalled[index] === true) {
       broken.push({ rule: 'quoted-identifier', detail: name })
     }
   }

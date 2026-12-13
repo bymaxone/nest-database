@@ -524,6 +524,10 @@ describe('check-admin-readonly function allowlist', () => {
     ['SELECT public.count(1)', 'public.count'],
     ['SELECT pg_catalog . lower (1)', 'lower'],
     ['SELECT public . count (1)', 'public.count'],
+    ['SELECT é(1)', 'é'],
+    ['SELECT xé(1)', 'xé'],
+    ['SELECT écount(1)', 'écount'],
+    ['SELECT public.é(1)', 'public.é'],
     ['SELECT "s".count(1)', '"".count'],
     ['SELECT pg_buffercache_evict(1)', 'pg_buffercache_evict']
   ])('refuses %j, which calls %s', (text, name) => {
@@ -534,9 +538,12 @@ describe('check-admin-readonly function allowlist', () => {
     expect(broken).toEqual([{ rule: 'function', detail: name }])
   })
 
-  /** A quoted name that is called must be a listed function too. */
+  /** A quoted name keeps its case and may sit in any schema, so no quoted call passes. */
   it.each([
     ['SELECT "lower"(name) FROM t', 'lower'],
+    ['SELECT "count"(1)', 'count'],
+    ['SELECT "Count"()', 'count'],
+    ['SELECT "evil"."count"()', 'count'],
     ['SELECT pg_catalog."pg_sync_replication_slots"()', 'pg_sync_replication_slots']
   ])('refuses the quoted call %j', (text, name) => {
     // Arrange / Act
@@ -546,9 +553,9 @@ describe('check-admin-readonly function allowlist', () => {
     expect(broken).toEqual([{ rule: 'quoted-identifier', detail: name }])
   })
 
-  /** A listed function, qualified with `pg_catalog` or quoted, and a keyword before `(` pass. */
+  /** A listed function, qualified with `pg_catalog` or not, and a keyword before `(` pass. */
   it.each([
-    'SELECT pg_catalog.count(*), "count"(1), sum(a) FILTER (WHERE a IN (1, 2)) FROM (SELECT 1 AS a) s',
+    'SELECT pg_catalog.count(*), count(1), sum(a) FILTER (WHERE a IN (1, 2)) FROM (SELECT 1 AS a) s',
     'WITH w AS MATERIALIZED (SELECT 1) SELECT coalesce(min(x), 0) FROM w LEFT JOIN (SELECT 1 AS x) y ON (true)',
     'SELECT pg_catalog.has_table_privilege(current_user, c.oid, $1), bool_or(EXISTS (SELECT 1)) FROM t c'
   ])('accepts %j', (text) => {
