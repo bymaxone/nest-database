@@ -607,10 +607,10 @@ Completion Protocol (after the agent reports done):
 
 - 14.1 ✅ 2026-12-13 — postgresAdapter: lazy driver load, two instrumented pools, handle, ping of SELECT 1 with an adapter-owned timeout, describe without secrets and an idempotent close that destroys what is held at the deadline; the pool double now waits for held clients at end
 
-- 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the four sections
+- 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the sections
 
 - 14.3 ✅ 2026-12-13 — getPostgresPoolToken, providePostgresPool and InjectPostgresPool resolve the adapter's own pool through DatabaseService and refuse a connection of another engine
 
-- 14.4 ✅ 2026-12-13 — the entry exports the six runtime names and the pool and section types; the adapter boots inside BymaxDatabaseModule on the double, pings at init, injects its pool and closes both pools in reverse order
+- 14.4 ✅ 2026-12-13 — the entry exports the runtime names and the pool and section types; the adapter boots inside BymaxDatabaseModule on the double, pings at init, injects its pool and closes both pools in reverse order
 
 <!-- entries will be added as tasks complete -->

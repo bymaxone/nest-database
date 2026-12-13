@@ -948,7 +948,7 @@ When a phase moves status:
 
 - P12 ✅ 2026-12-13 — postgres-reader-common-reads merged to main as #20: the read envelope, store size, datasets, sessions and admin access
 
-- P13 ✅ 2026-12-13 — postgres-constant-check-slow-operations-and-sections merged to main as #21: the constant check, slow operations, the four sections and the server version
+- P13 ✅ 2026-12-13 — postgres-constant-check-slow-operations-and-sections merged to main as #21: the constant check, slow operations, the sections and the server version
 
 <!-- entries will be added as phases complete -->
 
