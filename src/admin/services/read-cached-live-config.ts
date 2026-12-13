@@ -5,7 +5,8 @@
  * entry under `[connection, 'describe_config']`, and never one by one, so a result whose reads did
  * not all answer cannot leave a part of itself behind. A call answered from the entry, or by
  * joining the read in flight, sends no statement and records each live read with `isCached: true`;
- * the call that runs the reads leaves their observations to the reads themselves.
+ * a call rejected before any lookup records each as `error`; the call that runs the reads leaves
+ * their observations to the reads themselves.
  */
 import { adminReadKey } from '../cache/admin-read-key'
 import { cachedRead } from '../cache/cached-read'
@@ -54,6 +55,8 @@ export async function readCachedLiveConfig(
   const { connection, capabilities, signal, shouldBypassCache } = request
   // The results of the read this call runs that had a live read reject: not storable.
   const incomplete = new WeakSet<StoredLiveConfig>()
+  // Whether this call ran the live reads, which then record themselves.
+  const progress = { hasRun: false }
   const answer = await cachedRead<StoredLiveConfig>(
     {
       key: adminReadKey([connection, 'describe_config']),
@@ -61,6 +64,7 @@ export async function readCachedLiveConfig(
       shouldBypassCache,
       isStorable: (members) => !runner.isClosed && members.isReachable && !incomplete.has(members),
       serverRead: async (shared): Promise<SharedRead<StoredLiveConfig>> => {
+        progress.hasRun = true
         const startedAt = performance.now()
         const live = await readLiveConfig(runner, {
           connection,
@@ -89,7 +93,10 @@ export async function readCachedLiveConfig(
       ttlMs,
       record: (isCached, end) => {
         if (isCached) {
-          recordLiveReads(host, request, end.isRejected ? 'error' : 'ok')
+          recordLiveReads(host, request, end.isRejected ? 'error' : 'ok', true)
+        } else if (!progress.hasRun) {
+          // Rejected before the live reads ran, as a signal already aborted is.
+          recordLiveReads(host, request, 'error', false)
         }
       }
     }
@@ -103,11 +110,13 @@ export async function readCachedLiveConfig(
  * @param host - The core service that counts the reads.
  * @param request - The connection and its capabilities.
  * @param outcome - `ok` for a call that was answered, `error` for one that rejected.
+ * @param isCached - `true` for a hit or a join, `false` for a call rejected before any lookup.
  */
 function recordLiveReads(
   host: LiveConfigHost,
   request: LiveConfigRequest,
-  outcome: 'ok' | 'error'
+  outcome: 'ok' | 'error',
+  isCached: boolean
 ): void {
   const { connection, capabilities } = request
   const reads: ('server_version' | 'slow_operation_source' | 'admin_access')[] = ['server_version']
@@ -118,6 +127,6 @@ function recordLiveReads(
     reads.push('admin_access')
   }
   for (const read of reads) {
-    host.recordAdminRead({ connection, read, outcome, isCached: true })
+    host.recordAdminRead({ connection, read, outcome, isCached })
   }
 }

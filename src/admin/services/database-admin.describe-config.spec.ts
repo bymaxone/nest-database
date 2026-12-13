@@ -528,21 +528,38 @@ describe('DatabaseAdminService: describeConfig live reads', () => {
 })
 
 describe('DatabaseAdminService: describeConfig abort and validation', () => {
-  /** A caller signal that is already aborted rejects with the caller's reason. */
-  it('rejects with the reason of a signal that is already aborted', async () => {
-    // Arrange
-    const { admin, moduleRef } = await rig()
-    const controller = new AbortController()
-    const reason = new Error('closed')
-    controller.abort(reason)
+  /**
+   * A caller signal that is already aborted.
+   *
+   * The call rejects with the caller's reason before any read, and records each live read once as
+   * `error`, with or without a cache, as every other read records a signal already aborted.
+   */
+  it.each([[500], [0]])(
+    'rejects with the reason of a signal that is already aborted (cacheTtlMs %i)',
+    async (cacheTtlMs) => {
+      // Arrange
+      const { admin, recorded, moduleRef } = await rig({}, { cacheTtlMs })
+      const controller = new AbortController()
+      const reason = new Error('closed')
+      controller.abort(reason)
 
-    // Act
-    const error = await rejectionOf(admin.describeConfig({ signal: controller.signal }))
+      // Act
+      const error = await rejectionOf(admin.describeConfig({ signal: controller.signal }))
 
-    // Assert
-    expect(error).toBe(reason)
-    await moduleRef.close()
-  })
+      // Assert
+      expect(error).toBe(reason)
+      expect(recorded).toHaveBeenCalledTimes(3)
+      for (const read of ['server_version', 'slow_operation_source', 'admin_access']) {
+        expect(recorded).toHaveBeenCalledWith({
+          connection: 'default',
+          read,
+          outcome: 'error',
+          isCached: false
+        })
+      }
+      await moduleRef.close()
+    }
+  )
 
   /** A caller abort while the live reads run rejects with the caller's reason. */
   it('rejects with the abort reason when the caller aborts while the reads run', async () => {
