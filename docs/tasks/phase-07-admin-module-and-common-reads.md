@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -92,7 +92,7 @@ These complete the specification where it is silent; each is applied by the task
 | --- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | ✅ Done | P0       | M    | 4.4        |
 | 7.2 | Define the admin parameter types and re-export the result shapes               | ✅ Done | P0       | S    | 7.1        |
-| 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | 📋 ToDo | P0       | L    | 7.2        |
+| 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | ✅ Done | P0       | L    | 7.2        |
 | 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | 📋 ToDo | P0       | M    | 7.3        |
 | 7.5 | Implement client-address masking and `getSessionsByState`                      | 📋 ToDo | P0       | M    | 7.4        |
 | 7.6 | Implement `describeConfig`                                                     | 📋 ToDo | P0       | M    | 7.5        |
@@ -395,7 +395,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.3 — Implement the read pipeline: validation, deadline, error translation, counting
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 7.2
@@ -410,31 +410,31 @@ error translation, the envelope, and exactly one `recordAdminRead` per read. The
 
 #### Acceptance criteria
 
-- [ ] Every row of the parameter table of §10.3 is enforced with its code: `connection` unknown →
+- [x] Every row of the parameter table of §10.3 is enforced with its code: `connection` unknown →
       `database.connection_not_found` with no `details` (G32); `signal` not an `AbortSignal`,
       `shouldBypassCache` not a boolean (`'true'` included), `limit` not an integer in 1 to
       `maxLimit` (`'10'`, `10.5`, `0`, `-1`, `NaN`, `Infinity`), `sortBy` outside the engine's
       keys, `minCalls` outside 1 to 1000000, an unknown property (`{ limit: 5, where: '1=1' }`) →
       `database.invalid_query`; `limit` above `maxLimit` → `database.limit_exceeded` with
       `details.limit` and `details.maxLimit` (AC-28).
-- [ ] A property whose value is `undefined` is treated as absent (R7-a); `params` itself may be
+- [x] A property whose value is `undefined` is treated as absent (R7-a); `params` itself may be
       omitted; a `params` that is not a plain object is refused.
-- [ ] The read context has `timeoutMs: readTimeoutMs` and a signal that aborts at
+- [x] The read context has `timeoutMs: readTimeoutMs` and a signal that aborts at
       `readTimeoutMs + deadlineGraceMs` or when the caller's signal does; the timer is cleared when
       the read settles (R7-c).
-- [ ] A caller whose signal is already aborted is rejected with its abort reason before the reader
+- [x] A caller whose signal is already aborted is rejected with its abort reason before the reader
       is called; an abort mid-read rejects with the abort.
-- [ ] Error translation follows §10.5 step 7 and G18: a `DatabaseException` passes through by
+- [x] Error translation follows §10.5 step 7 and G18: a `DatabaseException` passes through by
       identity; the client deadline becomes `database.read_timeout`; an outage becomes
       `database.unavailable`; anything else becomes `database.admin_read_failed` with the original on
       `cause` and nothing of it in the message or `details`.
-- [ ] A list read asks the reader for `limit`, drops every row past `limit` and sets `isTruncated`
+- [x] A list read asks the reader for `limit`, drops every row past `limit` and sets `isTruncated`
       when more than `limit` rows came back.
-- [ ] Every read that passed validation ends in exactly one `recordAdminRead` call with the outcome
+- [x] Every read that passed validation ends in exactly one `recordAdminRead` call with the outcome
       of §5.4 (`ok`, `not_supported`, `not_available`, `timeout`, `busy`, `unavailable`, `error`) and
       `isCached: false`; a refused call is not recorded (R7-b).
-- [ ] A capability that is `false` resolves `not_supported` without calling the reader (R7-e).
-- [ ] `AdminReadRunner.run` accepts `cacheKey: null`, documented as a read its caller caches as
+- [x] A capability that is `false` resolves `not_supported` without calling the reader (R7-e).
+- [x] `AdminReadRunner.run` accepts `cacheKey: null`, documented as a read its caller caches as
       part of a larger result (the live reads of `describeConfig`, §10.8); in this task it behaves
       as any other key.
 
@@ -1089,5 +1089,7 @@ Completion Protocol (after the agent reports done):
 - 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
 
 - 7.2 ✅ 2026-12-12 — added the five parameter types of the table of section 10.3 and re-exported the six shared result shapes, with a type test that refuses an unknown member
+
+- 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
 
 <!-- entries will be added as tasks complete -->
