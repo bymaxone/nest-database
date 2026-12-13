@@ -25,7 +25,8 @@ interface Violation {
 }
 
 /**
- * Reads the violations a fixture declares with `// violation: <rule>` markers.
+ * Reads the violations a fixture declares with `// violation: <rule>[, <rule>]` markers, in the
+ * order the scan reports those of one line.
  *
  * @param fixture - The fixture directory name.
  * @returns The expected violations in the order the scan reports them.
@@ -36,10 +37,8 @@ function declaredViolations(fixture: string): Violation[] {
     readFileSync(absolute, 'utf8')
       .split('\n')
       .flatMap((text, index) => {
-        const rule = /\/\/ violation: (\S+)/.exec(text)?.[1]
-        return rule === undefined
-          ? []
-          : [{ file: relativePosix(root, absolute), line: index + 1, rule }]
+        const rules = /\/\/ violation: (.+)$/.exec(text)?.[1]?.split(', ') ?? []
+        return rules.map((rule) => ({ file: relativePosix(root, absolute), line: index + 1, rule }))
       })
   )
 }
@@ -173,12 +172,13 @@ describe('check-sql-static', () => {
     })
 
     /**
-     * A call through a computed member, a computed read of a value that has a `query` member, a
-     * computed destructuring, a `Reflect.get` of `query` or of a computed key, and `Reflect.apply`
-     * of the member each fail; a `Reflect.get` of another literal key and a computed read of a
-     * value with no `query` member pass.
+     * The closed list of ways to reach a `query` member other than a checked call: a member read,
+     * a binding by name or by computed name, a computed member that is called or read from a value
+     * with a `query` member, every use of `Reflect` but a `Reflect.get` of another literal name,
+     * and the string `query` handed elsewhere. One line per case fails on its rule; a computed read
+     * of a value with no `query` member and `Reflect.get(x, 'code')` pass.
      */
-    it('fails a member reached by a computed name', () => {
+    it('fails every way of reaching the member that is not a checked call', () => {
       // Arrange
       const expected = declaredViolations('bad-computed')
 
@@ -186,7 +186,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-computed'))
 
       // Assert
-      expect(expected).toHaveLength(11)
+      expect(expected).toHaveLength(23)
       expect(violations).toEqual(expected)
     })
   })

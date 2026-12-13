@@ -18,8 +18,9 @@
  * A template literal with a substitution, a concatenation, a parameter, a property access, a local
  * variable, a configuration object and a spread all fail. So does any reference to a `query`
  * member that is not itself called, because `client.query.bind(client)` or a destructured `query`
- * would carry text past the check, and so does a call through a computed member, a computed
- * destructuring and a `Reflect.get` whose key is `query` or not a string literal.
+ * would carry text past the check; `reachRule` lists every other way of reaching the member that
+ * fails. Reflection through `Object` with a computed key is beyond a static check, and review
+ * covers it.
  *
  * Identifiers are resolved by the compiler's checker, so a local that shadows an import, an alias
  * and a re-export are followed correctly.
@@ -272,108 +273,97 @@ function createScanner(srcDir, completion, program) {
   }
 
   /**
-   * Tells whether a node names a member by an expression other than a string literal: a call
-   * through `x[key]`, a read of `x[key]` where `x` may have a `query` member, or a destructured
-   * `[key]: value`.
+   * Tells whether a node is a string literal, or a template literal with no substitution.
    *
-   * @param {ts.Node} node - The node.
-   * @returns {boolean} True for `x[key](...)`, for `x[key]` on a value whose type has a `query`
-   *   member, and for `{ [key]: value }` in a binding pattern.
+   * @param {ts.Node | undefined} node - The node.
+   * @returns {boolean} True for `'text'` and `` `text` ``.
    */
-  function isComputedMember(node) {
-    if (ts.isBindingElement(node)) {
-      return node.propertyName !== undefined && ts.isComputedPropertyName(node.propertyName)
-    }
-    if (
-      !ts.isElementAccessExpression(node) ||
-      ts.isStringLiteral(node.argumentExpression) ||
-      ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)
-    ) {
-      return false
-    }
-    if (isStatementText(node)) {
-      // The statement text of a query call is checked by its own rules, as form (c).
-      return false
-    }
-    return isCallee(node) || mayHoldQuery(checker.getTypeAtLocation(node.expression))
-  }
-
-  /**
-   * Tells whether a node lies within the statement text of a `query` call.
-   *
-   * @param {ts.Node} node - The node.
-   * @returns {boolean} True when it is, or is inside, the first argument of a call of a `query`
-   *   member.
-   */
-  function isStatementText(node) {
-    for (let current = node; current.parent !== undefined; current = current.parent) {
-      const call = current.parent
-      if (
-        ts.isCallExpression(call) &&
-        call.arguments[0] === current &&
-        isQueryMember(call.expression)
-      ) {
-        return true
-      }
-    }
-    return false
-  }
-
-  /**
-   * Tells whether a value of a type carries a `query` member.
-   *
-   * @param {ts.Type} type - The type of the value read by a computed key.
-   * @returns {boolean} True when the type has a `query` property.
-   */
-  function mayHoldQuery(type) {
-    return type.getProperty('query') !== undefined
-  }
-
-  /**
-   * Tells whether a node is `Reflect.get(target, key)` with a key that is `query` or not a string
-   * literal.
-   *
-   * @param {ts.Node} node - The node.
-   * @returns {boolean} True for a read through `Reflect` that may return the `query` member.
-   */
-  function isReflectRead(node) {
-    if (
-      !ts.isCallExpression(node) ||
-      !ts.isPropertyAccessExpression(node.expression) ||
-      node.expression.expression.getText() !== 'Reflect' ||
-      node.expression.name.text !== 'get'
-    ) {
-      return false
-    }
-    const key = node.arguments[1]
+  function isPlainString(node) {
     return (
-      key === undefined ||
-      !(ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key)) ||
-      key.text === 'query'
+      node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
     )
+  }
+
+  /**
+   * Tells whether a use of `Reflect` is the one form allowed: `Reflect.get(x, 'name')` with a
+   * string-literal name other than `query`.
+   *
+   * @param {ts.Identifier} node - An identifier spelled `Reflect`.
+   * @returns {boolean} True for the allowed form.
+   */
+  function isAllowedReflect(node) {
+    const access = node.parent
+    const call = access.parent
+    return (
+      ts.isPropertyAccessExpression(access) &&
+      access.name.text === 'get' &&
+      ts.isCallExpression(call) &&
+      call.expression === access &&
+      isPlainString(call.arguments[1]) &&
+      call.arguments[1].text !== 'query'
+    )
+  }
+
+  /**
+   * Names the rule a node breaks by reaching a `query` member other than by a checked call.
+   *
+   * The cases are closed: (1) `x.query` or `x['query']` that is not called; (2) a binding named
+   * `query`, by identifier or by string; (3) a binding whose name is computed; (4) `x[key]` whose
+   * key is not a string literal, when it is called or when `x` has a `query` member; (5) any use
+   * of `Reflect` but `Reflect.get(x, 'name')` for a name other than `query`; (6) the string
+   * `query` anywhere else in an expression, such as a key handed to
+   * `Object.getOwnPropertyDescriptor`.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {string | null} The rule, or `null` when the node reaches no `query` member.
+   */
+  function reachRule(node) {
+    if (isQueryMember(node)) {
+      return isCallee(node) ? null : 'query-reference'
+    }
+    if (ts.isBindingElement(node)) {
+      const name = node.propertyName ?? node.name
+      if (ts.isComputedPropertyName(name)) {
+        return 'computed-member'
+      }
+      // A nested pattern has no text; an identifier or a string names the member.
+      return name.text === 'query' ? 'query-reference' : null
+    }
+    if (ts.isElementAccessExpression(node) && !isPlainString(node.argumentExpression)) {
+      const isReachable =
+        isCallee(node) ||
+        checker.getTypeAtLocation(node.expression).getProperty('query') !== undefined
+      return isReachable ? 'computed-member' : null
+    }
+    if (ts.isIdentifier(node) && node.text === 'Reflect') {
+      return isAllowedReflect(node) ? null : 'reflect'
+    }
+    if (isPlainString(node) && node.text === 'query') {
+      const parent = node.parent
+      const isKeyOfMember =
+        ts.isElementAccessExpression(parent) ||
+        ts.isBindingElement(parent) ||
+        (ts.isComputedPropertyName(parent) && ts.isBindingElement(parent.parent))
+      const isType = ts.isLiteralTypeNode(parent)
+      return isKeyOfMember || isType ? null : 'query-literal'
+    }
+    return null
   }
 
   return (sourceFile) => {
     const violations = []
     const report = (node, rule) => violations.push({ rule, line: lineOf(sourceFile, node) })
     const visit = (node) => {
-      if (isQueryMember(node)) {
-        if (isCallee(node)) {
-          const rule = textRule(node.parent.arguments[0])
-          if (rule !== null) {
-            report(node.parent, rule)
-          }
-        } else {
-          report(node, 'query-reference')
+      if (isQueryMember(node) && isCallee(node)) {
+        const rule = textRule(node.parent.arguments[0])
+        if (rule !== null) {
+          report(node.parent, rule)
         }
-      } else if (
-        ts.isBindingElement(node) &&
-        (node.propertyName ?? node.name).getText() === 'query'
-      ) {
-        report(node, 'query-reference')
-      } else if (isComputedMember(node) || isReflectRead(node)) {
-        // A member whose name is computed may be `query` without saying so.
-        report(node, 'computed-member')
+      } else {
+        const rule = reachRule(node)
+        if (rule !== null) {
+          report(node, rule)
+        }
       }
       ts.forEachChild(node, visit)
     }
