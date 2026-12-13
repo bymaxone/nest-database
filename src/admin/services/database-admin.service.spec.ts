@@ -791,3 +791,102 @@ describe('DatabaseAdminService: listDatasets', () => {
     await current.moduleRef.close()
   })
 })
+
+describe('DatabaseAdminService: sentinels in the store-size and dataset reads', () => {
+  /** A host name that no output may carry. */
+  const HOST = 'db-host.internal.example'
+
+  /** A password that no output may carry. */
+  const PASSWORD = 'sentinel_password'
+
+  /** Every sentinel. */
+  const SENTINELS = [HOST, PASSWORD]
+
+  /**
+   * Asserts that no sentinel is in a text.
+   *
+   * @param text - The serialized output.
+   */
+  function expectNoSentinel(text: string): void {
+    for (const sentinel of SENTINELS) {
+      expect(text).not.toContain(sentinel)
+    }
+  }
+
+  /**
+   * A member the adapter added to the size.
+   *
+   * The envelope carries exactly the four members of `StoreSize`.
+   */
+  it('returns the size with only its declared members', async () => {
+    // Arrange
+    const smuggled = { ...SIZE, host: HOST, password: PASSWORD }
+    const { admin, moduleRef } = await rig({
+      reads: { storeSize: () => Promise.resolve({ status: 'ok', data: smuggled }) }
+    })
+
+    // Act
+    const envelope = await admin.getStoreSize()
+
+    // Assert
+    expect(dataOf(envelope)).toStrictEqual(SIZE)
+    expectNoSentinel(JSON.stringify(envelope))
+    await moduleRef.close()
+  })
+
+  /**
+   * A member the adapter added to each dataset.
+   *
+   * Every item carries exactly the seven members of `DatasetStats`.
+   */
+  it('returns each dataset with only its declared members', async () => {
+    // Arrange
+    const smuggled = datasets(2).map((item) => ({ ...item, host: HOST }))
+    const { admin, moduleRef } = await rig({
+      reads: {
+        datasets: () =>
+          Promise.resolve({ status: 'ok', data: { items: smuggled, isScanTruncated: false } })
+      }
+    })
+
+    // Act
+    const envelope = await admin.listDatasets()
+
+    // Assert
+    expect(dataOf(envelope).items).toStrictEqual(datasets(2))
+    expectNoSentinel(JSON.stringify(envelope))
+    await moduleRef.close()
+  })
+
+  /**
+   * A reader that fails with the connection details in its message.
+   *
+   * The exception's message, details and response body and the recorded observation carry none
+   * of them; the original error is kept on `cause` only.
+   */
+  it.each([['getStoreSize'], ['listDatasets']] as const)(
+    '%s rejects without the failed read details',
+    async (method) => {
+      // Arrange
+      const failure = new Error(`connect ECONNREFUSED ${HOST} password=${PASSWORD}`)
+      const { admin, recorded, moduleRef } = await rig({
+        reads: {
+          storeSize: () => Promise.reject(failure),
+          datasets: () => Promise.reject(failure)
+        }
+      })
+
+      // Act
+      const error = (await rejectionOf(admin[method]())) as DatabaseException
+
+      // Assert
+      expect(error).toBeInstanceOf(DatabaseException)
+      expect(error.code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+      expect(error.cause).toBe(failure)
+      expectNoSentinel(
+        JSON.stringify([error.message, error.details, error.getResponse(), recorded.mock.calls])
+      )
+      await moduleRef.close()
+    }
+  )
+})

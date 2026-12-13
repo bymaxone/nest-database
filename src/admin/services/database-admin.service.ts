@@ -45,6 +45,7 @@ import type {
   DatabaseConnectionSummary,
   DatasetListResult,
   DatasetSortKey,
+  DatasetStats,
   SessionsByState
 } from '@bymax-one/nest-database/shared'
 
@@ -53,6 +54,18 @@ const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
+
+/**
+ * Copies the declared members of a dataset, so that a member the adapter added never reaches the
+ * caller.
+ *
+ * @param dataset - A dataset as the adapter returned it.
+ * @returns The dataset with exactly the members of `DatasetStats`.
+ */
+function toDatasetStats(dataset: DatasetStats): DatasetStats {
+  const { namespace, name, kind, totalBytes, dataBytes, indexBytes, recordEstimate } = dataset
+  return { namespace, name, kind, totalBytes, dataBytes, indexBytes, recordEstimate }
+}
 
 /**
  * The read-only admin service.
@@ -158,7 +171,13 @@ export class DatabaseAdminService {
       shouldBypassCache,
       cacheKey: [connection, 'store_size'],
       execute: (reader, context) => reader.readStoreSize(context),
-      finish: (size) => size
+      // Built member by member: a member the adapter added never reaches the caller.
+      finish: ({ store, totalBytes, dataBytes, indexBytes }) => ({
+        store,
+        totalBytes,
+        dataBytes,
+        indexBytes
+      })
     })
   }
 
@@ -197,7 +216,12 @@ export class DatabaseAdminService {
       execute: (reader, context) => reader.readDatasets({ limit, sortBy }, context),
       finish: (raw) => {
         const { items, isTruncated } = truncateRows(raw.items, limit)
-        return { items, limit, isTruncated: isTruncated || raw.isScanTruncated, sortBy }
+        return {
+          items: items.map(toDatasetStats),
+          limit,
+          isTruncated: isTruncated || raw.isScanTruncated,
+          sortBy
+        }
       }
     })
   }
