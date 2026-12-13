@@ -7,6 +7,9 @@
  * and `parsePoolParametersFromUrl` accepts only what the neutral budget allows and never throws.
  * Mocks: none. The module loads without `pg`.
  */
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
 import {
@@ -16,6 +19,11 @@ import {
 } from './postgres-options'
 
 import type { PostgresAdapterOptions } from './postgres-options'
+
+/** The driver's connection-string parser, resolved beside the `pg` the package installs. */
+const { parse: parseConnectionString } = createRequire(
+  createRequire(resolve('package.json')).resolve('pg')
+)('pg-connection-string') as { parse: (text: string) => { user?: string; password?: string } }
 
 /** The largest value of a timeout option. */
 const MAX_TIMEOUT = 2_147_483_647
@@ -927,6 +935,38 @@ describe('resolvePostgresOptions', () => {
       expect(url.pathname).toBe('/shop')
       expect(url.search).toBe('?sslmode=require')
       expect(application.connectionString).toBe(options.connectionString)
+    })
+
+    /**
+     * A credential given in the query string is replaced too, read through the driver's parser.
+     *
+     * `pg-connection-string` takes a `user` or `password` query parameter over the user
+     * information (`index.js:40-45`), so the override removes the parameter it replaces and keeps
+     * the one it does not.
+     */
+    it.each([
+      [{ user: 'monitor', password: 'mon-secret' }, 'monitor', 'mon-secret', '?sslmode=require'],
+      [{ user: 'monitor' }, 'monitor', 'app-secret', '?password=app-secret&sslmode=require'],
+      [{ password: 'mon-secret' }, 'app', 'mon-secret', '?user=app&sslmode=require']
+    ])('replaces query-string credentials with %j', (credentials, user, password, search) => {
+      // Arrange
+      const options = {
+        host: 'db.example',
+        admin: {
+          connectionString:
+            'postgres://db.example/shop?user=app&password=app-secret&sslmode=require',
+          ...credentials
+        }
+      }
+
+      // Act
+      const { admin } = resolvePostgresOptions(options)
+      const parsed = parseConnectionString(admin.connectionString ?? '')
+
+      // Assert
+      expect(parsed.user).toBe(user)
+      expect(parsed.password).toBe(password)
+      expect(new URL(admin.connectionString ?? '').search).toBe(search)
     })
 
     /** Only the part that is given is replaced in the URL. */

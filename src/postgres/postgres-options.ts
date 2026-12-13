@@ -402,6 +402,9 @@ function identityOf(source: PostgresAdapterOptions): PoolConfig {
 /**
  * Writes credentials into the user information of a connection string.
  *
+ * The driver's parser takes a `user` or `password` query parameter over the user information, so
+ * the parameter a credential replaces is removed.
+ *
  * @param connectionString - A validated URL with a host.
  * @param admin - The admin options whose `user` and string `password` replace the URL's.
  * @returns The URL carrying the new credentials, percent-encoded as the driver decodes them.
@@ -410,9 +413,11 @@ function withCredentials(connectionString: string, admin: PostgresAdminOptions):
   const url = new URL(connectionString)
   if (admin.user !== undefined) {
     url.username = encodeURIComponent(admin.user)
+    url.searchParams.delete('user')
   }
   if (typeof admin.password === 'string') {
     url.password = encodeURIComponent(admin.password)
+    url.searchParams.delete('password')
   }
   return url.toString()
 }
