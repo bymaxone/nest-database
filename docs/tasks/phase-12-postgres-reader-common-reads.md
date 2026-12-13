@@ -1,6 +1,6 @@
 # Phase 12 — postgres-reader-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P12
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 | ---- | ------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 12.1 | Implement the read envelope executor       | ✅ Done | P0       | L    | 11.4, 6.5  |
 | 12.2 | Implement the store size and dataset reads | ✅ Done | P0       | M    | 12.1       |
-| 12.3 | Implement the session reads                | 📋 ToDo | P0       | M    | 12.1       |
+| 12.3 | Implement the session reads                | ✅ Done | P0       | M    | 12.1       |
 | 12.4 | Implement the admin-access read            | 📋 ToDo | P0       | L    | 12.1       |
 
 ---
@@ -387,7 +387,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.3 — Implement the session reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 12.1
@@ -402,22 +402,22 @@ addresses bounded by `clientAddressLimit + 1`.
 
 #### Acceptance criteria
 
-- [ ] `SESSIONS_BY_STATE`, `SESSION_LIMIT` and `SESSIONS_BY_CLIENT` equal the statements of §11.4,
+- [x] `SESSIONS_BY_STATE`, `SESSION_LIMIT` and `SESSIONS_BY_CLIENT` equal the statements of §11.4,
       are asserted by text, and none selects `pg_stat_activity.query` (AC-32).
-- [ ] Every value of the mapping table of §11.4 maps as stated; `starting` and any value not listed
+- [x] Every value of the mapping table of §11.4 maps as stated; `starting` and any value not listed
       map to `other`, and `disabled` and `NULL` to `unknown`; the mapping does not depend on the
       server version (U11).
-- [ ] `byState` holds one entry per member of `SESSION_STATES`, zero included; `total` and
+- [x] `byState` holds one entry per member of `SESSION_STATES`, zero included; `total` and
       `waitingOnLock` are the sums of the rows; `limit` is `max_connections` converted exactly.
-- [ ] `SESSIONS_BY_STATE` keeps the rows whose `backend_type` is `NULL`
+- [x] `SESSIONS_BY_STATE` keeps the rows whose `backend_type` is `NULL`
       (`(a.backend_type = 'client backend' OR a.backend_type IS NULL)`), so a row the role may not
       inspect is counted under `unknown` (its `state` is `NULL`) and in `total`, and not in
       `waitingOnLock`; `SESSIONS_BY_CLIENT` keeps the plain comparison with `'client backend'`
       (U25) (AC-42).
-- [ ] With `clientAddressLimit: 0` the by-client statement is not sent and `byClient` is `null`;
+- [x] With `clientAddressLimit: 0` the by-client statement is not sent and `byClient` is `null`;
       otherwise `$1` is `clientAddressLimit + 1` and at most that many raw addresses are returned,
       in the server's order (AC-46).
-- [ ] The three statements run in one envelope, on one admin connection; `42501` resolves
+- [x] The three statements run in one envelope, on one admin connection; `42501` resolves
       `not_available` / `insufficient_privilege` with `remedy: null`.
 
 #### Files to create / modify
@@ -676,3 +676,4 @@ Completion Protocol (after the agent reports done):
 
 - 12.1 ✅ 2026-12-13 — the read envelope executor, its four statements and the exact 64-bit conversion
 - 12.2 ✅ 2026-12-13 — the store size and dataset reads with their three statements, selected by sort key from a frozen map
+- 12.3 ✅ 2026-12-13 — the session reads with their three statements, the state mapping table and the rows the role may not inspect kept under unknown
