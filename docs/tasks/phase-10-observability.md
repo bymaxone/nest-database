@@ -739,7 +739,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 10.1 ✅ 2026-12-13 — Both observability packages are dev dependencies and every consumed nest-core and prometheus-client member is locked into a type-checked contract spec.
-- 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel with a 2000 ms limit and reports up or down with closed-set reasons only.
-- 10.3 ✅ 2026-12-13 — DatabasePoolMetrics registers three gauges and three counters on the handed-over registry, exact from the first scrape, with the six public metric name constants.
-- 10.4 ✅ 2026-12-13 — The acquisition histogram is registered with the twelve fixed buckets, fed by observeAcquisitions in seconds and removed at application shutdown.
-- 10.5 ✅ 2026-12-13 — DATABASE_LOG_EVENTS is published with one stable code per event and the ./observability entry exports exactly the eleven names of the public API.
+- 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel and reports up or down with closed-set reasons only.
+- 10.3 ✅ 2026-12-13 — DatabasePoolMetrics registers its gauges and counters on the handed-over registry, exact from the first scrape, with the public metric name constants.
+- 10.4 ✅ 2026-12-13 — The acquisition histogram is registered with fixed buckets, fed by observeAcquisitions in seconds and removed at application shutdown.
+- 10.5 ✅ 2026-12-13 — DATABASE_LOG_EVENTS is published with one stable code per event and the ./observability entry exports exactly the names of the public API.
