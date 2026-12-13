@@ -500,14 +500,12 @@ classes and tokens instead of carrying its own copy.
 
 #### Acceptance criteria
 
-- [x] `src/admin/index.ts` exports exactly the Admin block of §3.3 (runtime: `BymaxDatabaseAdminModule`,
-      `DatabaseAdminService`, `BUILT_IN_SENSITIVE_PATTERNS`, `BYMAX_DATABASE_ADMIN_OPTIONS`,
-      `MAX_ADDITIONAL_SENSITIVE_PATTERNS`, `MAX_ADMIN_CACHE_ENTRIES`, `engineSectionKey`; the rest
-      as types) and every export carries JSDoc (AC-05).
-- [x] `src/admin/index.spec.ts` asserts the sorted runtime export list equals those seven names.
+- [x] `src/admin/index.ts` exports exactly the Admin block of §3.3 and every export carries JSDoc
+      (AC-05).
+- [x] `src/admin/index.spec.ts` asserts the sorted runtime export list equals that block's.
 - [x] Type tests prove: `getEngineSection(engineSectionKey<Foo>('x'))` is
       `Promise<AdminReadEnvelope<Foo>>`; each read method's return type is the one §10.3 lists;
-      `resolveEngineSection` returns `EngineSectionKey<unknown>`; each of the six result shapes
+      `resolveEngineSection` returns `EngineSectionKey<unknown>`; each result shape
       exported by `./admin` is the type `./shared` exports under the same name (roadmap G24).
 - [x] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
       programmatic `build()` into a temporary directory, so it does not depend on a previous
