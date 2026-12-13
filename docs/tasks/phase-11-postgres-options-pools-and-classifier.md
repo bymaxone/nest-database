@@ -1,6 +1,6 @@
 # Phase 11 — postgres-options-pools-and-classifier
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P11
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ statements and the readers come in P12 to P14.
 
 | ID   | Task                                                                             | Status  | Priority | Size | Depends on |
 | ---- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | 📋 ToDo | P0       | M    | 2.6        |
+| 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | ✅ Done | P0       | M    | 2.6        |
 | 11.2 | Write the `pg` double and the instrumented pool                                  | 📋 ToDo | P0       | L    | 11.1       |
 | 11.3 | Implement the PostgreSQL outage classifier                                       | 📋 ToDo | P0       | M    | 11.1       |
 | 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | 📋 ToDo | P0       | M    | 11.2       |
@@ -63,7 +63,7 @@ statements and the readers come in P12 to P14.
 
 ### Task 11.1 — Implement the adapter options, their validation and `parsePoolParametersFromUrl`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.6
@@ -85,20 +85,20 @@ table of §7.2, and implement `parsePoolParametersFromUrl`.
 
 #### Acceptance criteria
 
-- [ ] Both interfaces are copied from §7.2 with their JSDoc; `pg` and `@types/pg` are dev
+- [x] Both interfaces are copied from §7.2 with their JSDoc; `pg` and `@types/pg` are dev
       dependencies and `pg` is imported as a type only.
-- [ ] Every rule of §7.3 throws `DatabaseException` `database.invalid_options` with
+- [x] Every rule of §7.3 throws `DatabaseException` `database.invalid_options` with
       `details.option` naming the path and `details.rule` a fixed sentence, and never the value;
       each rule has a test on each side of its bound, and `acquireTimeoutMs: 0` is refused (AC-18).
-- [ ] The pool budget is validated by the core's `validatePoolOptions`, not re-implemented.
-- [ ] The application configuration maps the neutral budget onto `pg` as the table of §7.2 states
+- [x] The pool budget is validated by the core's `validatePoolOptions`, not re-implemented.
+- [x] The application configuration maps the neutral budget onto `pg` as the table of §7.2 states
       (`maxLifetimeMs` rounded up to whole seconds); the admin configuration has
       `max: admin.maxConnections`, `min: 0`, `idleTimeoutMillis: 10000`,
       `connectionTimeoutMillis: 30000` and `application_name` `<applicationName>:admin` or
       `nest-database:admin`.
-- [ ] `isTlsEnabled` follows §14.7 and `hasDedicatedAdminCredentials` is true exactly when the
+- [x] `isTlsEnabled` follows §14.7 and `hasDedicatedAdminCredentials` is true exactly when the
       admin pool has credentials of its own.
-- [ ] `parsePoolParametersFromUrl` maps `connection_limit`, `pool_timeout`, `pool_min` and
+- [x] `parsePoolParametersFromUrl` maps `connection_limit`, `pool_timeout`, `pool_min` and
       `pool_idle_timeout`, accepts only a run of decimal digits within the bounds of §4.1 after
       converting the two timeouts from seconds (G19), ignores anything else, and never throws.
 
@@ -704,4 +704,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 11.1 ✅ 2026-12-13 — adapter options, validation, pg pool resolution and parsePoolParametersFromUrl
