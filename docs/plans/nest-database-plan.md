@@ -942,6 +942,8 @@ When a phase moves status:
 
 - P1 ✅ 2026-12-12 — shared-types-and-constants merged to main as #7: the closed sets, the error codes and the read-model types
 
+- P10 ✅ 2026-12-13 — observability merged to main as #16: the readiness indicator, the pool metrics and the log event codes
+
 <!-- entries will be added as phases complete -->
 
 ---
