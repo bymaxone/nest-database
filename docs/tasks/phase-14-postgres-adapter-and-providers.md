@@ -1,6 +1,6 @@
 # Phase 14 — postgres-adapter-and-providers
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P14
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -47,7 +47,7 @@ adapter inside `BymaxDatabaseModule` on the double. No real server is used befor
 | ID   | Task                                                                           | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 14.1 | Implement `postgresAdapter`: lifecycle, handle, ping, describe, close          | ✅ Done | P0       | L    | 13.4, 4.4  |
-| 14.2 | Declare the capabilities and assemble the reader                               | 📋 ToDo | P0       | S    | 14.1       |
+| 14.2 | Declare the capabilities and assemble the reader                               | ✅ Done | P0       | S    | 14.1       |
 | 14.3 | Implement the pool providers                                                   | 📋 ToDo | P0       | M    | 14.2       |
 | 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | 📋 ToDo | P0       | S    | 14.3       |
 
@@ -248,7 +248,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.2 — Declare the capabilities and assemble the reader
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 14.1
@@ -262,14 +262,14 @@ object implementing every member of `IDatabaseAdminReader` on the admin pool, ro
 
 #### Acceptance criteria
 
-- [ ] `describeCapabilities()` returns the frozen value of §7.7 field by field, the same object on
+- [x] `describeCapabilities()` returns the frozen value of §7.7 field by field, the same object on
       every call and in every state, with `sections` equal to the four descriptors of task 13.3.
-- [ ] `admin()` returns the same reader object on every call; each member delegates to the function
+- [x] `admin()` returns the same reader object on every call; each member delegates to the function
       of tasks 12.1–13.3 with the admin pool and the read context, and rejects with
       `database.not_ready` outside the `open` state.
-- [ ] `readSection` dispatches on the four ids; an id outside them (which the service has already
+- [x] `readSection` dispatches on the four ids; an id outside them (which the service has already
       refused) rejects with `database.admin_read_failed` and never reaches a statement.
-- [ ] No reader member touches the application pool: a test holds every application connection of
+- [x] No reader member touches the application pool: a test holds every application connection of
       the double and every read still resolves.
 
 #### Files to create / modify
@@ -606,5 +606,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 14.1 ✅ 2026-12-13 — postgresAdapter: lazy driver load, two instrumented pools, handle, ping of SELECT 1 with an adapter-owned timeout, describe without secrets and an idempotent close that destroys what is held at the deadline; the pool double now waits for held clients at end
+
+- 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the four sections
 
 <!-- entries will be added as tasks complete -->
