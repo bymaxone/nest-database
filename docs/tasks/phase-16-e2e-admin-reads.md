@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -57,7 +57,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 | ---- | ----------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 16.1 | Prove the admin reads against known data                                            | ✅ Done | P0       | L    | 15.5, 9.3  |
 | 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | ✅ Done | P0       | M    | 16.1       |
-| 16.3 | Prove the admin-access checks role by role                                          | 📋 ToDo | P0       | L    | 16.1       |
+| 16.3 | Prove the admin-access checks role by role                                          | ✅ Done | P0       | L    | 16.1       |
 | 16.4 | Prove the operation-text rules and the client-address bounds                        | 📋 ToDo | P0       | L    | 16.1       |
 | 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | 📋 ToDo | P0       | L    | 16.1       |
 | 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | 📋 ToDo | P1       | M    | 16.5       |
@@ -448,7 +448,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.3 — Prove the admin-access checks role by role
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -463,7 +463,7 @@ U16 and U24.
 
 #### Acceptance criteria
 
-- [ ] On 15 and 19, each of the nine roles of the §18.4 "Admin access" row (a superuser,
+- [x] On 15 and 19, each of the nine roles of the §18.4 "Admin access" row (a superuser,
       `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of
       `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one
       table, `UPDATE` on one column) reports its `PostgresAdminRole` member `true` in
@@ -472,18 +472,18 @@ U16 and U24.
       of the `pg_write_all_data` member, which is recorded and not asserted (whether
       `has_table_privilege` reports that role's implicit table access is not stated by the
       documentation).
-- [ ] The role of §17.1 reports every member `false`, `isSuperuser: false` and `canWrite: false`
+- [x] The role of §17.1 reports every member `false`, `isSuperuser: false` and `canWrite: false`
       (AC-47).
-- [ ] With more than 10000 empty, ungranted schemas, the monitoring role reports
+- [x] With more than 10000 empty, ungranted schemas, the monitoring role reports
       `canCreateInSchema: null` and `canWrite: null`, never `false` (AC-47).
-- [ ] U15: a `CREATE` on a schema granted to `PUBLIC`, a table privilege held through membership
+- [x] U15: a `CREATE` on a schema granted to `PUBLIC`, a table privilege held through membership
       of a role that holds it, and ownership of a table each answer `true`; a superuser answers
       `true` for every privilege-function check.
-- [ ] U16: `pg_write_server_files` and `pg_execute_server_program` exist on 15 and 19, so neither
+- [x] U16: `pg_write_server_files` and `pg_execute_server_program` exist on 15 and 19, so neither
       check is `null` on a supported version.
-- [ ] U24: statements A, B and C (`bool_or`, `coalesce`, `count(*)` over a subquery with
+- [x] U24: statements A, B and C (`bool_or`, `coalesce`, `count(*)` over a subquery with
       `ORDER BY … LIMIT`, `current_database()::text`) run on 15 and 19 without error.
-- [ ] U14: a table dropped concurrently with repeated admin-access reads never produces a wrong
+- [x] U14: a table dropped concurrently with repeated admin-access reads never produces a wrong
       answer: each read either resolves with the correct members or leaves `adminAccess` `null`;
       the observed behaviour is recorded.
 
@@ -1076,5 +1076,7 @@ Completion Protocol (after the agent reports done):
 - 16.1 ✅ 2026-12-13 — the admin fixture and the known-data suite: every common read, section and server-version read against the server's own figures on 15 and 19, with U7, U9, U24 and U26 settled
 
 - 16.2 ✅ 2026-12-13 — the unavailable-states suite: each case of 14.1 and 14.2 against real servers on 15 and 19, U1, U2, U8 and U25 settled, and a refused connection reported as admin_read_failed
+
+- 16.3 ✅ 2026-12-13 — the admin-access suite: one role per condition of 11.7 reports its member true, the guide's monitoring role reads harmless, a cut scan reads null, with U14, U15, U16 and U24 settled
 
 <!-- entries will be added as tasks complete -->
