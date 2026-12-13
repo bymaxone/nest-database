@@ -897,10 +897,10 @@ Completion Protocol (after the agent reports done):
 
 - 13.1 ✅ 2026-12-13 — hasPostgresConstant: the pure, linear constant check of §11.5 with its accepting, rejecting and cut-text tables
 
-- 13.2 ✅ 2026-12-13 — slow-operation source and read: the six statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
+- 13.2 ✅ 2026-12-13 — slow-operation source and read: the statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
 
 - 13.3 ✅ 2026-12-13 — the four PostgreSQL sections with their statements, types, typed keys and descriptors, the server-version read of §11.8 and the literals they add to the read-only gate
 
-- 13.4 ✅ 2026-12-13 — the read-only gate audited over every statement of section 11: the closed list of twenty literals pinned, the real statement constants scanned, and planted statements refused on each rule
+- 13.4 ✅ 2026-12-13 — the read-only gate audited over every statement of section 11: the closed literal list pinned, the real statement constants scanned, and planted statements refused on each rule
 
 <!-- entries will be added as tasks complete -->
