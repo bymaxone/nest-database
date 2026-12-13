@@ -9,7 +9,14 @@
 import * as entry from '@bymax-one/nest-database/admin'
 
 /** The runtime export names the entry publishes. */
-const EXPECTED_EXPORTS: readonly string[] = []
+const EXPECTED_EXPORTS: readonly string[] = [
+  'BUILT_IN_SENSITIVE_PATTERNS',
+  'BYMAX_DATABASE_ADMIN_OPTIONS',
+  'BymaxDatabaseAdminModule',
+  'DatabaseAdminService',
+  'MAX_ADDITIONAL_SENSITIVE_PATTERNS',
+  'MAX_ADMIN_CACHE_ENTRIES'
+]
 
 describe('@bymax-one/nest-database/admin entry', () => {
   /**
@@ -27,5 +34,22 @@ describe('@bymax-one/nest-database/admin entry', () => {
 
     // Assert
     expect(actual).toEqual(expected)
+  })
+
+  /**
+   * Resolved exports.
+   *
+   * Every exported name resolves to a value, so no re-export points at a missing binding.
+   */
+  it('resolves every exported name to a value', () => {
+    // Arrange
+    const values = Object.values(entry)
+
+    // Act
+    const kinds = values.map((value) => typeof value)
+
+    // Assert
+    expect(values).toHaveLength(EXPECTED_EXPORTS.length)
+    expect(kinds).not.toContain('undefined')
   })
 })

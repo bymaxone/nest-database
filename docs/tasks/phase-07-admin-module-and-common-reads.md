@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -90,12 +90,12 @@ These complete the specification where it is silent; each is applied by the task
 
 | ID  | Task                                                                           | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | 📋 ToDo | P0       | M    | 4.4        |
-| 7.2 | Define the admin parameter types and re-export the result shapes               | 📋 ToDo | P0       | S    | 7.1        |
-| 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | 📋 ToDo | P0       | L    | 7.2        |
-| 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | 📋 ToDo | P0       | M    | 7.3        |
-| 7.5 | Implement client-address masking and `getSessionsByState`                      | 📋 ToDo | P0       | M    | 7.4        |
-| 7.6 | Implement `describeConfig`                                                     | 📋 ToDo | P0       | M    | 7.5        |
+| 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | ✅ Done | P0       | M    | 4.4        |
+| 7.2 | Define the admin parameter types and re-export the result shapes               | ✅ Done | P0       | S    | 7.1        |
+| 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | ✅ Done | P0       | L    | 7.2        |
+| 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | ✅ Done | P0       | M    | 7.3        |
+| 7.5 | Implement client-address masking and `getSessionsByState`                      | ✅ Done | P0       | M    | 7.4        |
+| 7.6 | Implement `describeConfig`                                                     | ✅ Done | P0       | M    | 7.5        |
 
 ---
 
@@ -103,7 +103,7 @@ These complete the specification where it is silent; each is applied by the task
 
 ### Task 7.1 — Implement the admin options, constants and `BymaxDatabaseAdminModule`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 4.4
@@ -118,23 +118,23 @@ the options token and, from task 7.4 on, `DatabaseAdminService`.
 
 #### Acceptance criteria
 
-- [ ] Every numeric option of §10.2 is refused with `database.invalid_options` when it is not an
+- [x] Every numeric option of §10.2 is refused with `database.invalid_options` when it is not an
       integer or lies outside its bounds, with a test on each side of each bound; `defaultLimit`
       above `maxLimit` is refused.
-- [ ] Every rule of `additionalSensitivePatterns` is refused with `database.invalid_options`
+- [x] Every rule of `additionalSensitivePatterns` is refused with `database.invalid_options`
       (not an array, more than 50 entries, a non-string entry, fewer than 3 or more than 64 UTF-16
       units, leading or trailing white space, a control character); `details.option` names the
       path (`additionalSensitivePatterns[2]`), `details.rule` the rule, and no test finds the
       refused entry anywhere in the exception (message, `details`, response body) (AC-38).
-- [ ] An entry equal to another entry or to a built-in pattern, compared without regard to case,
+- [x] An entry equal to another entry or to a built-in pattern, compared without regard to case,
       is accepted and counted once; the resolved pattern list is lower-cased, built-ins first.
-- [ ] The resolved options are deeply frozen; omitted options take the defaults of §10.2.
-- [ ] `BymaxDatabaseAdminModule.forRoot()` with no argument, `forRoot(options)` and
+- [x] The resolved options are deeply frozen; omitted options take the defaults of §10.2.
+- [x] `BymaxDatabaseAdminModule.forRoot()` with no argument, `forRoot(options)` and
       `forRootAsync({ imports, inject, useFactory, isGlobal })` all wire; the module is not global
       unless `isGlobal: true`.
-- [ ] Wiring performs no read: with the fake adapter scripted so that every read rejects, or with
+- [x] Wiring performs no read: with the fake adapter scripted so that every read rejects, or with
       the connection never opened, the application boots (AC-27).
-- [ ] `BUILT_IN_SENSITIVE_PATTERNS`, `MAX_ADDITIONAL_SENSITIVE_PATTERNS` (50) and
+- [x] `BUILT_IN_SENSITIVE_PATTERNS`, `MAX_ADDITIONAL_SENSITIVE_PATTERNS` (50) and
       `MAX_ADMIN_CACHE_ENTRIES` (128) carry the values of §13.4 and §10.2, frozen.
 
 #### Files to create / modify
@@ -274,7 +274,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.2 — Define the admin parameter types and re-export the result shapes
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 7.1
@@ -289,18 +289,18 @@ defined there, so `src/admin/types` carries every name the Admin block of §3.3 
 
 #### Acceptance criteria
 
-- [ ] `src/admin/types/index.ts` re-exports `AdminReadEnvelope`, `DatasetListResult`,
+- [x] `src/admin/types/index.ts` re-exports `AdminReadEnvelope`, `DatasetListResult`,
       `SlowOperationListResult`, `DatabaseConnectionSummary`, `DatabaseAdminBounds` and
       `DatabaseAdminConfig` as types from `@bymax-one/nest-database/shared`; none is defined a
       second time under `src/admin/` (roadmap G24).
-- [ ] Each parameter type has exactly the members the table of §10.3 gives its method:
+- [x] Each parameter type has exactly the members the table of §10.3 gives its method:
       `StoreSizeParams` and `SessionsParams` (`connection`, `signal`, `shouldBypassCache`),
       `DatasetListParams` (plus `limit`, `sortBy: DatasetSortKey`), `SlowOperationListParams`
       (plus `limit`, `sortBy: SlowOperationSortKey`, `minCalls`), `EngineSectionParams` (plus
       `limit`, valid only on a list section, roadmap G12).
-- [ ] A type test proves that an unknown member (`where`) does not compile on any parameter type
+- [x] A type test proves that an unknown member (`where`) does not compile on any parameter type
       and that a narrowing on `status` exposes `data`, or `reason` and `remedy`.
-- [ ] The parameter types import shared types from `@bymax-one/nest-database/shared`, never by a
+- [x] The parameter types import shared types from `@bymax-one/nest-database/shared`, never by a
       relative path outside `src/admin/`.
 
 #### Files to create / modify
@@ -395,7 +395,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.3 — Implement the read pipeline: validation, deadline, error translation, counting
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 7.2
@@ -410,31 +410,31 @@ error translation, the envelope, and exactly one `recordAdminRead` per read. The
 
 #### Acceptance criteria
 
-- [ ] Every row of the parameter table of §10.3 is enforced with its code: `connection` unknown →
+- [x] Every row of the parameter table of §10.3 is enforced with its code: `connection` unknown →
       `database.connection_not_found` with no `details` (G32); `signal` not an `AbortSignal`,
       `shouldBypassCache` not a boolean (`'true'` included), `limit` not an integer in 1 to
       `maxLimit` (`'10'`, `10.5`, `0`, `-1`, `NaN`, `Infinity`), `sortBy` outside the engine's
       keys, `minCalls` outside 1 to 1000000, an unknown property (`{ limit: 5, where: '1=1' }`) →
       `database.invalid_query`; `limit` above `maxLimit` → `database.limit_exceeded` with
       `details.limit` and `details.maxLimit` (AC-28).
-- [ ] A property whose value is `undefined` is treated as absent (R7-a); `params` itself may be
+- [x] A property whose value is `undefined` is treated as absent (R7-a); `params` itself may be
       omitted; a `params` that is not a plain object is refused.
-- [ ] The read context has `timeoutMs: readTimeoutMs` and a signal that aborts at
+- [x] The read context has `timeoutMs: readTimeoutMs` and a signal that aborts at
       `readTimeoutMs + deadlineGraceMs` or when the caller's signal does; the timer is cleared when
       the read settles (R7-c).
-- [ ] A caller whose signal is already aborted is rejected with its abort reason before the reader
+- [x] A caller whose signal is already aborted is rejected with its abort reason before the reader
       is called; an abort mid-read rejects with the abort.
-- [ ] Error translation follows §10.5 step 7 and G18: a `DatabaseException` passes through by
+- [x] Error translation follows §10.5 step 7 and G18: a `DatabaseException` passes through by
       identity; the client deadline becomes `database.read_timeout`; an outage becomes
       `database.unavailable`; anything else becomes `database.admin_read_failed` with the original on
       `cause` and nothing of it in the message or `details`.
-- [ ] A list read asks the reader for `limit`, drops every row past `limit` and sets `isTruncated`
+- [x] A list read asks the reader for `limit`, drops every row past `limit` and sets `isTruncated`
       when more than `limit` rows came back.
-- [ ] Every read that passed validation ends in exactly one `recordAdminRead` call with the outcome
+- [x] Every read that passed validation ends in exactly one `recordAdminRead` call with the outcome
       of §5.4 (`ok`, `not_supported`, `not_available`, `timeout`, `busy`, `unavailable`, `error`) and
       `isCached: false`; a refused call is not recorded (R7-b).
-- [ ] A capability that is `false` resolves `not_supported` without calling the reader (R7-e).
-- [ ] `AdminReadRunner.run` accepts `cacheKey: null`, documented as a read its caller caches as
+- [x] A capability that is `false` resolves `not_supported` without calling the reader (R7-e).
+- [x] `AdminReadRunner.run` accepts `cacheKey: null`, documented as a read its caller caches as
       part of a larger result (the live reads of `describeConfig`, §10.8); in this task it behaves
       as any other key.
 
@@ -612,7 +612,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.4 — Implement the in-memory methods, `getStoreSize` and `listDatasets`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.3
@@ -625,27 +625,27 @@ methods and the first two server reads on top of the read pipeline.
 
 #### Acceptance criteria
 
-- [ ] `listConnections()` returns one `DatabaseConnectionSummary` per connection in declaration
+- [x] `listConnections()` returns one `DatabaseConnectionSummary` per connection in declaration
       order (`name`, `engine`, `isDefault`, `isRequiredForReadiness`) and nothing that identifies a
       server (R7-d).
-- [ ] `describeCapabilities(connection?)` and `getPoolFigures(connection?)` return the adapter's
+- [x] `describeCapabilities(connection?)` and `getPoolFigures(connection?)` return the adapter's
       capabilities and `DatabaseService.poolSnapshot` for the named or default connection, and
       throw `database.connection_not_found` for an unknown name, without any read.
-- [ ] `getStoreSize(params?)` returns `AdminReadEnvelope<StoreSize>`; `not_supported` when
+- [x] `getStoreSize(params?)` returns `AdminReadEnvelope<StoreSize>`; `not_supported` when
       `commonReads.store_size` is `false`; parameters other than `connection`, `signal`,
       `shouldBypassCache` refused (AC-28).
-- [ ] `listDatasets(params?)` validates `limit` and `sortBy` as §10.3 states (default
+- [x] `listDatasets(params?)` validates `limit` and `sortBy` as §10.3 states (default
       `defaultLimit` and `'total_bytes'`), calls `readDatasets({ limit, sortBy })`, and returns
       `{ items, limit, isTruncated, sortBy }` with at most `limit` items (AC-28).
-- [ ] `isTruncated` is `true` when the adapter returned `limit + 1` items or reported
+- [x] `isTruncated` is `true` when the adapter returned `limit + 1` items or reported
       `isScanTruncated`, whatever the number of items, and only then (§10.5 step 3, AC-31).
-- [ ] Every parameter rule of §10.3 on these two methods (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 on these two methods (`connection`, `signal`,
       `shouldBypassCache`, and `limit` and `sortBy` of `listDatasets`) and every case of §14.10
       that needs no server and names no section hold on them: the `limit` table and
       `limit_exceeded`, an unknown `sortBy`, an extra property, `shouldBypassCache: 'true'`, and a
       `signal` already aborted or aborting mid-read (AC-28).
-- [ ] Each read records one observation with the read names `store_size` and `datasets`.
-- [ ] `DatabaseAdminService` injects `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and
+- [x] Each read records one observation with the read names `store_size` and `datasets`.
+- [x] `DatabaseAdminService` injects `DatabaseService`, `BYMAX_DATABASE_OPTIONS` and
       `BYMAX_DATABASE_ADMIN_OPTIONS` with explicit `@Inject`, and is provided and exported by
       `BymaxDatabaseAdminModule`.
 
@@ -769,7 +769,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.5 — Implement client-address masking and `getSessionsByState`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.4
@@ -782,23 +782,23 @@ and implement `getSessionsByState` so that no raw address leaves the method call
 
 #### Acceptance criteria
 
-- [ ] `203.0.113.47` → `203.0.113.x`; `2001:db8:12:3400::5` → `2001:db8:12:x`;
+- [x] `203.0.113.47` → `203.0.113.x`; `2001:db8:12:3400::5` → `2001:db8:12:x`;
       `::ffff:203.0.113.47` → `203.0.113.x`; an unparseable value (an empty string, a host name,
       `999.1.1.1`, a CIDR suffix) → `x`; parsing uses `node:net` `isIPv4`/`isIPv6` only (AC-45).
-- [ ] Masking precedes grouping: `203.0.113.47` with 3 sessions and `203.0.113.48` with 2 become one
+- [x] Masking precedes grouping: `203.0.113.47` with 3 sessions and `203.0.113.48` with 2 become one
       group of 5 (AC-45).
-- [ ] With `clientLimit > 0` the reader is called with `clientAddressLimit`; more than
+- [x] With `clientLimit > 0` the reader is called with `clientAddressLimit`; more than
       `clientAddressLimit` addresses → the last is dropped and `hasExactCounts: false`; at most the
       limit → `true`; groups sorted by count descending then by masked address; more than
       `clientLimit` groups → the smallest dropped and `isTruncated: true` (AC-46).
-- [ ] With `clientLimit: 0` the reader is called with `clientAddressLimit: 0` and `byClient` is
+- [x] With `clientLimit: 0` the reader is called with `clientAddressLimit: 0` and `byClient` is
       `null`; a reader `byClient: null` stays `null` (AC-46).
-- [ ] `getSessionsByState` returns `AdminReadEnvelope<SessionsByState>` with `total`, `limit`,
+- [x] `getSessionsByState` returns `AdminReadEnvelope<SessionsByState>` with `total`, `limit`,
       `byState` and `waitingOnLock` copied from the reader, records `sessions`, and accepts only
       `connection`, `signal`, `shouldBypassCache`; every case of §14.10 that needs no server and
       names no section holds on it (an extra property, `shouldBypassCache: 'true'`, a `signal`
       already aborted or aborting mid-read) (AC-28).
-- [ ] No raw address appears in the result, in a thrown error, in the recorded observation, or in
+- [x] No raw address appears in the result, in a thrown error, in the recorded observation, or in
       any object reachable from the service after the call.
 
 #### Files to create / modify
@@ -907,7 +907,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.6 — Implement `describeConfig`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.5
@@ -921,31 +921,31 @@ because the server is down, and never carrying the store's name, a host or a rol
 
 #### Acceptance criteria
 
-- [ ] `bounds` carries every member of `DatabaseAdminBounds`: the option values,
+- [x] `bounds` carries every member of `DatabaseAdminBounds`: the option values,
       `cacheMaxEntries: MAX_ADMIN_CACHE_ENTRIES`, `sensitivePatternCount` (built-ins plus distinct
       additional patterns) and `maxConcurrentReads` (`describe().adminMaxConnections`) (AC-29).
-- [ ] `slowOperationSource` comes from `readSlowOperationSource` when
+- [x] `slowOperationSource` comes from `readSlowOperationSource` when
       `commonReads.slow_operations` is `true`, and `adminAccess` from `readAdminAccess` when
       `commonReads.admin_access` is `true`; each is `null` when its read is unsupported, rejected,
       or (for `adminAccess`) not `ok` (AC-29, AC-47).
-- [ ] `serverVersion` comes from `readServerVersion`, called on every engine, and follows the
+- [x] `serverVersion` comes from `readServerVersion`, called on every engine, and follows the
       table of §10.4: a string is copied unchanged and counted `ok`; `null` stays `null` and is
       counted `not_supported`; a rejection leaves it `null`, does not fail the call and is counted
       with the rejection's outcome (AC-29, AC-30).
-- [ ] `isReachable` follows roadmap G13: `true` when at least one live read resolved, `false` when
+- [x] `isReachable` follows roadmap G13: `true` when at least one live read resolved, `false` when
       every live read rejected (AC-29).
-- [ ] An outage, a timeout, `database.admin_busy`, `database.admin_read_failed` or
+- [x] An outage, a timeout, `database.admin_busy`, `database.admin_read_failed` or
       `database.not_ready` on a live read yields a `null` member, and `isReachable: false` with
       `serverVersion: null` when every live read failed, never a rejection; only the caller's own
       abort rejects the call (R7-f) (AC-29, AC-30).
-- [ ] Each live read runs through `AdminReadRunner.run` with `cacheKey: null`, because §10.8
+- [x] Each live read runs through `AdminReadRunner.run` with `cacheKey: null`, because §10.8
       stores the live members of `describeConfig` only together, as one entry (task 9.3), and never
       one by one.
-- [ ] Each live read records one observation (`server_version`, `slow_operation_source`,
+- [x] Each live read records one observation (`server_version`, `slow_operation_source`,
       `admin_access`); `describeConfig` accepts only `connection`, `signal` and
       `shouldBypassCache`, and an unknown connection throws `database.connection_not_found`
       (AC-28).
-- [ ] The result has exactly the members of `DatabaseAdminConfig`; a sentinel store name, host and
+- [x] The result has exactly the members of `DatabaseAdminConfig`; a sentinel store name, host and
       role name planted in the fake adapter appear nowhere in it (AC-48).
 
 #### Files to create / modify
@@ -1086,4 +1086,9 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
+- 7.2 ✅ 2026-12-12 — added the parameter types of the table of section 10.3 and re-exported the shared result shapes, with a type test that refuses an unknown member
+- 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
+- 7.4 ✅ 2026-12-12 — added DatabaseAdminService with the connection list, the capabilities and pool figures, getStoreSize and listDatasets, registered in the admin module
+- 7.5 ✅ 2026-12-12 — added the client address masking and grouping and getSessionsByState, which returns masked groups and never a raw address
+- 7.6 ✅ 2026-12-12 — added describeConfig: the bounds, the adapter description and the live members read through the pipeline, never rejecting because the server is down
