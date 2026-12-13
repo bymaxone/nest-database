@@ -7,7 +7,10 @@
  */
 
 /** A section id carrying, at the type level, the shape of the section's data. */
-export type EngineSectionKey<T> = string & { readonly __section?: T }
+export type EngineSectionKey<T> = string & {
+  /** Carries the shape of the section's data at the type level; it has no value at run time. */
+  readonly __section?: T
+}
 
 /**
  * Builds a key. Used by adapters; an application uses the keys an adapter exports.

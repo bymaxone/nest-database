@@ -47,6 +47,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run every gate
         run: pnpm verify
+      # Outside `pnpm verify` because it runs Jest twice for each of the nineteen threats: each
+      # named test passes as it is and fails once its mitigation is removed in a temporary copy.
+      - name: Prove the threat matrix
+        run: pnpm check:threats
 
   # The end-to-end suites: real PostgreSQL containers, pinned by digest, started by the suites
   # themselves through the runner's Docker daemon. Outside `pnpm verify` because they need Docker;

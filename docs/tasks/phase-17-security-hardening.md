@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -47,10 +47,10 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 
 | ID   | Task                                                                      | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 17.1 | Write the secrets test of §18.3                                           | 📋 ToDo | P0       | L    | 16.6       |
-| 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | 📋 ToDo | P0       | M    | 17.1       |
-| 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | 📋 ToDo | P0       | M    | 17.1       |
-| 17.4 | Review §15 against the contract as built                                  | 📋 ToDo | P1       | S    | 17.3       |
+| 17.1 | Write the secrets test of §18.3                                           | ✅ Done | P0       | L    | 16.6       |
+| 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | ✅ Done | P0       | M    | 17.1       |
+| 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | ✅ Done | P0       | M    | 17.1       |
+| 17.4 | Review §15 against the contract as built                                  | ✅ Done | P1       | S    | 17.3       |
 
 ---
 
@@ -58,7 +58,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 
 ### Task 17.1 — Write the secrets test of §18.3
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.6
@@ -73,22 +73,22 @@ additional sensitive pattern and as a refused pattern entry.
 
 #### Acceptance criteria
 
-- [ ] Sentinels are planted in the connection string, the password, the admin connection string,
+- [x] Sentinels are planted in the connection string, the password, the admin connection string,
       the admin password, a TLS key and the host name, and the test exercises every public method
       of `DatabaseService`, `DatabaseAdminService`, `DatabaseHealthIndicator`,
       `DatabasePoolMetrics`, the PostgreSQL providers and the adapter's `describe` and
       `describeCapabilities`, each through success and failure (AC-57).
-- [ ] No sentinel appears in any returned value, any thrown exception's `message`, `details` or
+- [x] No sentinel appears in any returned value, any thrown exception's `message`, `details` or
       `getResponse()` body, any event payload field other than the raw `error`, any metric line of
       a scrape, any health detail, or any entry of the admin cache (AC-57).
-- [ ] Every thrown `DatabaseException`'s `details` keys are members of the allowlist of §12.1
+- [x] Every thrown `DatabaseException`'s `details` keys are members of the allowlist of §12.1
       (roadmap G7).
-- [ ] A sentinel given as an additional sensitive pattern appears in no output, and an
+- [x] A sentinel given as an additional sensitive pattern appears in no output, and an
       `additionalSensitivePatterns` entry refused at boot (a control character inside a sentinel)
       is in neither the exception's message nor its `details` (AC-38).
-- [ ] The admin cache, inspected after every read, holds no raw client address, no withheld text
+- [x] The admin cache, inspected after every read, holds no raw client address, no withheld text
       and no text beyond the cap (AC-50).
-- [ ] The test runs once without a socket (the `pg` double) and once against a real PostgreSQL
+- [x] The test runs once without a socket (the `pg` double) and once against a real PostgreSQL
       container whose password is the sentinel.
 
 #### Files to create / modify
@@ -212,7 +212,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.2 — Write the threat matrix with a failing-without-mitigation test per threat
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 17.1
@@ -226,15 +226,15 @@ repository and proves the named test then fails.
 
 #### Acceptance criteria
 
-- [ ] `test/security/threat-matrix.ts` holds exactly nineteen entries, T1 to T19, each with the
+- [x] `test/security/threat-matrix.ts` holds exactly nineteen entries, T1 to T19, each with the
       threat's title as §13.2 names it, the test file and test name that proves its mitigation,
       and a mitigation-removal patch (file, exact text, replacement) (AC-60).
-- [ ] Every named test passes on the repository as it is (AC-60).
-- [ ] `pnpm check:threats` applies each patch to a temporary copy, runs the named test there,
+- [x] Every named test passes on the repository as it is (AC-60).
+- [x] `pnpm check:threats` applies each patch to a temporary copy, runs the named test there,
       fails if the test still passes, and fails if a patch's text does not occur exactly once
       (AC-60).
-- [ ] T16, T17, T18 and T19 each have their own test and patch (AC-60).
-- [ ] `check:threats` runs in CI on pull requests; the working tree is unchanged after it runs.
+- [x] T16, T17, T18 and T19 each have their own test and patch (AC-60).
+- [x] `check:threats` runs in CI on pull requests; the working tree is unchanged after it runs.
 
 #### Files to create / modify
 
@@ -355,7 +355,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.3 — Audit the public surface: exports, JSDoc, parameters, labels
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 17.1
@@ -371,21 +371,21 @@ store name, host or role name.
 
 #### Acceptance criteria
 
-- [ ] For each of the six subpaths, the set of exported names (values and types) equals the list
+- [x] For each of the six subpaths, the set of exported names (values and types) equals the list
       of §3.3, and `./mongodb` and `./mysql` resolve to nothing (AC-05, AC-06).
-- [ ] Every export, and every member of every exported interface or type literal, has a non-empty
+- [x] Every export, and every member of every exported interface or type literal, has a non-empty
       JSDoc comment; the gate names each missing one (AC-05).
-- [ ] `IDatabaseAdapter` and `IDatabaseAdminReader` are type-equal to the declarations of §6.1 and
+- [x] `IDatabaseAdapter` and `IDatabaseAdminReader` are type-equal to the declarations of §6.1 and
       §6.4 copied into a type test (AC-53).
-- [ ] No parameter of a public method or function, at any depth of its parameter type, is named as
+- [x] No parameter of a public method or function, at any depth of its parameter type, is named as
       or typed to carry statement text, a filter, an identifier or a connection string, outside a
       closed allowlist of configuration entry points stated in the gate (AC-58).
-- [ ] Every label name of every collector is in `connection`, `engine`, `pool`, `state`,
+- [x] Every label name of every collector is in `connection`, `engine`, `pool`, `state`,
       `outcome`, `event`, `read`, and every label value on a scrape with eight connections is a
       member of a closed set or a registered connection name (AC-59).
-- [ ] `DatabaseAdminConfig` has no member that carries the store's name, a host or a role name, by
+- [x] `DatabaseAdminConfig` has no member that carries the store's name, a host or a role name, by
       type and by value on a real result (AC-48).
-- [ ] The packed tarball's `package.json` has `dependencies` empty and the peers of §19.2 (AC-01).
+- [x] The packed tarball's `package.json` has `dependencies` empty and the peers of §19.2 (AC-01).
 
 #### Files to create / modify
 
@@ -503,7 +503,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.4 — Review §15 against the contract as built
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 17.3
@@ -517,11 +517,11 @@ can implement.
 
 #### Acceptance criteria
 
-- [ ] Each of the thirteen points of §15.8 is asserted by a type test or a unit test against the
+- [x] Each of the thirteen points of §15.8 is asserted by a type test or a unit test against the
       exported contract (AC-67).
-- [ ] Each row of the mapping tables of §15.1 to §15.7 is checked against the exported types: every
+- [x] Each row of the mapping tables of §15.1 to §15.7 is checked against the exported types: every
       neutral member the table maps exists under the same name and nullability (AC-67).
-- [ ] The pull request lists every point checked and states either "holds" or the divergence; a
+- [x] The pull request lists every point checked and states either "holds" or the divergence; a
       divergence that is a code defect is fixed with a test, and any other is raised to the owner
       (AC-67).
 
@@ -615,5 +615,13 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 17.1 ✅ 2026-12-13 — the secrets test of §18.3 over the pg double, the fake adapter and a real PostgreSQL 19 server, with a scanner that walks every output, the admin cache and the metrics
+
+- 17.2 ✅ 2026-12-13 — the threat matrix T1-T19 with a named test and a mitigation-removal patch for each, and the check:threats gate that proves each test fails in a temporary copy without its mitigation
+
+- 17.3 ✅ 2026-12-13 — public-surface audit: check:surface gate in verify (export lists, JSDoc, no free-form parameter, reserved subpaths, packed manifest), contract type test, metric-label and admin-config-surface specs; the undocumented members documented
+
+- 17.4 ✅ 2026-12-13 — contract neutrality: the points of section 15.8 and the rows of sections 15.1 to 15.7 asserted by a type test and a runtime spec; no member only PostgreSQL can implement
 
 <!-- entries will be added as tasks complete -->

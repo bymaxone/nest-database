@@ -20,6 +20,21 @@ export type AdminUnavailableReason =
  * when the adapter names none. The service copies it to the envelope unchanged.
  */
 export type AdminReadOutcome<T> =
-  | { status: 'ok'; data: T }
-  | { status: 'not_supported' }
-  | { status: 'not_available'; reason: AdminUnavailableReason; remedy: string | null }
+  | {
+      /** The read answered. */
+      status: 'ok'
+      /** What the read returned. */
+      data: T
+    }
+  | {
+      /** The engine of the connection cannot answer this read. */
+      status: 'not_supported'
+    }
+  | {
+      /** The engine can answer, but not on this server or with this account. */
+      status: 'not_available'
+      /** Why the read is not available, from a closed set. */
+      reason: AdminUnavailableReason
+      /** The code of the step that would make the read available, or `null` when none is named. */
+      remedy: string | null
+    }
