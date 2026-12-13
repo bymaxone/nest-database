@@ -13,7 +13,7 @@ import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 import { readLiveConfig } from './read-live-config'
 
 import type { AdminReadRequest, AdminReadRunner } from './admin-read-runner'
-import type { AdminReadEnvelope } from '@bymax-one/nest-database/shared'
+import type { AdminReadEnvelope, SlowOperationSourceState } from '@bymax-one/nest-database/shared'
 
 /** The members every envelope shares. */
 const BASE = {
@@ -123,9 +123,13 @@ describe('readLiveConfig: the source member', () => {
    */
   it('returns a null source when the read rejected after the reader answered', async () => {
     // Arrange
+    const reader = {
+      readSlowOperationSource: (): Promise<SlowOperationSourceState> =>
+        Promise.resolve({ source: 's', state: 'available', version: null, remedy: null })
+    }
     const runner = stub({
       slow_operation_source: async (request) => {
-        await request.execute(createFakeAdapter().admin(), {
+        await request.execute(reader as never, {
           timeoutMs: 1,
           signal: new AbortController().signal
         })

@@ -51,9 +51,6 @@ import type {
 /** The sort key `listDatasets` uses when the caller names none. */
 const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
-/** The members of a read that takes none besides the common ones. */
-const NO_EXTRA_PARAMS: readonly string[] = Object.freeze([])
-
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
 
@@ -151,7 +148,7 @@ export class DatabaseAdminService {
    *   `database.admin_read_failed` when the read fails; the abort reason of `signal`.
    */
   async getStoreSize(params?: StoreSizeParams): Promise<AdminReadEnvelope<StoreSize>> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params)
     const capabilities = this.#capabilitiesOf(connection)
     return this.#runner.run({
       connection,
@@ -219,7 +216,7 @@ export class DatabaseAdminService {
    *   read, as `getStoreSize`.
    */
   async getSessionsByState(params?: SessionsParams): Promise<AdminReadEnvelope<SessionsByState>> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params)
     const { clientLimit, clientAddressLimit } = this.#options
     return this.#runner.run({
       connection,
@@ -265,7 +262,7 @@ export class DatabaseAdminService {
    *   when the caller aborts.
    */
   async describeConfig(params?: StoreSizeParams): Promise<DatabaseAdminConfig> {
-    const { connection, signal, shouldBypassCache } = this.#commonParams(params, NO_EXTRA_PARAMS)
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params)
     const adapter = this.#databaseService.adapter(connection)
     const description = adapter.describe()
     const capabilities = adapter.describeCapabilities()
@@ -322,7 +319,7 @@ export class DatabaseAdminService {
    */
   #commonParams(
     params: unknown,
-    extraKeys: readonly string[]
+    extraKeys: readonly string[] = []
   ): ReturnType<typeof readCommonParams> {
     return readCommonParams(params, extraKeys, (name) => this.#databaseService.hasConnection(name))
   }

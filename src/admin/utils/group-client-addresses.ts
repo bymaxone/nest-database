@@ -50,8 +50,9 @@ export function groupClientAddresses(
   // Code-unit order, the same on every platform: `localeCompare` would depend on the locale.
   const sorted = [...counts]
     .map(([address, count]) => ({ address, count }))
-    // Stryker disable next-line EqualityOperator: the addresses are the keys of a map, so two of them are never equal and `<` and `<=` order every pair alike.
+    // Stryker disable EqualityOperator: the addresses are the keys of a map, so two of them are never equal and `<` and `<=` order every pair alike.
     .sort((a, b) => b.count - a.count || (a.address < b.address ? -1 : 1))
+  // Stryker restore EqualityOperator
   return {
     groups: sorted.slice(0, limits.clientLimit),
     isTruncated: sorted.length > limits.clientLimit,
