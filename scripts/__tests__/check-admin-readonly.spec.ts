@@ -528,6 +528,13 @@ describe('check-admin-readonly function allowlist', () => {
     ['SELECT xé(1)', 'xé'],
     ['SELECT écount(1)', 'écount'],
     ['SELECT public.é(1)', 'public.é'],
+    ['SELECT \u{10400}(1)', '\u{10428}'],
+    ['SELECT x\u{1F600}(1)', 'x\u{1F600}'],
+    ['SELECT \u2603(1)', '\u2603'],
+    ['SELECT evil\u20AC(1)', 'evil\u20AC'],
+    ['SELECT count\u200B(1)', 'count\u200B'],
+    ['SELECT count\u00A0(1)', 'count\u00A0'],
+    ['SELECT public\u00A0.count(1)', 'public\u00A0.count'],
     ['SELECT "s".count(1)', '"".count'],
     ['SELECT pg_buffercache_evict(1)', 'pg_buffercache_evict']
   ])('refuses %j, which calls %s', (text, name) => {

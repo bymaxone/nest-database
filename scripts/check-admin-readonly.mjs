@@ -190,6 +190,12 @@ const PAREN_KEYWORDS = Object.freeze([
   'with'
 ])
 
+/**
+ * A character that ends a name read back from a parenthesis: white space, punctuation, an
+ * operator. PostgreSQL's white space is ASCII only; a space outside ASCII is part of a name.
+ */
+const NAME_END = /[ \t\n\r\f\v(),;'+\-*/<>=!|&%^~:[\]@#?`]/
+
 /** A locking clause, which takes row locks a read never needs (`FOR UPDATE` fails as a word). */
 const ROW_LOCK = /\bfor\s+(?:no\s+key\s+update|key\s+share|share)\b/i
 
@@ -356,18 +362,19 @@ function splitArguments(code, open) {
  * Lists every name a parenthesis follows, with its qualifiers, in the order of the statement.
  *
  * White space around a dot is removed first, so `pg_catalog . count (` reads as one name; a quoted
- * part is `""` in the code. A name may hold any letter, as PostgreSQL allows, not only ASCII.
+ * part is `""` in the code. The name runs back to white space, punctuation or an operator, so any
+ * other character, a letter outside ASCII or half of a surrogate pair included, is part of it.
  *
  * @param {string} code - The statement with its literals and quoted identifiers removed.
  * @returns {string[]} The lower-cased names, such as `count`, `pg_catalog.count` or `"".x`.
  */
 function calledNames(code) {
-  const text = code.toLowerCase().replace(/\s*\.\s*/g, '.')
+  const text = code.toLowerCase().replace(/[ \t\n\r\f\v]*\.[ \t\n\r\f\v]*/g, '.')
   const names = []
   for (let index = text.indexOf('('); index !== -1; index = text.indexOf('(', index + 1)) {
-    const end = text.slice(0, index).trimEnd().length
+    const end = text.slice(0, index).replace(/[ \t\n\r\f\v]+$/, '').length
     let start = end
-    while (start > 0 && /[\p{L}\p{M}\p{N}_$."]/u.test(text.charAt(start - 1))) {
+    while (start > 0 && !NAME_END.test(text.charAt(start - 1))) {
       start -= 1
     }
     names.push(text.slice(start, end))
