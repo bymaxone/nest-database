@@ -784,14 +784,14 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-- 15.1 ✅ 2026-12-13 — the two images are pinned by digest in one file, the container helpers, the PostgreSQL conformance harness, the smoke suite and the end-to-end CI job
+- 15.1 ✅ 2026-12-13 — the images are pinned by digest in one file, the container helpers, the PostgreSQL conformance harness, the smoke suite and the end-to-end CI job
 
-- 15.2 ✅ 2026-12-13 — the conformance kit runs on PostgreSQL 15 and 19 (38 cases each, none skipped) and the pg double is held to the real driver by ten shared scenarios
+- 15.2 ✅ 2026-12-13 — the conformance kit runs on PostgreSQL 15 and 19 with no case skipped, and the pg double is held to the real driver by shared scenarios
 
-- 15.3 ✅ 2026-12-13 — the module's four registration forms with one, two and eight connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
+- 15.3 ✅ 2026-12-13 — the module's registration forms with one and several connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
 
-- 15.4 ✅ 2026-12-13 — every outage reason of the PostgreSQL adapter produced against real PostgreSQL 15 and 19 servers, the eight driver messages matched by equality, the deliberately unclassified codes proven null, idle errors and mid-read drops survived, and the recovery conflict recorded as SQLSTATE 40001 (admin_read_failed)
+- 15.4 ✅ 2026-12-13 — every outage reason of the PostgreSQL adapter produced against real PostgreSQL 15 and 19 servers, the driver messages matched by equality, the deliberately unclassified codes proven null, idle errors and mid-read drops survived, and the recovery conflict recorded as SQLSTATE 40001 (admin_read_failed)
 
-- 15.5 ✅ 2026-12-13 — the automatic outage translation through nest-core's envelope against a real server (the sink, guard, observable, two-connection and cross-module cases), readiness down without a message, and a scrape of the seven metrics on nest-core's registry
+- 15.5 ✅ 2026-12-13 — the automatic outage translation through nest-core's envelope against a real server (the sink, guard, observable, two-connection and cross-module cases), readiness down without a message, and a scrape of the metrics on nest-core's registry
 
 <!-- entries will be added as tasks complete -->
