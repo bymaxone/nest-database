@@ -12,7 +12,9 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import {
   BYMAX_DATABASE_OPTIONS,
+  DATABASE_ERROR_CODES,
   DEFAULT_DATABASE_CONNECTION,
+  DatabaseException,
   DatabaseService
 } from '@bymax-one/nest-database'
 
@@ -25,8 +27,10 @@ import {
   readCommonParams,
   readLimit,
   readMinCalls,
-  readSortBy
+  readSortBy,
+  refuseParameter
 } from '../config/validate-read-params'
+import { engineSectionKey } from '../types/engine-section-key'
 import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
 import { finishSlowOperation } from './finish-slow-operations'
@@ -35,13 +39,16 @@ import { readLiveConfig } from './read-live-config'
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
 import type {
   DatasetListParams,
+  EngineSectionParams,
   SessionsParams,
   SlowOperationListParams,
   StoreSizeParams
 } from '../types'
+import type { EngineSectionKey } from '../types/engine-section-key'
 import type {
   BymaxDatabaseModuleOptions,
   DatabaseCapabilities,
+  DatabaseEngineSectionDescriptor,
   DatabasePoolSnapshot,
   StoreSize
 } from '@bymax-one/nest-database'
@@ -66,6 +73,9 @@ const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
 
 /** The sort key `listSlowOperations` uses when the caller names none. */
 const DEFAULT_SLOW_OPERATION_SORT: SlowOperationSortKey = 'total_time'
+
+/** The members `getEngineSection` accepts besides the common ones. */
+const SECTION_KEYS: readonly string[] = Object.freeze(['limit'])
 
 /** The members `listSlowOperations` accepts besides the common ones. */
 const SLOW_OPERATION_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy', 'minCalls'])
@@ -356,6 +366,68 @@ export class DatabaseAdminService {
   }
 
   /**
+   * Reads one engine-specific section of the store a connection addresses.
+   *
+   * A section is read under the same bounds, deadline and error translation as a common read. Its
+   * data is opaque to the service: it is returned as the adapter produced it, and any bound on a
+   * list section is the adapter's, which receives `limit`.
+   *
+   * @param key - A typed key the connection's adapter exports.
+   * @param params - `connection`, `signal`, `shouldBypassCache` and, on a section that is a list,
+   *   `limit` (an integer from 1 to `maxLimit`, default `defaultLimit`).
+   * @returns The envelope: the section's data, or `not_available` with a reason and a remedy.
+   * @throws DatabaseException `database.unknown_section` when the connection's adapter does not
+   *   declare the section, a key of another engine included, before anything is read;
+   *   `database.invalid_query` for an unknown member, a value of the wrong type or a `limit` on a
+   *   section that is not a list; `database.limit_exceeded` for a `limit` above `maxLimit`;
+   *   `database.connection_not_found` for an unknown connection; the rejections of a failed read,
+   *   as `getStoreSize`.
+   */
+  async getEngineSection<T>(
+    key: EngineSectionKey<T>,
+    params?: EngineSectionParams
+  ): Promise<AdminReadEnvelope<T>> {
+    const { connection, signal, shouldBypassCache, given } = this.#commonParams(
+      params,
+      SECTION_KEYS
+    )
+    const section = this.#findSection(connection, key)
+    if (!section.isList && given.limit !== undefined) {
+      throw refuseParameter('limit', 'is not a parameter of a section that is not a list')
+    }
+    // A section that is not a list ignores `limit`: the adapter gets the default.
+    const limit = readLimit(given.limit, this.#options.defaultLimit, this.#options.maxLimit)
+    return this.#runner.run({
+      connection,
+      read: 'section',
+      isSupported: true,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'section', section.id, limit],
+      execute: (reader, context) => reader.readSection(section.id, { limit }, context),
+      // The data of a section is opaque to the service; its shape is the adapter's.
+      finish: (data) => data as T
+    })
+  }
+
+  /**
+   * Turns a section id received as a string, such as a route parameter, into a key.
+   *
+   * The id is compared with the ids the connection's adapter declares, by strict equality: it is
+   * never trimmed, case-folded, split or parsed. Reads nothing from the server.
+   *
+   * @param connection - Connection name. Default: `'default'`.
+   * @param id - The section id.
+   * @returns The key of the declared section.
+   * @throws DatabaseException `database.unknown_section` when the adapter does not declare `id`;
+   *   `database.invalid_query` when `id` is not a string; `database.connection_not_found` for an
+   *   unknown connection.
+   */
+  resolveEngineSection(connection: string | undefined, id: string): EngineSectionKey<unknown> {
+    return engineSectionKey<unknown>(this.#findSection(this.#nameOf(connection), id).id)
+  }
+
+  /**
    * Describes the admin configuration of a connection, with what its server answers just now.
    *
    * The bounds and the adapter's description are in memory; the slow-operation source, the server
@@ -451,5 +523,27 @@ export class DatabaseAdminService {
    */
   #capabilitiesOf(connection: string): DatabaseCapabilities {
     return this.#databaseService.adapter(connection).describeCapabilities()
+  }
+
+  /**
+   * Finds the declared section whose id is the one given.
+   *
+   * @param connection - A registered name.
+   * @param id - The id as given; compared, never parsed.
+   * @returns The adapter's descriptor of the section.
+   * @throws DatabaseException `database.invalid_query` when `id` is not a string;
+   *   `database.unknown_section`, with `details.section`, when the adapter declares no such id.
+   */
+  #findSection(connection: string, id: unknown): DatabaseEngineSectionDescriptor {
+    if (typeof id !== 'string') {
+      throw refuseParameter('id', 'must be a string')
+    }
+    const section = this.#capabilitiesOf(connection).sections.find(
+      (candidate) => candidate.id === id
+    )
+    if (section === undefined) {
+      throw new DatabaseException(DATABASE_ERROR_CODES.UNKNOWN_SECTION, { connection, section: id })
+    }
+    return section
   }
 }

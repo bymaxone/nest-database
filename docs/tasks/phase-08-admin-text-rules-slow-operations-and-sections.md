@@ -1,6 +1,6 @@
 # Phase 8 — admin-text-rules-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P8
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 | --- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | ✅ Done | P0       | M    | 7.6        |
 | 8.2 | Implement `listSlowOperations`                                  | ✅ Done | P0       | M    | 8.1        |
-| 8.3 | Implement engine section keys and section reads                 | 📋 ToDo | P0       | M    | 8.2        |
+| 8.3 | Implement engine section keys and section reads                 | ✅ Done | P0       | M    | 8.2        |
 | 8.4 | Complete the `./admin` entry and its type tests                 | 📋 ToDo | P1       | S    | 8.3        |
 
 ---
@@ -334,7 +334,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.3 — Implement engine section keys and section reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 8.2
@@ -348,24 +348,24 @@ same bounds, deadline and error translation as a common read).
 
 #### Acceptance criteria
 
-- [ ] `EngineSectionKey<T>` and `engineSectionKey<T>(id)` are declared exactly as §10.6 states; the
+- [x] `EngineSectionKey<T>` and `engineSectionKey<T>(id)` are declared exactly as §10.6 states; the
       builder returns the id unchanged at run time.
-- [ ] `resolveEngineSection(connection, id)` returns the key when `id` is strictly equal to a
+- [x] `resolveEngineSection(connection, id)` returns the key when `id` is strictly equal to a
       declared section id of that connection, and throws `database.unknown_section` (404) with
       `details.section` otherwise, including an id with a path, a quote or a semicolon, and a key of
       another engine (AC-28).
-- [ ] `getEngineSection(key, params?)` refuses an undeclared key with `database.unknown_section`
+- [x] `getEngineSection(key, params?)` refuses an undeclared key with `database.unknown_section`
       before any read; refuses `limit` on a section whose descriptor has `isList: false` with
       `database.invalid_query` (roadmap G12); validates `limit` on a list section as §10.3 states
       (AC-28).
-- [ ] Every parameter rule of §10.3 holds on the section methods (`connection`, `signal`,
+- [x] Every parameter rule of §10.3 holds on the section methods (`connection`, `signal`,
       `shouldBypassCache` and `limit` of `getEngineSection`), and so does every case of §14.10 that
       needs no server: a section id with a path, a quote or a semicolon, each `limit` refusal and
       `limit_exceeded` on a list section, an extra property, `shouldBypassCache: 'true'`, and a
       `signal` already aborted or aborting mid-read (AC-28).
-- [ ] A section read records one observation with read name `section`, returns the adapter's `ok`
+- [x] A section read records one observation with read name `section`, returns the adapter's `ok`
       data or `not_available` reason and remedy unchanged, and is translated like any read.
-- [ ] No section id becomes part of a metric label or of an error message.
+- [x] No section id becomes part of a metric label or of an error message.
 
 #### Files to create / modify
 
@@ -640,5 +640,7 @@ Completion Protocol (after the agent reports done):
 - 8.1 ✅ 2026-12-12 — added capText (UTF-16 cap, surrogate-safe, G2) and matchesSensitivePattern (literal, lower-cased substring)
 
 - 8.2 ✅ 2026-12-12 — added listSlowOperations: validation, text cap again, sensitive-pattern withholding, member-by-member rows and result
+
+- 8.3 ✅ 2026-12-12 — added engineSectionKey, resolveEngineSection and getEngineSection (declared-list matching, G12 limit rule)
 
 <!-- entries will be added as tasks complete -->

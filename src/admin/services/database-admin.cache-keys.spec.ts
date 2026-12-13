@@ -10,6 +10,7 @@
 import 'reflect-metadata'
 
 import { compileAdmin, twoConnections } from '../../../test/support/admin-helpers'
+import { engineSectionKey } from '../types/engine-section-key'
 import { AdminReadRunner } from './admin-read-runner'
 
 /**
@@ -91,6 +92,24 @@ describe('DatabaseAdminService: cache keys', () => {
     expect(keysOf(run)).toStrictEqual([
       ['default', 'slow_operations', 20, 'total_time', 1],
       ['replica', 'slow_operations', 3, 'calls', 9]
+    ])
+    await moduleRef.close()
+  })
+
+  /** A section read is keyed by the connection, the section id and the limit applied. */
+  it('keys getEngineSection by connection, read, section id and limit', async () => {
+    // Arrange
+    const run = jest.spyOn(AdminReadRunner.prototype, 'run')
+    const { admin, moduleRef } = await rig()
+
+    // Act
+    await admin.getEngineSection(engineSectionKey<unknown>('fake.items'), { limit: 4 })
+    await admin.getEngineSection(engineSectionKey<unknown>('fake.summary'))
+
+    // Assert
+    expect(keysOf(run)).toStrictEqual([
+      ['default', 'section', 'fake.items', 4],
+      ['default', 'section', 'fake.summary', 20]
     ])
     await moduleRef.close()
   })
