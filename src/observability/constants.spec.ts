@@ -9,6 +9,7 @@
 import {
   DATABASE_ADMIN_CACHE_HITS_METRIC,
   DATABASE_ADMIN_READS_METRIC,
+  DATABASE_POOL_ACQUIRE_DURATION_METRIC,
   DATABASE_POOL_CONNECTIONS_METRIC,
   DATABASE_POOL_EVENTS_METRIC,
   DATABASE_POOL_LIMIT_METRIC,
@@ -24,6 +25,7 @@ describe('metric name constants', () => {
   it.each([
     [DATABASE_POOL_CONNECTIONS_METRIC, 'bymax_database_pool_connections'],
     [DATABASE_POOL_WAITING_METRIC, 'bymax_database_pool_waiting'],
+    [DATABASE_POOL_ACQUIRE_DURATION_METRIC, 'bymax_database_pool_acquire_duration_seconds'],
     [DATABASE_POOL_LIMIT_METRIC, 'bymax_database_pool_limit'],
     [DATABASE_POOL_EVENTS_METRIC, 'bymax_database_pool_events_total'],
     [DATABASE_ADMIN_READS_METRIC, 'bymax_database_admin_reads_total'],

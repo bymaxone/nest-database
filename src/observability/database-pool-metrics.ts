@@ -1,5 +1,6 @@
 /**
- * `DatabasePoolMetrics`: the pool gauges and the tally counters of every registered connection.
+ * `DatabasePoolMetrics`: the pool gauges, the tally counters and the acquisition histogram of every
+ * registered connection.
  *
  * Layer: observability. Every collector is registered on the registry the metrics contract hands
  * over, never on a global default registry, and is declared with its label names, because the
@@ -8,13 +9,15 @@
  * brought to `DatabaseService.tallySnapshot()` there, both synchronous reads of numbers the core
  * already holds. Every label value comes from a closed set (a registered connection name, an
  * engine the adapter reports, a pool, or a set of the shared constants), never from a received
- * object's keys.
+ * object's keys. The histogram is the one metric that is not set from totals: the client's
+ * `Histogram` takes observations one at a time, so it is fed by `observeAcquisitions`.
  */
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import { Inject, Injectable } from '@nestjs/common'
-import { Counter, Gauge } from '@prometheus-io/client'
+import { Counter, Gauge, Histogram } from '@prometheus-io/client'
 
 import {
+  DATABASE_ACQUIRE_OUTCOMES,
   DATABASE_ADMIN_READ_NAMES,
   DATABASE_ADMIN_READ_OUTCOMES,
   DATABASE_POOL_EVENT_NAMES,
@@ -24,6 +27,7 @@ import {
 import {
   DATABASE_ADMIN_CACHE_HITS_METRIC,
   DATABASE_ADMIN_READS_METRIC,
+  DATABASE_POOL_ACQUIRE_DURATION_METRIC,
   DATABASE_POOL_CONNECTIONS_METRIC,
   DATABASE_POOL_EVENTS_METRIC,
   DATABASE_POOL_LIMIT_METRIC,
@@ -36,6 +40,7 @@ import type {
   DatabasePoolName,
   DatabaseTallySnapshot
 } from '@bymax-one/nest-database'
+import type { OnApplicationShutdown } from '@nestjs/common'
 
 /** The two pools of every connection, in the order their series are written. */
 const POOL_NAMES: readonly DatabasePoolName[] = Object.freeze(['application', 'admin'])
@@ -57,6 +62,17 @@ type AdminReadLabel = SeriesLabel | 'read' | 'outcome'
 
 /** The label names of `bymax_database_admin_cache_hits_total`. */
 type AdminCacheHitLabel = SeriesLabel | 'read'
+
+/** The label names of `bymax_database_pool_acquire_duration_seconds`. */
+type AcquireDurationLabel = PoolLabel | 'outcome'
+
+/**
+ * The upper bounds of the acquisition histogram, in seconds, from 1 ms to 10 s. The top bucket
+ * equals the default `acquireTimeoutMs`, so a wait that ends at the limit lands in it.
+ */
+const ACQUIRE_DURATION_BUCKETS_SECONDS: readonly number[] = Object.freeze([
+  0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10
+])
 
 /** The labels of one series: every label name, each with a closed-set value. */
 type Series<TLabel extends string> = Readonly<Record<TLabel, string>>
@@ -285,6 +301,42 @@ function registerAdminReads(registry: MetricsRegistry, database: DatabaseService
 }
 
 /**
+ * Registers `bymax_database_pool_acquire_duration_seconds` and feeds it from the core.
+ *
+ * The histogram counts the acquisitions that end after this call: one that ended earlier, such as
+ * the boot ping's, is in `tallySnapshot().application.acquisitions` and not here. Every series is
+ * created at zero, so every combination of connection, pool and outcome exists from the first
+ * scrape.
+ *
+ * @param registry - The registry to register on.
+ * @param database - The core service that reports each acquisition.
+ * @returns Removes the listener; calling it twice is harmless.
+ */
+function registerAcquireHistogram(
+  registry: MetricsRegistry,
+  database: DatabaseService
+): () => void {
+  const histogram = new Histogram<AcquireDurationLabel>({
+    name: DATABASE_POOL_ACQUIRE_DURATION_METRIC,
+    help: 'Time from asking a pool for a connection to the outcome, in seconds.',
+    labelNames: ['connection', 'engine', 'pool', 'outcome'],
+    buckets: [...ACQUIRE_DURATION_BUCKETS_SECONDS],
+    registers: [registry]
+  })
+  for (const connection of database.connectionNames()) {
+    const engine = database.engineOf(connection)
+    for (const pool of POOL_NAMES) {
+      for (const outcome of DATABASE_ACQUIRE_OUTCOMES) {
+        histogram.zero({ connection, engine, pool, outcome })
+      }
+    }
+  }
+  return database.observeAcquisitions(({ connection, engine, pool, outcome, durationMs }) => {
+    histogram.observe({ connection, engine, pool, outcome }, durationMs / 1000)
+  })
+}
+
+/**
  * Publishes the pool figures and the tally of every registered connection as Prometheus metrics.
  *
  * The class is a singleton with no request-scoped dependency. Provide it in a module the
@@ -293,8 +345,10 @@ function registerAdminReads(registry: MetricsRegistry, database: DatabaseService
  */
 @BymaxMetricsContributor()
 @Injectable()
-export class DatabasePoolMetrics implements IMetricsContributor {
+export class DatabasePoolMetrics implements IMetricsContributor, OnApplicationShutdown {
   readonly #database: DatabaseService
+
+  #stopObserving: (() => void) | undefined
 
   /**
    * Builds the contributor.
@@ -306,11 +360,13 @@ export class DatabasePoolMetrics implements IMetricsContributor {
   }
 
   /**
-   * Registers the three gauges and the three counters on the registry.
+   * Registers the three gauges, the three counters and the histogram on the registry.
    *
    * Each gauge is set, and each counter is brought to the tally, when the registry renders, so a
-   * counter is exact from the first scrape however late this call was made. A metric name another
-   * component already claimed makes the registry throw, which fails the boot.
+   * counter is exact from the first scrape however late this call was made. The histogram counts
+   * the acquisitions that end after this call. A metric name another component already claimed
+   * makes the registry throw, which fails the boot. A second call replaces the listener of the
+   * first.
    *
    * @param registry - The registry the scrape endpoint serves.
    */
@@ -318,5 +374,15 @@ export class DatabasePoolMetrics implements IMetricsContributor {
     registerPoolGauges(registry, this.#database)
     registerPoolEvents(registry, this.#database)
     registerAdminReads(registry, this.#database)
+    this.#stopObserving?.()
+    this.#stopObserving = registerAcquireHistogram(registry, this.#database)
+  }
+
+  /**
+   * Stops feeding the histogram, so no acquisition is observed once shutdown has begun. Calling it
+   * again, or before any registration, does nothing: removing a listener twice is harmless.
+   */
+  onApplicationShutdown(): void {
+    this.#stopObserving?.()
   }
 }

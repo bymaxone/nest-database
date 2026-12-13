@@ -14,6 +14,14 @@
 export const DATABASE_POOL_CONNECTIONS_METRIC = 'bymax_database_pool_connections' as const
 
 /**
+ * `bymax_database_pool_acquire_duration_seconds`: a histogram of the time from asking a pool for a
+ * connection to the outcome, in seconds, by `outcome` (`acquired`, `timeout` or `error`). Labels:
+ * `connection`, `engine`, `pool`, `outcome`.
+ */
+export const DATABASE_POOL_ACQUIRE_DURATION_METRIC =
+  'bymax_database_pool_acquire_duration_seconds' as const
+
+/**
  * `bymax_database_pool_waiting`: a gauge of the callers queued for a connection. A pool whose
  * driver cannot report it has no sample. Labels: `connection`, `engine`, `pool`.
  */
