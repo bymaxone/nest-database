@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: ✅ Done &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
