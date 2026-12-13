@@ -85,6 +85,12 @@ export interface PostgresServer extends SetupTarget {
   close(): Promise<void>
 }
 
+/** The size of the header of one frame of Docker's multiplexed log stream. */
+const FRAME_HEADER_BYTES = 8
+
+/** Where the payload length sits in that header. */
+const FRAME_LENGTH_OFFSET = 4
+
 /** The port PostgreSQL listens on inside the container. */
 const POSTGRES_PORT = 5432
 
@@ -336,11 +342,21 @@ function buildServer(parts: ServerParts): PostgresServer {
     },
     exec: (command) => container.exec(command),
     async readLog(): Promise<string> {
-      const chunks: Buffer[] = []
-      for await (const chunk of await container.logs()) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
+      // Testcontainers' own log stream always follows, so it never ends while the container runs;
+      // a snapshot is read from the Docker API instead. Without a terminal the stream is
+      // multiplexed: each frame is an 8-byte header (stream, three zero bytes, big-endian length)
+      // and the payload.
+      const raw = await (
+        await runtimeContainer()
+      ).logs({ follow: false, stdout: true, stderr: true })
+      const payloads: Buffer[] = []
+      for (let offset = 0; offset + FRAME_HEADER_BYTES <= raw.length;) {
+        const length = raw.readUInt32BE(offset + FRAME_LENGTH_OFFSET)
+        const start = offset + FRAME_HEADER_BYTES
+        payloads.push(raw.subarray(start, start + length))
+        offset = start + length
       }
-      return Buffer.concat(chunks).toString('utf8')
+      return Buffer.concat(payloads).toString('utf8')
     },
     async startServer(): Promise<void> {
       const docker = await runtimeContainer()

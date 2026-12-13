@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -59,7 +59,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 | 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | ✅ Done | P0       | M    | 16.1       |
 | 16.3 | Prove the admin-access checks role by role                                          | ✅ Done | P0       | L    | 16.1       |
 | 16.4 | Prove the operation-text rules and the client-address bounds                        | ✅ Done | P0       | L    | 16.1       |
-| 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | 📋 ToDo | P0       | L    | 16.1       |
+| 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | ✅ Done | P0       | L    | 16.1       |
 | 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | 📋 ToDo | P1       | M    | 16.5       |
 
 ---
@@ -790,7 +790,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.5 — Prove the cache, injection refusal, budgets, time limit and the read-only guarantee
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -806,22 +806,22 @@ planted write is refused with `25006`.
 
 #### Acceptance criteria
 
-- [ ] With `log_statement = 'all'`, every statement the admin pool sends during a full pass of the
+- [x] With `log_statement = 'all'`, every statement the admin pool sends during a full pass of the
       admin API equals one of the constants of §11 (or the audited `{schema}` completion), compared
       by text (AC-32).
-- [ ] Two identical reads within `cacheTtlMs` produce one statement in the server's log; a read
+- [x] Two identical reads within `cacheTtlMs` produce one statement in the server's log; a read
       after the lifetime produces a second; `shouldBypassCache: true` produces one more (AC-49).
-- [ ] A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string
+- [x] A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string
       passed through every parameter are refused by validation, and none appears in the server's
       log; a unique additional sensitive pattern never appears in a statement, a bind parameter or
       the log (AC-39).
-- [ ] With every application connection held, every supported read still answers; with the admin
+- [x] With every application connection held, every supported read still answers; with the admin
       pool held, the application's queries are unaffected (AC-34).
-- [ ] A read made slow on purpose is cancelled by the server at `readTimeoutMs` with SQLSTATE
+- [x] A read made slow on purpose is cancelled by the server at `readTimeoutMs` with SQLSTATE
       `57014` and reported as `database.read_timeout`; a read blocked on a lock past the
       envelope's `lock_timeout` is reported as `database.read_timeout` too (roadmap G18, G21)
       (AC-35).
-- [ ] The whole admin API passes under the role of §17.1 with `default_transaction_read_only` and
+- [x] The whole admin API passes under the role of §17.1 with `default_transaction_read_only` and
       no write privilege, and a writing statement sent through the read envelope by the test is
       refused by the server with `25006` (AC-52).
 
@@ -1080,5 +1080,7 @@ Completion Protocol (after the agent reports done):
 - 16.3 ✅ 2026-12-13 — the admin-access suite: one role per condition of 11.7 reports its member true, the guide's monitoring role reads harmless, a cut scan reads null, with U14, U15, U16 and U24 settled
 
 - 16.4 ✅ 2026-12-13 — the operation-text and client-address suites: what each major records and returns for bound, inline, sensitive, capped and listed statements, the measured share of withheld texts (U22), and masked address groups from two Docker networks
+
+- 16.5 ✅ 2026-12-13 — the guarantees suite: only the constants of 11 reach the server, the cache saves reads, hostile parameters are refused before the server, the pools keep their budgets, 57014 and 55P03 end slow reads as read_timeout, and the planted write is refused with 25006
 
 <!-- entries will be added as tasks complete -->
