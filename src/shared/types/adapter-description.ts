@@ -11,7 +11,12 @@ export interface DatabaseAdapterDescription {
   /** The engine of the adapter. */
   engine: DatabaseEngine
   /** The driver package name and the version that was loaded, `null` before `open`. */
-  driver: { name: string; version: string | null }
+  driver: {
+    /** The driver package name. */
+    name: string
+    /** The version that was loaded, `null` before `open`. */
+    version: string | null
+  }
   /** The resolved neutral pool budget of the application pool. */
   pool: ResolvedDatabasePoolOptions
   /** The most connections the admin pool opens. */

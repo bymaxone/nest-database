@@ -86,7 +86,12 @@ export interface RawSessions {
   /** The server's ceiling for all stores and roles together, or `null` when not readable. */
   limit: number | null
   /** One entry per state in `capabilities.sessionStates`, zero included. */
-  byState: readonly { state: SessionState; count: number }[]
+  byState: readonly {
+    /** The session state. */
+    state: SessionState
+    /** How many sessions are in it. */
+    count: number
+  }[]
   /**
    * Sessions waiting on a lock, among those whose state the account can see, or `null` when the
    * engine does not report it.
@@ -97,13 +102,25 @@ export interface RawSessions {
    * `clientAddressLimit + 1` of them. `null` when the engine cannot group by client or when
    * `clientAddressLimit` is `0`.
    */
-  byClient: readonly { address: string; count: number }[] | null
+  byClient:
+    | readonly {
+        /** A raw client address. */
+        address: string
+        /** How many sessions come from it. */
+        count: number
+      }[]
+    | null
 }
 
 /** Sessions grouped by masked client address (§13.5). */
 export interface SessionClientGroups {
   /** Masked address groups, most sessions first, then by address. At most `clientLimit` entries. */
-  groups: readonly { address: string; count: number }[]
+  groups: readonly {
+    /** A masked client address. */
+    address: string
+    /** How many sessions come from addresses that mask to it. */
+    count: number
+  }[]
   /** True when more masked groups existed than `clientLimit` and the smallest were left out. */
   isTruncated: boolean
   /**

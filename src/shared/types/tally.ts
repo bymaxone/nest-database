@@ -44,7 +44,17 @@ export interface DatabaseAdminReadObservation {
 /** The counts of one pool since the process started. */
 export interface DatabasePoolTally {
   /** Acquisitions that ended, by outcome: how many, and their durations added, in milliseconds. */
-  acquisitions: Readonly<Record<DatabaseAcquireOutcome, { count: number; totalMs: number }>>
+  acquisitions: Readonly<
+    Record<
+      DatabaseAcquireOutcome,
+      {
+        /** How many acquisitions ended with this outcome. */
+        count: number
+        /** Their durations added, in milliseconds. */
+        totalMs: number
+      }
+    >
+  >
   /** Pool lifecycle events, by event. */
   events: Readonly<Record<DatabasePoolEventName, number>>
 }

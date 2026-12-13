@@ -83,9 +83,10 @@
     "check:core-driver-free": "node scripts/check-core-driver-free.mjs",
     "check:sql-static": "node scripts/check-sql-static.mjs",
     "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
+    "check:surface": "node scripts/check-public-surface.mjs",
     "check:threats": "node scripts/check-threat-matrix.mjs",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },
   "dependencies": {},
   "peerDependencies": {

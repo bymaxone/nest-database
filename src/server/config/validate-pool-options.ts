@@ -105,7 +105,10 @@ function resolveOption(value: unknown, rule: PoolOptionRule, upper: number): num
  */
 export function validatePoolOptions(
   options: DatabasePoolOptions | undefined,
-  constraints?: { unsupported?: readonly (keyof DatabasePoolOptions)[] }
+  constraints?: {
+    /** The options the adapter cannot honour; setting one is refused. */
+    unsupported?: readonly (keyof DatabasePoolOptions)[]
+  }
 ): ResolvedDatabasePoolOptions {
   const candidate: unknown = options
   if (

@@ -81,7 +81,10 @@ export interface FakeAdapterOptions<THandle = unknown> {
    * The result of `close`. A rejection or a throw yields
    * `{ isGraceful: false, destroyedConnections: 0 }`. Default: graceful, nothing destroyed.
    */
-  close?: (options: { deadlineMs: number }) => Promise<DatabaseCloseResult>
+  close?: (options: {
+    /** How long checked-out connections are waited for, in milliseconds. */
+    deadlineMs: number
+  }) => Promise<DatabaseCloseResult>
 }
 
 /** The states of the lifecycle of the specification. */
@@ -398,7 +401,10 @@ function describeAdapter(runtime: FakeRuntime, config: FakeConfig): DatabaseAdap
  * @throws DatabaseException `database.invalid_options` when `options.pool` is out of bounds.
  */
 export function createFakeAdapter<THandle>(
-  options: FakeAdapterOptions<THandle> & { handle: THandle }
+  options: FakeAdapterOptions<THandle> & {
+    /** The handle `handle()` returns. */
+    handle: THandle
+  }
 ): IDatabaseAdapter<THandle>
 export function createFakeAdapter(options?: FakeAdapterOptions): IDatabaseAdapter
 export function createFakeAdapter(options: FakeAdapterOptions = {}): IDatabaseAdapter {

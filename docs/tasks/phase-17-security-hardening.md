@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -49,7 +49,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 | ---- | ------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 17.1 | Write the secrets test of §18.3                                           | ✅ Done | P0       | L    | 16.6       |
 | 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | ✅ Done | P0       | M    | 17.1       |
-| 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | 📋 ToDo | P0       | M    | 17.1       |
+| 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | ✅ Done | P0       | M    | 17.1       |
 | 17.4 | Review §15 against the contract as built                                  | 📋 ToDo | P1       | S    | 17.3       |
 
 ---
@@ -355,7 +355,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.3 — Audit the public surface: exports, JSDoc, parameters, labels
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 17.1
@@ -371,21 +371,21 @@ store name, host or role name.
 
 #### Acceptance criteria
 
-- [ ] For each of the six subpaths, the set of exported names (values and types) equals the list
+- [x] For each of the six subpaths, the set of exported names (values and types) equals the list
       of §3.3, and `./mongodb` and `./mysql` resolve to nothing (AC-05, AC-06).
-- [ ] Every export, and every member of every exported interface or type literal, has a non-empty
+- [x] Every export, and every member of every exported interface or type literal, has a non-empty
       JSDoc comment; the gate names each missing one (AC-05).
-- [ ] `IDatabaseAdapter` and `IDatabaseAdminReader` are type-equal to the declarations of §6.1 and
+- [x] `IDatabaseAdapter` and `IDatabaseAdminReader` are type-equal to the declarations of §6.1 and
       §6.4 copied into a type test (AC-53).
-- [ ] No parameter of a public method or function, at any depth of its parameter type, is named as
+- [x] No parameter of a public method or function, at any depth of its parameter type, is named as
       or typed to carry statement text, a filter, an identifier or a connection string, outside a
       closed allowlist of configuration entry points stated in the gate (AC-58).
-- [ ] Every label name of every collector is in `connection`, `engine`, `pool`, `state`,
+- [x] Every label name of every collector is in `connection`, `engine`, `pool`, `state`,
       `outcome`, `event`, `read`, and every label value on a scrape with eight connections is a
       member of a closed set or a registered connection name (AC-59).
-- [ ] `DatabaseAdminConfig` has no member that carries the store's name, a host or a role name, by
+- [x] `DatabaseAdminConfig` has no member that carries the store's name, a host or a role name, by
       type and by value on a real result (AC-48).
-- [ ] The packed tarball's `package.json` has `dependencies` empty and the peers of §19.2 (AC-01).
+- [x] The packed tarball's `package.json` has `dependencies` empty and the peers of §19.2 (AC-01).
 
 #### Files to create / modify
 
@@ -619,5 +619,7 @@ Completion Protocol (after the agent reports done):
 - 17.1 ✅ 2026-12-13 — the secrets test of §18.3 over the pg double, the fake adapter and a real PostgreSQL 19 server, with a scanner that walks every output, the admin cache and the metrics
 
 - 17.2 ✅ 2026-12-13 — the threat matrix T1-T19 with a named test and a mitigation-removal patch for each, and the check:threats gate that proves each test fails in a temporary copy without its mitigation
+
+- 17.3 ✅ 2026-12-13 — public-surface audit: check:surface gate in verify (export lists, JSDoc, no free-form parameter, reserved subpaths, packed manifest), contract type test, metric-label and admin-config-surface specs; 28 undocumented members documented
 
 <!-- entries will be added as tasks complete -->

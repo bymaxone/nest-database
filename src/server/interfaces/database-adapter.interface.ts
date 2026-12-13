@@ -140,7 +140,10 @@ export interface IDatabaseAdapter<THandle = unknown> {
    * destroys what remains. Idempotent: a second call returns the first call's promise.
    * Never rejects.
    */
-  close(options: { deadlineMs: number }): Promise<DatabaseCloseResult>
+  close(options: {
+    /** How long checked-out connections are waited for before the rest are destroyed, in ms. */
+    deadlineMs: number
+  }): Promise<DatabaseCloseResult>
 }
 
 /**
@@ -165,7 +168,12 @@ export interface IDatabaseAdminReader {
    * sets `isScanTruncated`, and the core reports the list as truncated.
    */
   readDatasets(
-    params: { limit: number; sortBy: DatasetSortKey },
+    params: {
+      /** How many datasets the caller asked for; the adapter returns one more. */
+      limit: number
+      /** The ranking key, one of the engine's declared dataset sort keys. */
+      sortBy: DatasetSortKey
+    },
     context: DatabaseReadContext
   ): Promise<AdminReadOutcome<RawDatasets>>
 
@@ -177,7 +185,10 @@ export interface IDatabaseAdminReader {
    * sessions first; the extra one tells the core the set was cut.
    */
   readSessions(
-    params: { clientAddressLimit: number },
+    params: {
+      /** The most distinct addresses to read; `0` means none. */
+      clientAddressLimit: number
+    },
     context: DatabaseReadContext
   ): Promise<AdminReadOutcome<RawSessions>>
 
@@ -214,9 +225,13 @@ export interface IDatabaseAdminReader {
    */
   readSlowOperations(
     params: {
+      /** How many operations the caller asked for; the adapter returns one more. */
       limit: number
+      /** The ranking key, one of the engine's declared slow-operation sort keys. */
       sortBy: SlowOperationSortKey
+      /** The fewest executions an operation must have to rank. */
       minCalls: number
+      /** The cap on an operation's text, in UTF-16 units. */
       textMaxLength: number
     },
     context: DatabaseReadContext
@@ -228,7 +243,10 @@ export interface IDatabaseAdminReader {
    */
   readSection(
     sectionId: string,
-    params: { limit: number },
+    params: {
+      /** How many entries of a list section to read; the default for a section that is not a list. */
+      limit: number
+    },
     context: DatabaseReadContext
   ): Promise<AdminReadOutcome<unknown>>
 }

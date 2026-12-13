@@ -37,7 +37,10 @@ export class DatabaseException extends HttpException {
     code: DatabaseErrorCode,
     details?: Record<string, unknown>,
     statusCode?: HttpStatus,
-    options?: { cause?: unknown }
+    options?: {
+      /** The original error, kept for logs and never serialised. */
+      cause?: unknown
+    }
   ) {
     super(
       {
