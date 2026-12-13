@@ -115,14 +115,9 @@ export class AdminReadCache<TValue> {
    *   an entry.
    */
   #oldestKey(): string {
-    let oldestKey = ''
-    let oldestAtMs = Infinity
-    for (const [key, entry] of this.#entries) {
-      if (entry.readAtMs < oldestAtMs) {
-        oldestKey = key
-        oldestAtMs = entry.readAtMs
-      }
-    }
-    return oldestKey
+    const [oldest] = [...this.#entries].reduce((older, current) =>
+      current[1].readAtMs < older[1].readAtMs ? current : older
+    )
+    return oldest
   }
 }

@@ -1,6 +1,6 @@
 # Phase 9 — admin-result-cache
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P9
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -60,7 +60,7 @@ shutdown. It changes no public signature.
 | ID  | Task                                                           | Status  | Priority | Size | Depends on |
 | --- | -------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 9.1 | Implement the bounded cache store                              | ✅ Done | P0       | M    | 8.4        |
-| 9.2 | Share reads in flight and honour aborts and bypass             | 📋 ToDo | P0       | M    | 9.1        |
+| 9.2 | Share reads in flight and honour aborts and bypass             | ✅ Done | P0       | M    | 9.1        |
 | 9.3 | Wire the cache into every server read and empty it at shutdown | 📋 ToDo | P0       | M    | 9.2        |
 
 ---
@@ -184,7 +184,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 9.2 — Share reads in flight and honour aborts and bypass
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 9.1
@@ -198,19 +198,19 @@ read others still wait on; and that stores only what §10.8 allows.
 
 #### Acceptance criteria
 
-- [ ] Two identical reads at the same instant cause one server read; the joiner receives the same
+- [x] Two identical reads at the same instant cause one server read; the joiner receives the same
       result with `isCached: true`, the initiator `isCached: false` (AC-49).
-- [ ] A caller whose signal is already aborted is rejected before the lookup; a caller that aborts
+- [x] A caller whose signal is already aborted is rejected before the lookup; a caller that aborts
       while waiting on a shared read is rejected with its abort and leaves it; the server read is
       cancelled when its last waiter has left, and otherwise finishes and is stored (AC-49).
-- [ ] `ok` and `not_available` results are stored; `not_supported` is never stored; a rejection of
+- [x] `ok` and `not_available` results are stored; `not_supported` is never stored; a rejection of
       any kind is never stored, and the next identical read goes to the server (AC-49).
-- [ ] `shouldBypassCache: true` skips the lookup, starts a server read or joins one in flight, and
+- [x] `shouldBypassCache: true` skips the lookup, starts a server read or joins one in flight, and
       replaces the entry on success; when it rejects, the existing entry stays until its own time is
       up (AC-49).
-- [ ] `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read with
+- [x] `cacheTtlMs: 0` stores nothing and shares nothing: every call is its own server read with
       `isCached: false` (AC-49).
-- [ ] A hit and a join are each recorded once with `isCached: true` (R9-a); a server read is
+- [x] A hit and a join are each recorded once with `isCached: true` (R9-a); a server read is
       recorded once with `isCached: false`.
 
 #### Files to create / modify
@@ -549,5 +549,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 9.1 ✅ 2026-12-12 — bounded AdminReadCache (oldest readAt evicted, no timer), key builder and deep freeze, at 100% coverage
+
+- 9.2 ✅ 2026-12-12 — InFlightReads registry and cachedRead flow: join, abort-safe shared reads, bypass, lifetime 0, one observation per caller
 
 <!-- entries will be added as tasks complete -->

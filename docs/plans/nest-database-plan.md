@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 9 / 19 phases done (47%)
-**Tasks done**: 43 / 86
+**Tasks done**: 44 / 86
 **Active phase**: P9 — admin-result-cache
 **Blocked**: —
 
@@ -46,7 +46,7 @@
 | P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done        | 5/5      | L    | 2026-12-12   |
 | P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done        | 6/6      | L    | 2026-12-12   |
 | P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done        | 4/4      | M    | 2026-12-12   |
-| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 🔄 In Progress | 1/3      | M    | 2026-12-12   |
+| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 🔄 In Progress | 2/3      | M    | 2026-12-12   |
 | P10 | observability — readiness indicator, pool metrics, log event codes                                          | 📋 ToDo        | 0/5      | M    | —            |
 | P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | 📋 ToDo        | 0/4      | L    | —            |
 | P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 📋 ToDo        | 0/4      | L    | —            |
