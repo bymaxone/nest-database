@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -50,7 +50,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 | 17.1 | Write the secrets test of §18.3                                           | ✅ Done | P0       | L    | 16.6       |
 | 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | ✅ Done | P0       | M    | 17.1       |
 | 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | ✅ Done | P0       | M    | 17.1       |
-| 17.4 | Review §15 against the contract as built                                  | 📋 ToDo | P1       | S    | 17.3       |
+| 17.4 | Review §15 against the contract as built                                  | ✅ Done | P1       | S    | 17.3       |
 
 ---
 
@@ -503,7 +503,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.4 — Review §15 against the contract as built
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 17.3
@@ -517,11 +517,11 @@ can implement.
 
 #### Acceptance criteria
 
-- [ ] Each of the thirteen points of §15.8 is asserted by a type test or a unit test against the
+- [x] Each of the thirteen points of §15.8 is asserted by a type test or a unit test against the
       exported contract (AC-67).
-- [ ] Each row of the mapping tables of §15.1 to §15.7 is checked against the exported types: every
+- [x] Each row of the mapping tables of §15.1 to §15.7 is checked against the exported types: every
       neutral member the table maps exists under the same name and nullability (AC-67).
-- [ ] The pull request lists every point checked and states either "holds" or the divergence; a
+- [x] The pull request lists every point checked and states either "holds" or the divergence; a
       divergence that is a code defect is fixed with a test, and any other is raised to the owner
       (AC-67).
 
@@ -621,5 +621,7 @@ Completion Protocol (after the agent reports done):
 - 17.2 ✅ 2026-12-13 — the threat matrix T1-T19 with a named test and a mitigation-removal patch for each, and the check:threats gate that proves each test fails in a temporary copy without its mitigation
 
 - 17.3 ✅ 2026-12-13 — public-surface audit: check:surface gate in verify (export lists, JSDoc, no free-form parameter, reserved subpaths, packed manifest), contract type test, metric-label and admin-config-surface specs; 28 undocumented members documented
+
+- 17.4 ✅ 2026-12-13 — contract neutrality: the thirteen points of section 15.8 and the rows of sections 15.1 to 15.7 asserted by a type test and a runtime spec; no member only PostgreSQL can implement
 
 <!-- entries will be added as tasks complete -->
