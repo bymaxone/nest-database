@@ -1,6 +1,6 @@
 # Phase 12 — postgres-reader-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P12
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 | 12.1 | Implement the read envelope executor       | ✅ Done | P0       | L    | 11.4, 6.5  |
 | 12.2 | Implement the store size and dataset reads | ✅ Done | P0       | M    | 12.1       |
 | 12.3 | Implement the session reads                | ✅ Done | P0       | M    | 12.1       |
-| 12.4 | Implement the admin-access read            | 📋 ToDo | P0       | L    | 12.1       |
+| 12.4 | Implement the admin-access read            | ✅ Done | P0       | L    | 12.1       |
 
 ---
 
@@ -524,7 +524,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.4 — Implement the admin-access read
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.1
@@ -540,17 +540,17 @@ answer through the scan table, and the read that turns the eight checks into the
 
 #### Acceptance criteria
 
-- [ ] `ADMIN_ACCESS_ROLE`, `ADMIN_ACCESS_SCHEMAS` and `ADMIN_ACCESS_TABLES` equal statements A, B
+- [x] `ADMIN_ACCESS_ROLE`, `ADMIN_ACCESS_SCHEMAS` and `ADMIN_ACCESS_TABLES` equal statements A, B
       and C of §11.7, are asserted by text, and select no role name (AC-32).
-- [ ] `PostgresAdminRole` is copied from §11.6 with its JSDoc; statements B and C bind `$1` =
+- [x] `PostgresAdminRole` is copied from §11.6 with its JSDoc; statements B and C bind `$1` =
       `POSTGRES_PRIVILEGE_SCAN_LIMIT + 1` (10001), and the scan limit is an internal constant.
-- [ ] Every combination of the scan table of §11.7 folds as stated (`examined` at most or above the
+- [x] Every combination of the scan table of §11.7 folds as stated (`examined` at most or above the
       limit, aggregate `true` or `false`), and a statement-A row with no row or a `NULL` gives
       `null` for its members (AC-47).
-- [ ] A check whose predefined roles the server lacks yields `null`, never `false` (U16).
-- [ ] `canWrite` is `true` with one `true` among `null`s, `false` only when all eight members are
+- [x] A check whose predefined roles the server lacks yields `null`, never `false` (U16).
+- [x] `canWrite` is `true` with one `true` among `null`s, `false` only when all eight members are
       `false`, and `null` otherwise; `isSuperuser` is `rolsuper` or `null` (AC-47).
-- [ ] A rejected statement fails the whole read (no partial answer), so `describeConfig` leaves
+- [x] A rejected statement fails the whole read (no partial answer), so `describeConfig` leaves
       `adminAccess` `null` (U14); `42501` resolves `not_available` / `insufficient_privilege` with
       `remedy: null`.
 
@@ -677,3 +677,4 @@ Completion Protocol (after the agent reports done):
 - 12.1 ✅ 2026-12-13 — the read envelope executor, its four statements and the exact 64-bit conversion
 - 12.2 ✅ 2026-12-13 — the store size and dataset reads with their three statements, selected by sort key from a frozen map
 - 12.3 ✅ 2026-12-13 — the session reads with their three statements, the state mapping table and the rows the role may not inspect kept under unknown
+- 12.4 ✅ 2026-12-13 — the admin-access read with statements A, B and C, PostgresAdminRole, the scan-table fold and the three-valued canWrite

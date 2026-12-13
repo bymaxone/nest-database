@@ -70,21 +70,6 @@ export function toSessionState(state: string | null): SessionState {
 }
 
 /**
- * Sums the by-state rows into one count per neutral state, every state present, zero included.
- *
- * @param rows - The rows of the by-state statement.
- * @returns One entry per member of `SESSION_STATES`, in that order.
- */
-function countByState(rows: readonly StateRow[]): RawSessions['byState'] {
-  const counts = new Map<SessionState, number>(SESSION_STATES.map((state) => [state, 0]))
-  for (const row of rows) {
-    const state = toSessionState(row.state)
-    counts.set(state, (counts.get(state) ?? 0) + parseExactInteger(row.sessions))
-  }
-  return SESSION_STATES.map((state) => ({ state, count: counts.get(state) ?? 0 }))
-}
-
-/**
  * Sums a column of exact figures.
  *
  * @param texts - The column cast to `text`, one entry per row.
@@ -92,6 +77,21 @@ function countByState(rows: readonly StateRow[]): RawSessions['byState'] {
  */
 function sumOf(texts: readonly string[]): number {
   return texts.reduce((sum, text) => sum + parseExactInteger(text), 0)
+}
+
+/**
+ * Sums the by-state rows into one count per neutral state, every state present, zero included.
+ *
+ * @param rows - The rows of the by-state statement.
+ * @returns One entry per member of `SESSION_STATES`, in that order.
+ */
+function countByState(rows: readonly StateRow[]): RawSessions['byState'] {
+  return SESSION_STATES.map((state) => ({
+    state,
+    count: sumOf(
+      rows.filter((row) => toSessionState(row.state) === state).map((row) => row.sessions)
+    )
+  }))
 }
 
 /**
