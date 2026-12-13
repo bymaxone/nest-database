@@ -13,3 +13,16 @@ export type {
   BymaxDatabaseAdminModuleAsyncOptions,
   BymaxDatabaseAdminModuleOptions
 } from './interfaces/database-admin-options.interface'
+export type {
+  AdminReadEnvelope,
+  DatabaseAdminBounds,
+  DatabaseAdminConfig,
+  DatabaseConnectionSummary,
+  DatasetListParams,
+  DatasetListResult,
+  EngineSectionParams,
+  SessionsParams,
+  SlowOperationListParams,
+  SlowOperationListResult,
+  StoreSizeParams
+} from './types'

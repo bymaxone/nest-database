@@ -34,4 +34,21 @@ describe('@bymax-one/nest-database/admin entry', () => {
     // Assert
     expect(actual).toEqual(expected)
   })
+
+  /**
+   * Resolved exports.
+   *
+   * Every exported name resolves to a value, so no re-export points at a missing binding.
+   */
+  it('resolves every exported name to a value', () => {
+    // Arrange
+    const values = Object.values(entry)
+
+    // Act
+    const kinds = values.map((value) => typeof value)
+
+    // Assert
+    expect(values).toHaveLength(EXPECTED_EXPORTS.length)
+    expect(kinds).not.toContain('undefined')
+  })
 })

@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -91,7 +91,7 @@ These complete the specification where it is silent; each is applied by the task
 | ID  | Task                                                                           | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | ✅ Done | P0       | M    | 4.4        |
-| 7.2 | Define the admin parameter types and re-export the result shapes               | 📋 ToDo | P0       | S    | 7.1        |
+| 7.2 | Define the admin parameter types and re-export the result shapes               | ✅ Done | P0       | S    | 7.1        |
 | 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | 📋 ToDo | P0       | L    | 7.2        |
 | 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | 📋 ToDo | P0       | M    | 7.3        |
 | 7.5 | Implement client-address masking and `getSessionsByState`                      | 📋 ToDo | P0       | M    | 7.4        |
@@ -274,7 +274,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.2 — Define the admin parameter types and re-export the result shapes
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 7.1
@@ -289,18 +289,18 @@ defined there, so `src/admin/types` carries every name the Admin block of §3.3 
 
 #### Acceptance criteria
 
-- [ ] `src/admin/types/index.ts` re-exports `AdminReadEnvelope`, `DatasetListResult`,
+- [x] `src/admin/types/index.ts` re-exports `AdminReadEnvelope`, `DatasetListResult`,
       `SlowOperationListResult`, `DatabaseConnectionSummary`, `DatabaseAdminBounds` and
       `DatabaseAdminConfig` as types from `@bymax-one/nest-database/shared`; none is defined a
       second time under `src/admin/` (roadmap G24).
-- [ ] Each parameter type has exactly the members the table of §10.3 gives its method:
+- [x] Each parameter type has exactly the members the table of §10.3 gives its method:
       `StoreSizeParams` and `SessionsParams` (`connection`, `signal`, `shouldBypassCache`),
       `DatasetListParams` (plus `limit`, `sortBy: DatasetSortKey`), `SlowOperationListParams`
       (plus `limit`, `sortBy: SlowOperationSortKey`, `minCalls`), `EngineSectionParams` (plus
       `limit`, valid only on a list section, roadmap G12).
-- [ ] A type test proves that an unknown member (`where`) does not compile on any parameter type
+- [x] A type test proves that an unknown member (`where`) does not compile on any parameter type
       and that a narrowing on `status` exposes `data`, or `reason` and `remedy`.
-- [ ] The parameter types import shared types from `@bymax-one/nest-database/shared`, never by a
+- [x] The parameter types import shared types from `@bymax-one/nest-database/shared`, never by a
       relative path outside `src/admin/`.
 
 #### Files to create / modify
@@ -1087,5 +1087,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
+
+- 7.2 ✅ 2026-12-12 — added the five parameter types of the table of section 10.3 and re-exported the six shared result shapes, with a type test that refuses an unknown member
 
 <!-- entries will be added as tasks complete -->
