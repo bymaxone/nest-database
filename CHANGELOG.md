@@ -5,7 +5,65 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
-## [Unreleased]
+## [0.1.0] - Unreleased
 
-Nothing has been released. The library is at the specification stage; see
-[docs/technical_specification.md](./docs/technical_specification.md).
+First release: the engine-neutral core, the PostgreSQL adapter, the read-only admin service, readiness and pool metrics, and the adapter conformance kit. The package is published as ECMAScript modules only, with `"dependencies": {}`; every other package is a peer.
+
+### Added
+
+#### `@bymax-one/nest-database` (core)
+
+- `BymaxDatabaseModule` with `forRoot()` and `forRootAsync()` (factory, class and existing provider), global by default, registering one to eight named connections. A malformed option stops the boot with `database.invalid_options` naming the option and never its value; an adapter built for another contract version is refused with `database.adapter_incompatible`.
+- `DatabaseService`: the connection registry, the native `handle()`, `ping()` and `isHealthy()`, `poolSnapshot()`, the outage rule (`isUnavailableError()`, `toUnavailable()`, `translateOutage()`, `guard()`) and the tally the metrics read (`tallySnapshot()`, `recordAdminRead()`, `observeAcquisitions()`).
+- `DatabaseOutageInterceptor`, bound by the module under `APP_INTERCEPTOR`: a route handler whose query reaches a database that is down answers 503 `database.unavailable`, the original error on `cause`. `isOutageTranslationEnabled: false` makes the global interceptor a pass-through. The library ships no exception filter.
+- The adapter contract: `IDatabaseAdapter`, `IDatabaseAdminReader`, `IDatabaseAdapterObserver`, `DatabaseCapabilities`, `DatabaseEngineSectionDescriptor`, `DatabaseReadContext`, `DatabaseCloseResult`, `DatabaseOutageClassifier`, `DATABASE_ADAPTER_CONTRACT_VERSION` and `validatePoolOptions`; the option types, `IDatabaseEvents` and the tokens `BYMAX_DATABASE_OPTIONS` and `BYMAX_DATABASE_EVENTS`.
+- `DatabaseException`, `DATABASE_ERROR_CODES` and `DATABASE_ERROR_MESSAGES`. Error codes: `database.invalid_options`, `database.adapter_incompatible`, `database.driver_missing`, `database.connection_not_found`, `database.not_ready`, `database.unavailable`, `database.invalid_query`, `database.limit_exceeded`, `database.unknown_section`, `database.read_timeout`, `database.admin_busy`, `database.admin_read_failed` and `database.shutdown_timeout`.
+- Outage reasons: `unreachable`, `timeout`, `pool_exhausted`, `connection_lost`, `server_unavailable`, `too_many_connections`, `read_only` and `closed`.
+
+#### `@bymax-one/nest-database/admin`
+
+- `BymaxDatabaseAdminModule` and `DatabaseAdminService`: `listConnections()`, `describeCapabilities()`, `describeConfig()`, `getPoolFigures()`, `getStoreSize()`, `listDatasets()`, `getSessionsByState()`, `listSlowOperations()`, `getEngineSection()` and `resolveEngineSection()`. Every read is bounded (row limit, server-side time limit, client deadline, capped text), takes no free-form input and writes nothing.
+- A result cache of finished results (default 5 seconds, 128 entries): every envelope carries `readAt` and `isCached`, `shouldBypassCache` reads the server now, and a rejection is never stored.
+- Operation text is returned only when the adapter's constant check finds no constant in it and it matches no sensitive pattern; otherwise it is `null` with `textWithheldReason` set to `server_withheld`, `not_recorded`, `possible_literal` or `sensitive_pattern`. The built-in patterns (`BUILT_IN_SENSITIVE_PATTERNS`) can be extended with `additionalSensitivePatterns` and never removed.
+- Client addresses are masked before they are grouped, with `hasExactCounts` and `isTruncated` describing the counts.
+- `not_supported` and `not_available` answers; `not_available` carries a reason (`source_not_installed`, `source_not_loaded`, `source_disabled`, `insufficient_privilege`, `not_a_member`) and a remedy code.
+- `engineSectionKey`, `EngineSectionKey`, the parameter and result types, `BYMAX_DATABASE_ADMIN_OPTIONS`, `MAX_ADDITIONAL_SENSITIVE_PATTERNS` and `MAX_ADMIN_CACHE_ENTRIES`.
+
+#### `@bymax-one/nest-database/observability`
+
+- `DatabaseHealthIndicator` (name `database`), discovered by `@bymax-one/nest-core`, and `DatabasePoolMetrics`, registered on the registry `@bymax-one/nest-core` hands over.
+- Metrics: `bymax_database_pool_connections`, `bymax_database_pool_waiting`, `bymax_database_pool_limit`, `bymax_database_pool_acquire_duration_seconds`, `bymax_database_pool_events_total`, `bymax_database_admin_reads_total` and `bymax_database_admin_cache_hits_total`, with the exported name constants. Every label is a member of a closed set.
+- `DATABASE_LOG_EVENTS`: one stable code per event (`DATABASE_POOL_OPENED`, `DATABASE_READY`, `DATABASE_CONNECTION_OPENED`, `DATABASE_CONNECTION_CLOSED`, `DATABASE_IDLE_ERROR`, `DATABASE_UNAVAILABLE`, `DATABASE_CLOSING`, `DATABASE_CLOSED`, `DATABASE_SHUTDOWN_TIMEOUT` and `DATABASE_HOOK_FAILED`).
+
+#### `@bymax-one/nest-database/postgres`
+
+- `postgresAdapter`, with an application pool and a separate admin pool, optional dedicated monitoring credentials and the PostgreSQL outage classifier; `providePostgresPool`, `InjectPostgresPool` and `getPostgresPoolToken` hand the `pg.Pool` to an ORM; `parsePoolParametersFromUrl` reads `connection_limit`, `pool_min`, `pool_timeout` and `pool_idle_timeout` (both timeouts in whole seconds) from a connection URL.
+- The PostgreSQL admin reads over `pg_database_size`, `pg_stat_user_tables`, `pg_stat_activity`, `pg_stat_statements` and the role catalogs, supported on PostgreSQL 15 to 19.
+- Engine sections `postgres.vacuum`, `postgres.buffer_cache`, `postgres.database_activity` and `postgres.server`, with typed keys in `POSTGRES_SECTIONS`.
+- Remedy codes `postgres.create_extension`, `postgres.preload_library` and `postgres.grant_pg_monitor`.
+
+#### `@bymax-one/nest-database/testing`
+
+- `ADAPTER_CONFORMANCE_CASES`, the framework-free cases every adapter passes against a real server, and `createFakeAdapter`, a scriptable adapter for tests that need no server.
+
+#### `@bymax-one/nest-database/shared`
+
+- The closed sets (`DATABASE_ENGINES`, `DATABASE_ERROR_CODES`, `DATABASE_OUTAGE_REASONS`, `DATABASE_EVENT_NAMES`, `OPERATION_TEXT_WITHHELD_REASONS`, `SESSION_STATES`, `DATASET_KINDS` and the tally sets) and the read-model and result types, with no dependency, for a dashboard client.
+
+### Security
+
+- No method of any subpath accepts a query, a command, a filter, an identifier or a connection string: every statement is a module-level constant, caller values are bind parameters and sort keys select among constants.
+- `./admin` is read-only, proved by a build gate over every statement, a read-only transaction on the server and an end-to-end run under a role that cannot write.
+- No connection string, password, user name, host or TLS key appears in a result, an error, an event field other than the raw `error`, a metric label or a health detail.
+
+### Apply to a consumer
+
+This is the first release: there is nothing to migrate. To adopt the library:
+
+1. Use Node.js 26 and NestJS 12 (`^12.6.0`). Install the required peers (`@nestjs/common`, `@nestjs/core`, `reflect-metadata`, `rxjs`) and, for the subpaths you use, the optional ones: `pg` for `./postgres`, `@bymax-one/nest-core` (`^1.8.0`) and `@prometheus-io/client` (`^0.16.1`) for `./observability`. Node.js 24, NestJS 11 and `prom-client` are not supported.
+2. Import the package as an ECMAScript module (a CommonJS application on Node.js 26 loads it with `require()`).
+3. Register `BymaxDatabaseModule.forRoot()` or `forRootAsync()` with `postgresAdapter({ ... })` and a pool budget; set `pool.min` to a warm floor for a busy service (its default is `0`).
+4. Replace local pool code with `providePostgresPool()` and `@InjectPostgresPool()`, and hand the pool to your ORM without ending it: the library disposes it.
+5. Wrap database work in a guard, a middleware, a worker or a job in `DatabaseService.guard()`; route handlers are translated automatically.
+6. To use the admin reads, import `BymaxDatabaseAdminModule`, write a controller behind your platform-administrator guard, create a monitoring role with `pg_monitor` and pass its credentials in `admin`, and set up `pg_stat_statements` (`shared_preload_libraries`, a restart and `CREATE EXTENSION`) for the slow-operation read.
+7. Behind PgBouncer in transaction mode, set the server limits on the role or in the pooler instead of `statementTimeoutMs`, `lockTimeoutMs` and `idleInTransactionSessionTimeoutMs`.

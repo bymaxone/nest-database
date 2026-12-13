@@ -2,8 +2,8 @@
 
 > Architecture and working agreement for agents and human contributors. The dense quick rules
 > live in [CLAUDE.md](./CLAUDE.md); the authoritative design lives in
-> [docs/technical_specification.md](./docs/technical_specification.md). The library is at the
-> specification stage: the repository holds no source code yet.
+> [docs/technical_specification.md](./docs/technical_specification.md). The package is
+> implemented at version `0.1.0` and is not yet published.
 
 ## Table of Contents
 
@@ -30,7 +30,9 @@ pool metrics, and a bounded read-only admin service over server statistics. It i
 (the application receives the driver's native handle) and engine-neutral (everything that knows
 a driver lives in an adapter). PostgreSQL is the first adapter; MongoDB and MySQL are planned.
 It reads no environment variable; everything comes through DI. Public, MIT,
-zero-runtime-dependency package on NestJS 12 and Node.js 26.
+zero-runtime-dependency package on the platform line of `@bymax-one/nest-core` 1.8: Node.js 26,
+NestJS 12 and, for `./observability`, `@prometheus-io/client` 0.16 (`prom-client` is not
+supported).
 
 ## 2. Architecture
 
@@ -89,6 +91,14 @@ zero-runtime-dependency package on NestJS 12 and Node.js 26.
 - Every adapter runs `ADAPTER_CONFORMANCE_CASES` from `./testing`.
 - Full strategy: specification §18.
 
+Commands (the scripts of `package.json` are the truth):
+
+- `pnpm verify` is the single local gate and CI runs the same command.
+- `pnpm test:e2e` runs the end-to-end suites and needs Docker.
+- `pnpm mutation` is Stryker, incremental; `pnpm mutation:full` discards the incremental file.
+- `pnpm check:threats` proves each threat has a test that fails once its mitigation is removed.
+- Jest and Stryker start Node with `--experimental-vm-modules`; the package scripts do this.
+
 ## 6. Build and Publish
 
 - ECMAScript modules only (`index.mjs` and `index.d.ts`) for every subpath; Node.js 26 `require()`
@@ -96,7 +106,8 @@ zero-runtime-dependency package on NestJS 12 and Node.js 26.
 - `README.md` and `CHANGELOG.md` ship in the package: once published, a correction to either is
   a patch release.
 - Publishing uses provenance through OIDC trusted publishing; no long-lived token.
-- Nothing is published at the specification stage.
+- A release is a tag on `main`: the release workflow runs the full gate set and publishes. The
+  tag and the first publication are the owner's act.
 
 ## 7. Common Pitfalls
 

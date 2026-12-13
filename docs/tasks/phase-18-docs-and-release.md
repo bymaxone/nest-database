@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 | ID   | Task                                                                    | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 18.1 | Write the README                                                        | ✅ Done | P0       | L    | 17.4       |
-| 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | 📋 ToDo | P0       | M    | 18.1       |
+| 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | ✅ Done | P0       | M    | 18.1       |
 | 18.3 | Build the API-surface gate and commit its baseline                      | 📋 ToDo | P0       | M    | 18.2       |
 | 18.4 | Write the dogfood smoke test and set the final size budgets             | 📋 ToDo | P0       | M    | 18.3       |
 | 18.5 | Add the release workflow and audit §26                                  | 📋 ToDo | P0       | M    | 18.4       |
@@ -214,7 +214,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.2 — Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.1
@@ -229,16 +229,16 @@ line and the code as built.
 
 #### Acceptance criteria
 
-- [ ] `CHANGELOG.md` has an entry `## [0.1.0] - Unreleased` listing what the first release adds,
+- [x] `CHANGELOG.md` has an entry `## [0.1.0] - Unreleased` listing what the first release adds,
       per subpath, with an "Apply to a consumer" section (AC-66).
-- [ ] `SECURITY.md` states the reporting channel, the supported versions, the threat model in
+- [x] `SECURITY.md` states the reporting channel, the supported versions, the threat model in
       summary (§13.1, §13.2), what is out of scope (a value written into an identifier, an admin
       route without a guard, a tenant seeing platform-wide figures) and that the library does not
       authenticate.
-- [ ] `CONTRIBUTING.md` lists the gates of `pnpm verify`, how to run the end-to-end suites (Docker,
+- [x] `CONTRIBUTING.md` lists the gates of `pnpm verify`, how to run the end-to-end suites (Docker,
       images pinned by digest), mutation testing, the adapter checklist of §16.1 and the release
       steps (replace "Unreleased" with the date, bump, tag on `main`).
-- [ ] `AGENTS.md` and `CLAUDE.md` name Node.js 26, NestJS 12 and `@prometheus-io/client`, and the
+- [x] `AGENTS.md` and `CLAUDE.md` name Node.js 26, NestJS 12 and `@prometheus-io/client`, and the
       status line says the package is implemented and unreleased (roadmap G16).
 
 #### Files to create / modify
@@ -739,5 +739,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 18.1 ✅ 2026-12-13 — README rewritten for the release (every option, code, metric, remedy and withholding reason, the PgBouncer and partitioned-table findings, the limitations) with a completeness test
+
+- 18.2 ✅ 2026-12-13 — CHANGELOG 0.1.0 entry with Apply to a consumer, SECURITY, CONTRIBUTING, AGENTS and CLAUDE aligned with the library as built
 
 <!-- entries will be added as tasks complete -->

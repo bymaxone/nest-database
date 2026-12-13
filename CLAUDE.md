@@ -3,7 +3,7 @@
 > **Type:** npm public library (NOT an application)
 > **Package:** `@bymax-one/nest-database` — database connectivity for NestJS: an engine-neutral core with one adapter per engine (PostgreSQL first; MongoDB and MySQL planned)
 > **Runtime:** Node.js 26+ | NestJS 12 | Zero direct dependencies (functionality via peer deps)
-> **Status:** Specification stage. The repository holds the design and no source code; the package is not published. Every rule below binds the implementation from its first commit.
+> **Status:** Implemented, version `0.1.0`, not yet published. Every rule below binds every change.
 
 ---
 
@@ -90,7 +90,10 @@ pnpm verify
 `pnpm verify` is the single local gate and CI runs the same command. In order, it runs:
 `format:check`, `lint`, `typecheck`, `check:hygiene`, `check:mutants` (every `Stryker disable`
 names its mutator and a reason), `test:cov` (100% on statements, branches, functions and lines),
-`test:types`, `build`, `check:surface` (the exports of each subpath are the listed ones, every
+`test:types`, `build`, `check:api` (the built declarations of each subpath against the committed report
+under `etc/api/`; a difference needs an "Apply to a consumer" note in the topmost `CHANGELOG.md` entry),
+`smoke` (the packed tarball loads by `import` and by `require()`, with and without `pg`),
+`check:surface` (the exports of each subpath are the listed ones, every
 export and member is documented, no parameter takes free-form text, and the packed manifest has no
 dependency), `check:exports`, `size` (brotli budget per subpath),
 `check:core-driver-free` (no driver import outside `src/postgres/`, and the core entries load
@@ -102,7 +105,7 @@ signals a session or changes a setting).
 Also, outside `verify`:
 
 ```bash
-pnpm test:e2e     # needs Docker; active once end-to-end suites exist
+pnpm test:e2e     # needs Docker; the end-to-end suites on real servers pinned by digest
 pnpm mutation     # Stryker, incremental; the score must be 100 (CI runs it on main, never on a PR)
 pnpm check:threats  # each threat of the specification has a test that fails once its mitigation is removed in a temporary copy (CI runs it on every PR)
 ```
