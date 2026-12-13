@@ -1,6 +1,6 @@
 # Phase 10 — observability
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P10
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ proved in P15.
 | ---- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | ✅ Done | P0       | S    | 4.4        |
 | 10.2 | Implement `DatabaseHealthIndicator`                                 | ✅ Done | P0       | M    | 10.1       |
-| 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | 📋 ToDo | P0       | L    | 10.2       |
+| 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | ✅ Done | P0       | L    | 10.2       |
 | 10.4 | Implement the acquisition histogram                                 | 📋 ToDo | P0       | M    | 10.3       |
 | 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | 📋 ToDo | P1       | S    | 10.4       |
 
@@ -335,7 +335,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.3 — Implement the gauges and counters of `DatabasePoolMetrics`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 10.2
@@ -354,20 +354,20 @@ registry the contributor contract hands over, set in `collect` from `poolSnapsho
 
 #### Acceptance criteria
 
-- [ ] The six name constants equal the metric names of §9.2 and the class registers each metric
+- [x] The six name constants equal the metric names of §9.2 and the class registers each metric
       with that name, type and label set on the handed-over registry, never on a default registry
       (AC-24, AC-25).
-- [ ] The gauges are set in their `collect` function from `DatabaseService.poolSnapshot(name)`:
+- [x] The gauges are set in their `collect` function from `DatabaseService.poolSnapshot(name)`:
       `pool_connections` by `state` `in_use` / `idle`, `pool_waiting` only when `waiting` is not
       `null`, `pool_limit` from `limit`, for both pools of every connection.
-- [ ] The counters are brought to the tally's value in `collect` (`application.events`,
+- [x] The counters are brought to the tally's value in `collect` (`application.events`,
       `admin.events`, `adminReads`, `adminCacheHits`), so they are exact from the first scrape
       however late the contributor was registered.
-- [ ] A scrape performs no I/O: a test proves no adapter method other than `poolSnapshot` is
+- [x] A scrape performs no I/O: a test proves no adapter method other than `poolSnapshot` is
       called and no timer is armed during `registry.metrics()` (AC-26).
-- [ ] Every label value is a member of a closed set; a sample exists for every combination of
+- [x] Every label value is a member of a closed set; a sample exists for every combination of
       connection, pool, state, event, read and outcome from the first scrape (AC-25, AC-59).
-- [ ] The class is marked with `@BymaxMetricsContributor()`, is a singleton, and injects
+- [x] The class is marked with `@BymaxMetricsContributor()`, is a singleton, and injects
       `DatabaseService` with an explicit `@Inject(DatabaseService)`.
 
 #### Files to create / modify
@@ -740,3 +740,4 @@ Completion Protocol (after the agent reports done):
 
 - 10.1 ✅ 2026-12-13 — Both observability packages are dev dependencies and every consumed nest-core and prometheus-client member is locked into a type-checked contract spec.
 - 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel with a 2000 ms limit and reports up or down with closed-set reasons only.
+- 10.3 ✅ 2026-12-13 — DatabasePoolMetrics registers three gauges and three counters on the handed-over registry, exact from the first scrape, with the six public metric name constants.

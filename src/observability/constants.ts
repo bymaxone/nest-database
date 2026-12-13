@@ -1,0 +1,45 @@
+/**
+ * The names the observability entry publishes: the metric names that dashboards and alerts are
+ * written against.
+ *
+ * Layer: observability. Every name is a public contract and changes only with a release that says
+ * so. Each metric's labels are members of closed sets, never a host, a database name, a user, a
+ * statement, a section id or an error message.
+ */
+
+/**
+ * `bymax_database_pool_connections`: a gauge of the open connections of one pool, by `state`
+ * (`in_use` or `idle`). Labels: `connection`, `engine`, `pool`, `state`.
+ */
+export const DATABASE_POOL_CONNECTIONS_METRIC = 'bymax_database_pool_connections' as const
+
+/**
+ * `bymax_database_pool_waiting`: a gauge of the callers queued for a connection. A pool whose
+ * driver cannot report it has no sample. Labels: `connection`, `engine`, `pool`.
+ */
+export const DATABASE_POOL_WAITING_METRIC = 'bymax_database_pool_waiting' as const
+
+/**
+ * `bymax_database_pool_limit`: a gauge of the most connections a pool may open. Labels:
+ * `connection`, `engine`, `pool`.
+ */
+export const DATABASE_POOL_LIMIT_METRIC = 'bymax_database_pool_limit' as const
+
+/**
+ * `bymax_database_pool_events_total`: a counter of pool lifecycle events, by `event`
+ * (`connection_opened`, `connection_closed` or `idle_error`). Labels: `connection`, `engine`,
+ * `pool`, `event`.
+ */
+export const DATABASE_POOL_EVENTS_METRIC = 'bymax_database_pool_events_total' as const
+
+/**
+ * `bymax_database_admin_reads_total`: a counter of admin reads not answered from the cache, by
+ * `read` and `outcome`. Labels: `connection`, `engine`, `read`, `outcome`.
+ */
+export const DATABASE_ADMIN_READS_METRIC = 'bymax_database_admin_reads_total' as const
+
+/**
+ * `bymax_database_admin_cache_hits_total`: a counter of admin reads answered from the cache, with
+ * no statement sent. Labels: `connection`, `engine`, `read`.
+ */
+export const DATABASE_ADMIN_CACHE_HITS_METRIC = 'bymax_database_admin_cache_hits_total' as const
