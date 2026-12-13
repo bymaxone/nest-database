@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 
 | ID   | Task                                                                                | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 16.1 | Prove the admin reads against known data                                            | 📋 ToDo | P0       | L    | 15.5, 9.3  |
+| 16.1 | Prove the admin reads against known data                                            | ✅ Done | P0       | L    | 15.5, 9.3  |
 | 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | 📋 ToDo | P0       | M    | 16.1       |
 | 16.3 | Prove the admin-access checks role by role                                          | 📋 ToDo | P0       | L    | 16.1       |
 | 16.4 | Prove the operation-text rules and the client-address bounds                        | 📋 ToDo | P0       | L    | 16.1       |
@@ -68,7 +68,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 
 ### Task 16.1 — Prove the admin reads against known data
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 15.5, 9.3
@@ -83,34 +83,34 @@ statement's part) and U26, the facts these reads depend on.
 
 #### Acceptance criteria
 
-- [ ] On both versions, `getStoreSize` returns the database's name and a `totalBytes` equal to
+- [x] On both versions, `getStoreSize` returns the database's name and a `totalBytes` equal to
       `pg_database_size(current_database())` read by the test's superuser connection; `dataBytes`
       and `indexBytes` are `null` (§11.2).
-- [ ] `listDatasets` returns the seeded tables with `totalBytes`, `dataBytes` and `indexBytes` equal
+- [x] `listDatasets` returns the seeded tables with `totalBytes`, `dataBytes` and `indexBytes` equal
       to the server's size functions, `kind: 'table'`, the same order on two consecutive reads, and
       `isTruncated` set only when more tables exist than `limit`; the dataset read reports
       `isScanTruncated: false` (§11.3, §18.4, AC-31).
-- [ ] `getSessionsByState` reports a held open transaction under `idle_in_transaction`, a blocked
+- [x] `getSessionsByState` reports a held open transaction under `idle_in_transaction`, a blocked
       session in `waitingOnLock`, the admin read's own session as `active`, and `limit` equal to
       `max_connections` (§11.4).
-- [ ] `listSlowOperations` reports a statement run a known number of times with exactly that
+- [x] `listSlowOperations` reports a statement run a known number of times with exactly that
       `calls`, on a container started with `pg_stat_statements` preloaded (§11.5), with
       `hasHiddenOperations: false` for the monitoring role of §17.1.
-- [ ] Each section of §11.6 returns the shape stated there against known data (dead rows after a
+- [x] Each section of §11.6 returns the shape stated there against known data (dead rows after a
       known delete for `postgres.vacuum`, a rollback counted by `postgres.database_activity`,
       `isInRecovery: false` and the version for `postgres.server`), and no section carries a host,
       an address, a path or a role name.
-- [ ] U7: every function and clause listed in U7 (`quote_ident`, `left`, `host`, `FILTER`,
+- [x] U7: every function and clause listed in U7 (`quote_ident`, `left`, `host`, `FILTER`,
       `pg_namespace.nspname`, `current_setting('max_connections')` read by a role with no
       privilege, `ALTER ROLE … CONNECTION LIMIT`) runs on 15 and 19 inside these reads or the
       fixture, and the test fails if any of them errors.
-- [ ] U9: the suite creates a partitioned table with two partitions and a materialized view, and
+- [x] U9: the suite creates a partitioned table with two partitions and a materialized view, and
       asserts what `listDatasets` reports for each on 15 and on 19; the observed behaviour is
       written in the pull request description for the README (task 18.1).
-- [ ] `describeConfig().serverVersion` equals `postgres.server.version` and the container's
+- [x] `describeConfig().serverVersion` equals `postgres.server.version` and the container's
       `SHOW server_version`, read as the monitoring role of §17.1 and as a role without
       `pg_monitor`, on 15 and 19 (§18.4, AC-30); this settles U26.
-- [ ] U24: the slow-operation statement of §11.5 (its `LEFT JOIN … ON true` with `ORDER BY … LIMIT`
+- [x] U24: the slow-operation statement of §11.5 (its `LEFT JOIN … ON true` with `ORDER BY … LIMIT`
       over the joined rows) runs on 15 and 19 for each sort key, and the test fails if it errors.
 
 #### Files to create / modify
@@ -1072,5 +1072,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 16.1 ✅ 2026-12-13 — the admin fixture and the known-data suite: every common read, section and server-version read against the server's own figures on 15 and 19, with U7, U9, U24 and U26 settled
 
 <!-- entries will be added as tasks complete -->
