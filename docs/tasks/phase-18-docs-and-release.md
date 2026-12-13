@@ -697,7 +697,7 @@ DELIVERABLES
    - Below that table, add a table "Phase-local readings" with one row for each of R4-a, R7-a to
      R7-f, R9-a and R9-b (its identifier, the task file that states it, a one-line summary) and the same
      "Status" column under the same rule. The roadmap's table holds only G1–G60, so without this
-     table those eight readings would get no status.
+     table those readings would get no status.
    - Do not edit `docs/technical_specification.md`: its checklist is the owner's to tick
      (roadmap G55).
 6. Pull request description: the dry-run result, the coverage and mutation summaries, every ⛔
