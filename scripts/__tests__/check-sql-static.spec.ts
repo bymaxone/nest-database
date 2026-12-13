@@ -171,6 +171,23 @@ describe('check-sql-static', () => {
       expect(expected).toHaveLength(4)
       expect(violations).toEqual(expected)
     })
+
+    /**
+     * A call through a computed member, a computed destructuring, a `Reflect.get` of `query` or of
+     * a computed key, and `Reflect.apply` of the member each fail; a `Reflect.get` of another
+     * literal key passes.
+     */
+    it('fails a member reached by a computed name', () => {
+      // Arrange
+      const expected = declaredViolations('bad-computed')
+
+      // Act
+      const violations = scanSqlStatic(join(FIXTURES, 'bad-computed'))
+
+      // Assert
+      expect(expected).toHaveLength(7)
+      expect(violations).toEqual(expected)
+    })
   })
 
   describe('the audited completion', () => {

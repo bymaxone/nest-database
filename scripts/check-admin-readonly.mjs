@@ -100,14 +100,17 @@ const SQL_DIRECTORY = 'postgres/sql'
  * Splits a statement into its code and its single-quoted literals.
  *
  * Literals are replaced by `''` in the code and returned apart; a double-quoted identifier is
- * replaced by `""`. Whatever would let text hide from the checks is reported as a problem: a
- * comment, a dollar-quoted string, a literal with a prefix and a literal that never ends.
+ * replaced by `""` and returned apart. Whatever would let text hide from the checks is reported as
+ * a problem: a comment, a dollar-quoted string, a literal or identifier with a prefix and a
+ * literal that never ends.
  *
  * @param {string} text - The statement text.
- * @returns {{ code: string, literals: string[], problems: string[] }} The parts.
+ * @returns {{ code: string, literals: string[], identifiers: string[], problems: string[] }} The
+ *   parts.
  */
 export function splitStatement(text) {
   const literals = []
+  const identifiers = []
   const problems = new Set()
   let code = ''
   let index = 0
@@ -127,6 +130,13 @@ export function splitStatement(text) {
           problems.add('prefixed-literal')
         }
         literals.push(text.slice(index + 1, end))
+      } else {
+        const before = text[index - 1]
+        if (before !== undefined && /[A-Za-z0-9_&]/.test(before)) {
+          // An escaped name such as U&"..." spells what no rule can read.
+          problems.add('quoted-identifier')
+        }
+        identifiers.push(text.slice(index + 1, end))
       }
       code += character + character
       index = end + 1
@@ -141,7 +151,7 @@ export function splitStatement(text) {
     code += character
     index += 1
   }
-  return { code, literals, problems: [...problems] }
+  return { code, literals, identifiers, problems: [...problems] }
 }
 
 /**
@@ -246,13 +256,23 @@ function splitArguments(code, open) {
  * @returns {{ rule: string, detail: string }[]} One entry per broken rule.
  */
 export function checkStatement(text, allowedLiterals = ALLOWED_LITERALS) {
-  const { code, literals, problems } = splitStatement(text)
+  const { code, literals, identifiers, problems } = splitStatement(text)
   const broken = problems.map((problem) => ({ rule: problem, detail: '' }))
+  // The start rule reads the first statement only, so a second one would escape it.
+  if (/;\s*\S/.test(code)) {
+    broken.push({ rule: 'stacked-statement', detail: '' })
+  }
   if (!ALLOWED_START.test(text)) {
     broken.push({ rule: 'start', detail: text.trimStart().split(/\s+/, 1)[0] ?? '' })
   }
   for (const name of deniedNames(code)) {
     broken.push({ rule: 'denylist', detail: name })
+  }
+  // A quoted name may be a column called "delete", but never a denied function or `set_config`.
+  for (const name of identifiers.map((identifier) => identifier.toLowerCase())) {
+    if (name === 'set_config' || DENIED_FUNCTIONS.some((denied) => name.startsWith(denied))) {
+      broken.push({ rule: 'quoted-identifier', detail: name })
+    }
   }
   if (!setConfigIsLocal(code)) {
     broken.push({ rule: 'set-config', detail: '' })

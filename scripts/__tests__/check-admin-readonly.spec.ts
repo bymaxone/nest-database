@@ -149,8 +149,8 @@ describe('check-admin-readonly checkStatement', () => {
     'do'
   ])('refuses the word %s outside a literal', (word) => {
     // Arrange / Act
-    const lower = checkStatement(`SELECT 1; ${word} x`)
-    const upper = checkStatement(`SELECT 1;\n${word.toUpperCase()}(x)`)
+    const lower = checkStatement(`SELECT 1, ${word} x`)
+    const upper = checkStatement(`SELECT 1,\n${word.toUpperCase()}(x)`)
 
     // Assert
     expect(lower).toEqual([{ rule: 'denylist', detail: word }])
@@ -230,6 +230,35 @@ describe('check-admin-readonly checkStatement', () => {
     // Assert
     expect(broken).toHaveLength(1)
     expect(broken[0]).toMatchObject({ rule: 'denylist' })
+  })
+
+  /** One trailing semicolon, and a semicolon inside a literal, end no statement early. */
+  it.each([
+    ['SELECT 1;', []],
+    ['SELECT 1 ;  \n', []],
+    ["SELECT 'a;b'", ['a;b']]
+  ])('accepts %j as one statement', (text, allowedLiterals) => {
+    // Arrange / Act
+    const broken = checkStatement(text, allowedLiterals)
+
+    // Assert
+    expect(broken).toEqual([])
+  })
+
+  /** A second statement, a double-quoted name or a prefixed quoted name hides from the rules. */
+  it.each([
+    ['SELECT 1; NOTIFY alerts', 'stacked-statement'],
+    ['SELECT 1;SELECT 2', 'stacked-statement'],
+    ['SELECT pg_catalog."pg_terminate_backend"(pid) FROM pg_stat_activity', 'quoted-identifier'],
+    ['SELECT "PG_RELOAD_CONF"()', 'quoted-identifier'],
+    ['SELECT "set_config"($1, $2, false)', 'quoted-identifier'],
+    ['SELECT U&"\\0070g_reload_conf"()', 'quoted-identifier']
+  ])('refuses %j with rule %s', (text, rule) => {
+    // Arrange / Act
+    const broken = checkStatement(text)
+
+    // Assert
+    expect(broken.map((entry) => entry.rule)).toEqual([rule])
   })
 
   /** A name that merely contains a denied name inside another identifier is not that name. */
@@ -320,18 +349,18 @@ describe('check-admin-readonly scan', () => {
       CTE_INSERT: ['denylist', 'denylist'],
       CTE_UPDATE: ['denylist'],
       SELECT_INTO: ['denylist'],
-      WORD_TRUNCATE: ['denylist'],
-      WORD_VACUUM: ['denylist'],
-      WORD_ANALYZE: ['denylist'],
-      WORD_REINDEX: ['denylist'],
-      WORD_ALTER: ['denylist'],
-      WORD_CREATE: ['denylist'],
-      WORD_DROP: ['denylist'],
-      WORD_GRANT: ['denylist'],
-      WORD_REVOKE: ['denylist'],
-      WORD_COPY: ['denylist'],
-      WORD_CALL: ['denylist'],
-      WORD_DO: ['denylist'],
+      WORD_TRUNCATE: ['stacked-statement', 'denylist'],
+      WORD_VACUUM: ['stacked-statement', 'denylist'],
+      WORD_ANALYZE: ['stacked-statement', 'denylist'],
+      WORD_REINDEX: ['stacked-statement', 'denylist'],
+      WORD_ALTER: ['stacked-statement', 'denylist'],
+      WORD_CREATE: ['stacked-statement', 'denylist'],
+      WORD_DROP: ['stacked-statement', 'denylist'],
+      WORD_GRANT: ['stacked-statement', 'denylist'],
+      WORD_REVOKE: ['stacked-statement', 'denylist'],
+      WORD_COPY: ['stacked-statement', 'denylist'],
+      WORD_CALL: ['stacked-statement', 'denylist'],
+      WORD_DO: ['stacked-statement', 'denylist'],
       FUNCTION_RESET: ['denylist'],
       FUNCTION_STAT_RESET: ['denylist'],
       FUNCTION_CANCEL: ['denylist'],
@@ -352,7 +381,13 @@ describe('check-admin-readonly scan', () => {
       PREFIX_ESCAPE: ['prefixed-literal', 'literal'],
       PREFIX_UNICODE: ['prefixed-literal', 'literal'],
       UNTERMINATED: ['unterminated-literal'],
-      UNTERMINATED_IDENTIFIER: ['unterminated-literal']
+      UNTERMINATED_IDENTIFIER: ['unterminated-literal'],
+      QUOTED_FUNCTION: ['quoted-identifier'],
+      QUOTED_SET_CONFIG: ['quoted-identifier'],
+      QUOTED_UNICODE: ['quoted-identifier'],
+      STACKED_NOTIFY: ['stacked-statement'],
+      STACKED_LOCK: ['stacked-statement'],
+      STACKED_SET: ['stacked-statement']
     }
 
     // Act

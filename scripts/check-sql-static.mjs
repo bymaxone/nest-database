@@ -18,7 +18,8 @@
  * A template literal with a substitution, a concatenation, a parameter, a property access, a local
  * variable, a configuration object and a spread all fail. So does any reference to a `query`
  * member that is not itself called, because `client.query.bind(client)` or a destructured `query`
- * would carry text past the check.
+ * would carry text past the check, and so does a call through a computed member, a computed
+ * destructuring and a `Reflect.get` whose key is `query` or not a string literal.
  *
  * Identifiers are resolved by the compiler's checker, so a local that shadows an import, an alias
  * and a re-export are followed correctly.
@@ -270,6 +271,49 @@ function createScanner(srcDir, completion, program) {
     )
   }
 
+  /**
+   * Tells whether a node names a member by an expression other than a string literal: a call
+   * through `x[key]` or a destructured `[key]: value`.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True for `x[key](...)` and `{ [key]: value }` in a binding pattern.
+   */
+  function isComputedMember(node) {
+    if (ts.isBindingElement(node)) {
+      return node.propertyName !== undefined && ts.isComputedPropertyName(node.propertyName)
+    }
+    return (
+      ts.isElementAccessExpression(node) &&
+      isCallee(node) &&
+      !ts.isStringLiteral(node.argumentExpression) &&
+      !ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)
+    )
+  }
+
+  /**
+   * Tells whether a node is `Reflect.get(target, key)` with a key that is `query` or not a string
+   * literal.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True for a read through `Reflect` that may return the `query` member.
+   */
+  function isReflectRead(node) {
+    if (
+      !ts.isCallExpression(node) ||
+      !ts.isPropertyAccessExpression(node.expression) ||
+      node.expression.expression.getText() !== 'Reflect' ||
+      node.expression.name.text !== 'get'
+    ) {
+      return false
+    }
+    const key = node.arguments[1]
+    return (
+      key === undefined ||
+      !(ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key)) ||
+      key.text === 'query'
+    )
+  }
+
   return (sourceFile) => {
     const violations = []
     const report = (node, rule) => violations.push({ rule, line: lineOf(sourceFile, node) })
@@ -288,6 +332,9 @@ function createScanner(srcDir, completion, program) {
         (node.propertyName ?? node.name).getText() === 'query'
       ) {
         report(node, 'query-reference')
+      } else if (isComputedMember(node) || isReflectRead(node)) {
+        // A member whose name is computed may be `query` without saying so.
+        report(node, 'computed-member')
       }
       ts.forEachChild(node, visit)
     }
