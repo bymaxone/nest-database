@@ -1,6 +1,6 @@
 # Phase 11 — postgres-options-pools-and-classifier
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P11
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,10 +52,10 @@ statements and the readers come in P12 to P14.
 
 | ID   | Task                                                                             | Status  | Priority | Size | Depends on |
 | ---- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | 📋 ToDo | P0       | M    | 2.6        |
-| 11.2 | Write the `pg` double and the instrumented pool                                  | 📋 ToDo | P0       | L    | 11.1       |
-| 11.3 | Implement the PostgreSQL outage classifier                                       | 📋 ToDo | P0       | M    | 11.1       |
-| 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | 📋 ToDo | P0       | M    | 11.2       |
+| 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | ✅ Done | P0       | M    | 2.6        |
+| 11.2 | Write the `pg` double and the instrumented pool                                  | ✅ Done | P0       | L    | 11.1       |
+| 11.3 | Implement the PostgreSQL outage classifier                                       | ✅ Done | P0       | M    | 11.1       |
+| 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | ✅ Done | P0       | M    | 11.2       |
 
 ---
 
@@ -63,7 +63,7 @@ statements and the readers come in P12 to P14.
 
 ### Task 11.1 — Implement the adapter options, their validation and `parsePoolParametersFromUrl`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 2.6
@@ -85,20 +85,20 @@ table of §7.2, and implement `parsePoolParametersFromUrl`.
 
 #### Acceptance criteria
 
-- [ ] Both interfaces are copied from §7.2 with their JSDoc; `pg` and `@types/pg` are dev
+- [x] Both interfaces are copied from §7.2 with their JSDoc; `pg` and `@types/pg` are dev
       dependencies and `pg` is imported as a type only.
-- [ ] Every rule of §7.3 throws `DatabaseException` `database.invalid_options` with
+- [x] Every rule of §7.3 throws `DatabaseException` `database.invalid_options` with
       `details.option` naming the path and `details.rule` a fixed sentence, and never the value;
       each rule has a test on each side of its bound, and `acquireTimeoutMs: 0` is refused (AC-18).
-- [ ] The pool budget is validated by the core's `validatePoolOptions`, not re-implemented.
-- [ ] The application configuration maps the neutral budget onto `pg` as the table of §7.2 states
+- [x] The pool budget is validated by the core's `validatePoolOptions`, not re-implemented.
+- [x] The application configuration maps the neutral budget onto `pg` as the table of §7.2 states
       (`maxLifetimeMs` rounded up to whole seconds); the admin configuration has
       `max: admin.maxConnections`, `min: 0`, `idleTimeoutMillis: 10000`,
       `connectionTimeoutMillis: 30000` and `application_name` `<applicationName>:admin` or
       `nest-database:admin`.
-- [ ] `isTlsEnabled` follows §14.7 and `hasDedicatedAdminCredentials` is true exactly when the
+- [x] `isTlsEnabled` follows §14.7 and `hasDedicatedAdminCredentials` is true exactly when the
       admin pool has credentials of its own.
-- [ ] `parsePoolParametersFromUrl` maps `connection_limit`, `pool_timeout`, `pool_min` and
+- [x] `parsePoolParametersFromUrl` maps `connection_limit`, `pool_timeout`, `pool_min` and
       `pool_idle_timeout`, accepts only a run of decimal digits within the bounds of §4.1 after
       converting the two timeouts from seconds (G19), ignores anything else, and never throws.
 
@@ -230,7 +230,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.2 — Write the `pg` double and the instrumented pool
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 11.1
@@ -245,21 +245,21 @@ driver's public counters.
 
 #### Acceptance criteria
 
-- [ ] The double models the members the adapter uses — `connect` in both forms, `query` obtaining
+- [x] The double models the members the adapter uses — `connect` in both forms, `query` obtaining
       its client through `this.connect`, `end`, the events `connect`, `remove` and `error`, the
       getters `totalCount`, `idleCount`, `waitingCount`, and a client with `query` and
       `release(destroy?)` — and records every statement text and bind values sent.
-- [ ] The installed `pg-pool` source is read to confirm that `query` calls `this.connect` and that
+- [x] The installed `pg-pool` source is read to confirm that `query` calls `this.connect` and that
       `connect` accepts a callback; the file and lines are cited in the pull request (U4).
-- [ ] The subclass is built from the `Pool` class handed to it (the driver is loaded at `open`),
+- [x] The subclass is built from the `Pool` class handed to it (the driver is loaded at `open`),
       overrides `connect` only, adds no public member, and reports `acquired`, `timeout` (the
       message `timeout exceeded when trying to connect`, matched by equality) or `error` with a
       duration in milliseconds, for the promise form, the callback form and `pool.query`, on the
       double (AC-20).
-- [ ] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
+- [x] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
       `idle_error` with the error; an `error` listener is always attached so an idle failure is
       never an unhandled event.
-- [ ] `readPoolFigures` returns `limit` from the resolved `max`, `open` = `totalCount`, `idle` =
+- [x] `readPoolFigures` returns `limit` from the resolved `max`, `open` = `totalCount`, `idle` =
       `idleCount`, `inUse` = `totalCount - idleCount`, `waiting` = `waitingCount`, and
       `open === inUse + idle` holds.
 
@@ -386,7 +386,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.3 — Implement the PostgreSQL outage classifier
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 11.1
@@ -400,16 +400,16 @@ unrecognised return `null`; the function never throws for any input.
 
 #### Acceptance criteria
 
-- [ ] Every row of the table of §8.3 classifies as stated, each with a match test and a near-miss
+- [x] Every row of the table of §8.3 classifies as stated, each with a match test and a near-miss
       test (a message that contains the text but is not equal to it, a code one character off)
       (AC-21).
-- [ ] `57014`, `28000`, `28P01`, `3D000`, `42501`, `53100`, `53200` and an unknown code return
+- [x] `57014`, `28000`, `28P01`, `3D000`, `42501`, `53100`, `53200` and an unknown code return
       `null` (AC-21).
-- [ ] Every message constant is found verbatim in the installed `pg` or `pg-pool` source and the
+- [x] Every message constant is found verbatim in the installed `pg` or `pg-pool` source and the
       file of each is cited in the pull request (U3).
-- [ ] The function never throws for `null`, `undefined`, a primitive, a frozen object, a `Proxy`
+- [x] The function never throws for `null`, `undefined`, a primitive, a frozen object, a `Proxy`
       whose traps throw, and an object with a throwing `code` or `message` getter.
-- [ ] It examines one value only; walking `cause` is the core's job (§8.2).
+- [x] It examines one value only; walking `cause` is the core's job (§8.2).
 
 #### Files to create / modify
 
@@ -510,7 +510,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.4 — Write the `check:sql-static` and `check:admin-readonly` gates
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 11.2
@@ -528,7 +528,7 @@ in `pnpm verify` and fail on planted violations.
 
 #### Acceptance criteria
 
-- [ ] `pnpm check:sql-static` fails when a `.query(...)` call under `src/postgres/` (specs excluded)
+- [x] `pnpm check:sql-static` fails when a `.query(...)` call under `src/postgres/` (specs excluded)
       receives anything other than (a) an identifier bound to a module-level string constant of
       `src/postgres/sql/`, (b) a call of the audited completion function whose first argument is
       itself of form (a) or (c), or (c) an element access on a frozen map exported from
@@ -536,22 +536,22 @@ in `pnpm verify` and fail on planted violations.
       constant; it fails on a template literal with a substitution, a concatenation, a parameter,
       a property access, a local variable holding a map element and a configuration object
       (AC-51).
-- [ ] Form (c) fails for a map that is not frozen, that is declared outside `src/postgres/sql/`, or
+- [x] Form (c) fails for a map that is not frozen, that is declared outside `src/postgres/sql/`, or
       that holds a value other than a form (a) constant (a template literal with a substitution, a
       call, a spread, a computed or non-constant identifier), each proved by a planted fixture.
-- [ ] `pnpm check:admin-readonly` fails when a statement constant of `src/postgres/sql/` does not
+- [x] `pnpm check:admin-readonly` fails when a statement constant of `src/postgres/sql/` does not
       begin with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK`; contains,
       after removing single-quoted literals, any denylisted keyword or function of §10.7 (a `WITH`
       statement is checked whole, so a data-modifying common table expression fails); calls
       `set_config` with a third argument other than `true`; or holds a literal outside the gate's
       closed list (AC-51).
-- [ ] The literal list holds exactly the literals of the statements of §11.1, §11.4 and §11.7;
+- [x] The literal list holds exactly the literals of the statements of §11.1, §11.4 and §11.7;
       tasks 13.2 and 13.3 add the literals of their own statements, and task 13.4 audits the full
       list against §11.
-- [ ] The audited completion is one named entry in the gate (empty until task 13.2 writes the
+- [x] The audited completion is one named entry in the gate (empty until task 13.2 writes the
       function and sets the entry); a constant carrying `{schema}` is checked with its placeholder
       in place.
-- [ ] Each rule has a planted-violation fixture that fails and a clean fixture that passes; both
+- [x] Each rule has a planted-violation fixture that fails and a clean fixture that passes; both
       gates are appended to `pnpm verify` and pass on the repository.
 
 #### Files to create / modify
@@ -704,4 +704,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 11.1 ✅ 2026-12-13 — adapter options, validation, pg pool resolution and parsePoolParametersFromUrl
+- 11.2 ✅ 2026-12-13 — pg double, instrumented pool timing every acquisition, pool events and figures
+- 11.3 ✅ 2026-12-13 — outage classifier matching socket codes, SQLSTATE codes and exact driver messages
+- 11.4 ✅ 2026-12-13 — Added the static-SQL and read-only gates with planted-violation fixtures, wired both into verify and documented them

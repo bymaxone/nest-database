@@ -81,8 +81,10 @@
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
     "check:core-driver-free": "node scripts/check-core-driver-free.mjs",
+    "check:sql-static": "node scripts/check-sql-static.mjs",
+    "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },
   "dependencies": {},
   "peerDependencies": {
@@ -121,6 +123,7 @@
     "@stryker-mutator/typescript-checker": "^10.1.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.0.0",
+    "@types/pg": "^8.23.1",
     "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
@@ -131,6 +134,7 @@
     "husky": "^9.1.7",
     "jest": "^30.5.2",
     "lint-staged": "^17.7.0",
+    "pg": "^8.23.0",
     "prettier": "^3.10.2",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.0.0",

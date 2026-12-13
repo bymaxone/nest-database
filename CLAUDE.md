@@ -90,9 +90,12 @@ pnpm verify
 `pnpm verify` is the single local gate and CI runs the same command. In order, it runs:
 `format:check`, `lint`, `typecheck`, `check:hygiene`, `check:mutants` (every `Stryker disable`
 names its mutator and a reason), `test:cov` (100% on statements, branches, functions and lines),
-`test:types`, `build`, `check:exports`, `size` (brotli budget per subpath) and
+`test:types`, `build`, `check:exports`, `size` (brotli budget per subpath),
 `check:core-driver-free` (no driver import outside `src/postgres/`, and the core entries load
-with `pg` unresolvable).
+with `pg` unresolvable), `check:sql-static` (every `query` call under `src/postgres/` takes a
+module-level constant of `src/postgres/sql/`, or an element of a frozen map of such constants,
+never assembled text) and `check:admin-readonly` (no statement under `src/postgres/sql/` writes,
+signals a session or changes a setting).
 
 Also, outside `verify`:
 
