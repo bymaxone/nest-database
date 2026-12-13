@@ -47,12 +47,13 @@ export function groupClientAddresses(
     const masked = maskClientAddress(address)
     counts.set(masked, (counts.get(masked) ?? 0) + count)
   }
-  // Code-unit order, the same on every platform: `localeCompare` would depend on the locale.
-  const sorted = [...counts]
-    .map(([address, count]) => ({ address, count }))
-    // Stryker disable EqualityOperator: the addresses are the keys of a map, so two of them are never equal and `<` and `<=` order every pair alike.
-    .sort((a, b) => b.count - a.count || (a.address < b.address ? -1 : 1))
-  // Stryker restore EqualityOperator
+  // The default sort compares UTF-16 code units, the same on every platform where `localeCompare`
+  // would depend on the locale; the sort by count that follows is stable, so equal counts keep that
+  // order.
+  const sorted = [...counts.keys()]
+    .sort()
+    .map((address) => ({ address, count: Number(counts.get(address)) }))
+    .sort((a, b) => b.count - a.count)
   return {
     groups: sorted.slice(0, limits.clientLimit),
     isTruncated: sorted.length > limits.clientLimit,
