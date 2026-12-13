@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -58,7 +58,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 | 16.1 | Prove the admin reads against known data                                            | ✅ Done | P0       | L    | 15.5, 9.3  |
 | 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | ✅ Done | P0       | M    | 16.1       |
 | 16.3 | Prove the admin-access checks role by role                                          | ✅ Done | P0       | L    | 16.1       |
-| 16.4 | Prove the operation-text rules and the client-address bounds                        | 📋 ToDo | P0       | L    | 16.1       |
+| 16.4 | Prove the operation-text rules and the client-address bounds                        | ✅ Done | P0       | L    | 16.1       |
 | 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | 📋 ToDo | P0       | L    | 16.1       |
 | 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | 📋 ToDo | P1       | M    | 16.5       |
 
@@ -601,7 +601,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.4 — Prove the operation-text rules and the client-address bounds
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -616,30 +616,30 @@ addresses.
 
 #### Acceptance criteria
 
-- [ ] A statement with a bound parameter is returned with its placeholder on both versions; a
+- [x] A statement with a bound parameter is returned with its placeholder on both versions; a
       statement with an inline constant never shows the constant: its item carries a placeholder,
       or `text: null` with `possible_literal`, and keeps its figures (AC-40, AC-41).
-- [ ] On 15, a recorded utility statement with a constant (`ALTER ROLE … PASSWORD '…'` and one
+- [x] On 15, a recorded utility statement with a constant (`ALTER ROLE … PASSWORD '…'` and one
       without a sensitive word) is withheld as `possible_literal` (AC-41).
-- [ ] On 19, a list of constants of varying length is returned with the marker `/*, ... */`
+- [x] On 19, a list of constants of varying length is returned with the marker `/*, ... */`
       (AC-40).
-- [ ] A statement whose recorded text keeps a type modifier (`numeric(10, 2)`) is withheld as
+- [x] A statement whose recorded text keeps a type modifier (`numeric(10, 2)`) is withheld as
       `possible_literal` with its figures, on both versions (AC-44).
-- [ ] A statement on a table whose name contains a built-in pattern, and one containing an
+- [x] A statement on a table whose name contains a built-in pattern, and one containing an
       additional pattern in another letter case, are withheld as `sensitive_pattern` with their
       figures (AC-37).
-- [ ] With a lowered `clientAddressLimit`, sessions from more distinct addresses than the limit
+- [x] With a lowered `clientAddressLimit`, sessions from more distinct addresses than the limit
       give `hasExactCounts: false`; from fewer, `true`, and each masked group's `count` equals the
       sessions opened from it (AC-46). The helpers sit on two networks with fixed subnets in
       different /24s, so at least two masked groups exist and `clientLimit: 1` truncates
       deterministically.
-- [ ] U19: whether the representative text keeps a statement's comment is recorded; the text is
+- [x] U19: whether the representative text keeps a statement's comment is recorded; the text is
       withheld either way.
-- [ ] U20: whether `TRUE`, `FALSE` and `NULL` are replaced is recorded; the item is returned or
+- [x] U20: whether `TRUE`, `FALSE` and `NULL` are replaced is recorded; the item is returned or
       withheld consistently with §11.5 either way.
-- [ ] U21: on 15, a plannable statement with inline constants is judged by the constant check like
+- [x] U21: on 15, a plannable statement with inline constants is judged by the constant check like
       on 19 (no version branch), and its constant never appears.
-- [ ] U22: the share of texts withheld on the fixed workload of this task is computed per version,
+- [x] U22: the share of texts withheld on the fixed workload of this task is computed per version,
       printed by the test and written in the pull request (§23.1, R11).
 
 #### Files to create / modify
@@ -1078,5 +1078,7 @@ Completion Protocol (after the agent reports done):
 - 16.2 ✅ 2026-12-13 — the unavailable-states suite: each case of 14.1 and 14.2 against real servers on 15 and 19, U1, U2, U8 and U25 settled, and a refused connection reported as admin_read_failed
 
 - 16.3 ✅ 2026-12-13 — the admin-access suite: one role per condition of 11.7 reports its member true, the guide's monitoring role reads harmless, a cut scan reads null, with U14, U15, U16 and U24 settled
+
+- 16.4 ✅ 2026-12-13 — the operation-text and client-address suites: what each major records and returns for bound, inline, sensitive, capped and listed statements, the measured share of withheld texts (U22), and masked address groups from two Docker networks
 
 <!-- entries will be added as tasks complete -->
