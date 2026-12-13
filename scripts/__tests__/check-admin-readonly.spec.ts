@@ -99,9 +99,9 @@ describe('check-admin-readonly checkStatement', () => {
     'ROLLBACK',
     "SELECT set_config('statement_timeout', $1, true)",
     "SELECT set_config('lock_timeout', $1, TRUE)",
-    "SELECT set_config('statement_timeout', lower($1), true)",
+    "SELECT set_config('statement_timeout', $1, true)",
     "SELECT has_table_privilege(current_user, c.oid, 'INSERT, UPDATE') FROM pg_class AS c",
-    'SELECT pg_type_is_visible(1) AS "update", "delete" FROM t',
+    'SELECT count(1) AS "update", "delete" FROM t',
     'SELECT calls FROM {schema}.pg_stat_statements LIMIT $1',
     'SELECT inserted_at, updated, do_it, redo, analyzed FROM t'
   ])('accepts %j', (text) => {
@@ -327,7 +327,7 @@ describe('check-admin-readonly checkStatement', () => {
   it('reads a multi-line set_config with nested calls', () => {
     // Arrange / Act
     const broken = checkStatement(
-      "SELECT set_config\n(\n 'statement_timeout',\n greatest($1, ($2)),\n true\n)"
+      "SELECT set_config\n(\n 'statement_timeout',\n coalesce($1, ($2)),\n true\n)"
     )
 
     // Assert
@@ -390,12 +390,12 @@ describe('check-admin-readonly scan', () => {
       WORD_ANALYZE: ['stacked-statement', 'denylist'],
       WORD_REINDEX: ['stacked-statement', 'denylist'],
       WORD_ALTER: ['stacked-statement', 'denylist'],
-      WORD_CREATE: ['stacked-statement', 'denylist'],
+      WORD_CREATE: ['stacked-statement', 'denylist', 'function'],
       WORD_DROP: ['stacked-statement', 'denylist'],
       WORD_GRANT: ['stacked-statement', 'denylist'],
       WORD_REVOKE: ['stacked-statement', 'denylist'],
       WORD_COPY: ['stacked-statement', 'denylist'],
-      WORD_CALL: ['stacked-statement', 'denylist'],
+      WORD_CALL: ['stacked-statement', 'denylist', 'function'],
       WORD_DO: ['stacked-statement', 'denylist'],
       FUNCTION_RESET: ['denylist'],
       FUNCTION_STAT_RESET: ['denylist'],
@@ -512,6 +512,51 @@ describe('check-admin-readonly command', () => {
     expect(error).toHaveBeenCalledWith(
       'src/postgres/sql/statements.ts:44: UNTERMINATED: unterminated-literal'
     )
+  })
+})
+
+/** Only the functions the specified statements call may be called. */
+describe('check-admin-readonly function allowlist', () => {
+  it.each([
+    ['SELECT lower(name) FROM t', 'lower'],
+    ['SELECT pg_logical_emit_message(true, $1, $2)', 'pg_logical_emit_message'],
+    ['SELECT query_to_xml($1, true, true, $2)', 'query_to_xml'],
+    ['SELECT public.count(1)', 'public.count'],
+    ['SELECT pg_catalog . lower (1)', 'lower'],
+    ['SELECT public . count (1)', 'public.count'],
+    ['SELECT "s".count(1)', '"".count'],
+    ['SELECT pg_buffercache_evict(1)', 'pg_buffercache_evict']
+  ])('refuses %j, which calls %s', (text, name) => {
+    // Arrange / Act
+    const broken = checkStatement(text)
+
+    // Assert
+    expect(broken).toEqual([{ rule: 'function', detail: name }])
+  })
+
+  /** A quoted name that is called must be a listed function too. */
+  it.each([
+    ['SELECT "lower"(name) FROM t', 'lower'],
+    ['SELECT pg_catalog."pg_sync_replication_slots"()', 'pg_sync_replication_slots']
+  ])('refuses the quoted call %j', (text, name) => {
+    // Arrange / Act
+    const broken = checkStatement(text)
+
+    // Assert
+    expect(broken).toEqual([{ rule: 'quoted-identifier', detail: name }])
+  })
+
+  /** A listed function, qualified with `pg_catalog` or quoted, and a keyword before `(` pass. */
+  it.each([
+    'SELECT pg_catalog.count(*), "count"(1), sum(a) FILTER (WHERE a IN (1, 2)) FROM (SELECT 1 AS a) s',
+    'WITH w AS MATERIALIZED (SELECT 1) SELECT coalesce(min(x), 0) FROM w LEFT JOIN (SELECT 1 AS x) y ON (true)',
+    'SELECT pg_catalog.has_table_privilege(current_user, c.oid, $1), bool_or(EXISTS (SELECT 1)) FROM t c'
+  ])('accepts %j', (text) => {
+    // Arrange / Act
+    const broken = checkStatement(text)
+
+    // Assert
+    expect(broken).toEqual([])
   })
 })
 

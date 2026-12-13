@@ -10,6 +10,8 @@
  * - contains, outside its single-quoted literals, a word of the denylist of writing keywords (which
  *   includes `INTO`, so `SELECT ... INTO` fails), a function of the denylist of functions that act
  *   beyond the read, or a locking clause such as `FOR SHARE`;
+ * - calls a function outside `ALLOWED_FUNCTIONS`, the closed list of the functions the specified
+ *   statements call (a quoted or otherwise qualified name included);
  * - calls `set_config` with a third argument other than `true`;
  * - holds a single-quoted literal that is not in the closed list `ALLOWED_LITERALS`;
  * - hides text from these checks: a comment, a dollar-quoted string, a prefixed string literal
@@ -121,6 +123,71 @@ const DENIED_FUNCTIONS = Object.freeze([
   'pg_replication_origin_',
   'pg_import_system_collations',
   'dblink'
+])
+
+/**
+ * The functions a statement may call: exactly those the statements of §11 call. A call of any
+ * other name fails, so a function that acts beyond the read cannot pass by being missing from the
+ * denylist. A name qualified with `pg_catalog` is the same function.
+ */
+const ALLOWED_FUNCTIONS = Object.freeze([
+  'bool_or',
+  'coalesce',
+  'count',
+  'current_database',
+  'current_setting',
+  'has_any_column_privilege',
+  'has_database_privilege',
+  'has_schema_privilege',
+  'has_table_privilege',
+  'host',
+  'min',
+  'pg_database_size',
+  'pg_has_role',
+  'pg_indexes_size',
+  'pg_is_in_recovery',
+  'pg_postmaster_start_time',
+  'pg_table_size',
+  'pg_total_relation_size',
+  'quote_ident',
+  'set_config',
+  'sum'
+])
+
+/** The keywords a parenthesis may follow without making a call. */
+const PAREN_KEYWORDS = Object.freeze([
+  'all',
+  'and',
+  'any',
+  'array',
+  'as',
+  'by',
+  'cross',
+  'exists',
+  'filter',
+  'from',
+  'full',
+  'in',
+  'inner',
+  'join',
+  'lateral',
+  'left',
+  'materialized',
+  'not',
+  'on',
+  'or',
+  'over',
+  'right',
+  'row',
+  'select',
+  'some',
+  'then',
+  'union',
+  'using',
+  'values',
+  'when',
+  'where',
+  'with'
 ])
 
 /** A locking clause, which takes row locks a read never needs (`FOR UPDATE` fails as a word). */
@@ -286,6 +353,61 @@ function splitArguments(code, open) {
 }
 
 /**
+ * Lists every name a parenthesis follows, with its qualifiers, in the order of the statement.
+ *
+ * White space around a dot is removed first, so `pg_catalog . count (` reads as one name; a quoted
+ * part is `""` in the code.
+ *
+ * @param {string} code - The statement with its literals and quoted identifiers removed.
+ * @returns {string[]} The lower-cased names, such as `count`, `pg_catalog.count` or `"".x`.
+ */
+function calledNames(code) {
+  const text = code.toLowerCase().replace(/\s*\.\s*/g, '.')
+  const names = []
+  for (let index = text.indexOf('('); index !== -1; index = text.indexOf('(', index + 1)) {
+    const end = text.slice(0, index).trimEnd().length
+    let start = end
+    while (start > 0 && /[\w$."]/.test(text.charAt(start - 1))) {
+      start -= 1
+    }
+    names.push(text.slice(start, end))
+  }
+  return names
+}
+
+/**
+ * Finds the calls of functions outside the closed list.
+ *
+ * A call of a quoted name is judged with the quoted identifiers, and a keyword or a name on a
+ * denylist is left to its own rule, so each call is reported once. A name qualified by anything
+ * other than `pg_catalog` is not a listed function.
+ *
+ * @param {string} code - The statement with its literals and quoted identifiers removed.
+ * @returns {string[]} The names called that no rule allows, in order.
+ */
+function unlistedCalls(code) {
+  return calledNames(code)
+    .filter((name) => name !== '' && !name.endsWith('""'))
+    .map((name) => name.replace(/^pg_catalog\./, ''))
+    .filter((name) => !PAREN_KEYWORDS.includes(name) && !ALLOWED_FUNCTIONS.includes(name))
+    .filter((name) => !DENIED_WORDS.includes(name))
+    .filter((name) => !DENIED_FUNCTIONS.some((denied) => name.startsWith(denied)))
+}
+
+/**
+ * Tells, for each quoted identifier of a statement in order, whether a parenthesis follows it.
+ *
+ * @param {string} code - The statement with its quoted identifiers written as `""`.
+ * @returns {boolean[]} One entry per quoted identifier.
+ */
+function quotedCalls(code) {
+  return code
+    .split('""')
+    .slice(1)
+    .map((rest) => rest.trimStart().startsWith('('))
+}
+
+/**
  * Checks one statement text against every rule.
  *
  * @param {string} text - The statement text, with a `{schema}` placeholder left in place.
@@ -308,9 +430,17 @@ export function checkStatement(text, allowedLiterals = ALLOWED_LITERALS) {
   if (ROW_LOCK.test(code)) {
     broken.push({ rule: 'row-lock', detail: '' })
   }
-  // A quoted name may be a column called "delete", but never a denied function or `set_config`.
-  for (const name of identifiers.map((identifier) => identifier.toLowerCase())) {
-    if (name === 'set_config' || DENIED_FUNCTIONS.some((denied) => name.startsWith(denied))) {
+  for (const name of unlistedCalls(code)) {
+    broken.push({ rule: 'function', detail: name })
+  }
+  // A quoted name may be a column called "delete", but never a denied function or `set_config`,
+  // and a quoted name that is called must be a listed function.
+  // A prefixed name already fails as a whole, so its call is not reported twice.
+  const isCalled = problems.includes('quoted-identifier') ? [] : quotedCalls(code)
+  for (const [index, name] of identifiers.map((identifier) => identifier.toLowerCase()).entries()) {
+    const isDenied =
+      name === 'set_config' || DENIED_FUNCTIONS.some((denied) => name.startsWith(denied))
+    if (isDenied || (isCalled[index] === true && !ALLOWED_FUNCTIONS.includes(name))) {
       broken.push({ rule: 'quoted-identifier', detail: name })
     }
   }

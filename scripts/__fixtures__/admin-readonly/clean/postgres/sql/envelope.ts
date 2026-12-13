@@ -10,4 +10,4 @@ export const SET_TIMEOUTS = `
     set_config('idle_in_transaction_session_timeout', $3, true)
 `
 
-export const LIMIT_TYPE = 'SELECT 5 AS limit, pg_type_is_visible(1) AS "update"'
+export const LIMIT_TYPE = 'SELECT 5 AS limit, count(1) AS "update"'
