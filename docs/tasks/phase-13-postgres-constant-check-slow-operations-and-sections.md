@@ -1,6 +1,6 @@
 # Phase 13 — postgres-constant-check-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P13
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 
 | ID   | Task                                                            | Status  | Priority | Size | Depends on |
 | ---- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 13.1 | Implement `hasPostgresConstant`                                 | 📋 ToDo | P0       | L    | 12.4       |
+| 13.1 | Implement `hasPostgresConstant`                                 | ✅ Done | P0       | L    | 12.4       |
 | 13.2 | Implement the slow-operation source and the slow-operation read | 📋 ToDo | P0       | L    | 13.1       |
 | 13.3 | Implement the four PostgreSQL sections and the server version   | 📋 ToDo | P0       | L    | 12.4, 8.4  |
 | 13.4 | Extend the read-only gate to every statement of §11             | 📋 ToDo | P0       | S    | 13.2, 13.3 |
@@ -67,7 +67,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 
 ### Task 13.1 — Implement `hasPostgresConstant`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.4
@@ -82,7 +82,7 @@ the fail-closed text rule of §13.4.
 
 #### Acceptance criteria
 
-- [ ] `hasPostgresConstant(text, isCut)` returns the verdict of the table of §11.5 for every
+- [x] `hasPostgresConstant(text, isCut)` returns the verdict of the table of §11.5 for every
       construct: white space skipped; identifiers and key words (letters, `_`, any character above
       U+007F, then letters, digits, `_`, `$`) accepted; quoted identifiers (doubled `""`, `U&"…"`, an
       unterminated one closed by the end of the text) accepted; `$` followed by digits and then by
@@ -90,20 +90,20 @@ the fail-closed text rule of §13.4.
       identifier a constant; a digit, or `.` followed by a digit, outside an identifier and outside a
       parameter symbol a constant; `--` and `/*` a constant except the list marker; any other
       character accepted (AC-40).
-- [ ] No construct that contains a digit outside an identifier or a parameter symbol is accepted:
+- [x] No construct that contains a digit outside an identifier or a parameter symbol is accepted:
       a type modifier (`varchar(255)`, `numeric(10, 2)`, `timestamp(3)`, `bit(8)`) and a
       function-style cast (`numeric(123456789)`, `varchar(4111111111111111)`) are constants, since
       the two are spelled the same way (AC-44).
-- [ ] The list marker `/*, ... */`, preceded by a parameter symbol and optional white space, is
+- [x] The list marker `/*, ... */`, preceded by a parameter symbol and optional white space, is
       accepted; the same sequence with one character changed, or without a preceding parameter
       symbol, is a constant.
-- [ ] With `isCut: true`, a text that ends in a `$`, in a parameter symbol or inside the list marker
+- [x] With `isCut: true`, a text that ends in a `$`, in a parameter symbol or inside the list marker
       is a constant; every text rejected for another construct is still
       rejected when cut two or more characters after that construct begins (the cut property)
       (AC-40).
-- [ ] The two unit tables of §18.2 exist row for row, each construct in an accepting and a rejecting
+- [x] The two unit tables of §18.2 exist row for row, each construct in an accepting and a rejecting
       form where it has one, plus every text of §14.11 that is decided by rule 3 (AC-40, AC-44).
-- [ ] The function is not exported from `src/postgres/index.ts`; it imports nothing; a test with a
+- [x] The function is not exported from `src/postgres/index.ts`; it imports nothing; a test with a
       100,000-character input completes and the implementation has no nested rescan of the text.
 
 #### Files to create / modify
@@ -894,5 +894,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 13.1 ✅ 2026-12-13 — hasPostgresConstant: the pure, linear constant check of §11.5 with its accepting, rejecting and cut-text tables
 
 <!-- entries will be added as tasks complete -->
