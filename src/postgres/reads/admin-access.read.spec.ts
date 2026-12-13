@@ -94,6 +94,45 @@ function roleOf(isSet: boolean | null): PostgresAdminRole {
   }
 }
 
+/** Credential-shaped values that no output of the read may ever contain. */
+const SENTINELS = [
+  'postgres://sentinel-user:sentinel-password@sentinel-host.example:6543/sentinel-db',
+  'sentinel-user',
+  'sentinel-password',
+  'sentinel-host.example'
+] as const
+
+/**
+ * Statement A's row with every alias and every extra column a server could send carrying a
+ * sentinel instead of a boolean.
+ */
+const SENTINEL_ROLE_ROW = {
+  is_superuser: SENTINELS[1],
+  can_create_role: SENTINELS[2],
+  can_create_database: SENTINELS[3],
+  can_write_all_data: SENTINELS[0],
+  can_write_server_files: SENTINELS[1],
+  can_create_in_database: SENTINELS[2],
+  rolname: SENTINELS[1],
+  rolpassword: SENTINELS[2],
+  usename: SENTINELS[1],
+  client_addr: SENTINELS[3],
+  conninfo: SENTINELS[0]
+}
+
+/**
+ * Asserts that a serialized output contains none of the sentinels.
+ *
+ * @param output - What the read returned or rejected with.
+ */
+function expectNoSentinel(output: unknown): void {
+  // Wrapping keeps an `undefined` output serializable, so the check never runs on `undefined`.
+  const serialized = JSON.stringify({ output })
+  for (const sentinel of SENTINELS) {
+    expect(serialized).not.toContain(sentinel)
+  }
+}
+
 /** The members of `PostgresAdminRole`, to vary one at a time. */
 const MEMBERS = Object.keys(roleOf(false)) as (keyof PostgresAdminRole)[]
 
@@ -355,6 +394,57 @@ describe('queryAdminRole', () => {
     )
 
     expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+  })
+})
+
+describe('the admin-role output carries no secret', () => {
+  it('keeps every sentinel out of the eight members of queryAdminRole', async () => {
+    // Scenario: the server sends a sentinel in every alias of statement A and in extra columns
+    // such as the role name and a connection string; each member is a boolean or null, so the
+    // serialized role holds none of them.
+    const { double } = readHarness()
+    script(double, {
+      role: { rows: [SENTINEL_ROLE_ROW] },
+      schemas: { rows: [{ examined: '1', can_create: SENTINELS[1], nspname: SENTINELS[0] }] },
+      tables: { rows: [{ examined: '1', can_write: SENTINELS[2], relname: SENTINELS[3] }] }
+    })
+
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
+
+    expect(role).toEqual(roleOf(null))
+    expectNoSentinel(role)
+  })
+
+  it('keeps every sentinel out of the outcome of readAdminAccess', async () => {
+    // Scenario: the folded AdminAccess of the same answers holds none of the sentinels either.
+    const { double, pool } = readHarness()
+    script(double, {
+      role: { rows: [SENTINEL_ROLE_ROW] },
+      schemas: { rows: [{ examined: '1', can_create: SENTINELS[1] }] },
+      tables: { rows: [{ examined: '1', can_write: SENTINELS[2] }] }
+    })
+
+    const outcome = await readAdminAccess(pool, readContext())
+
+    expect(outcome).toEqual({ status: 'ok', data: { isSuperuser: null, canWrite: null } })
+    expectNoSentinel(outcome)
+  })
+
+  it('keeps a sentinel scan count out of the error it raises', async () => {
+    // Scenario: an `examined` that is not an exact integer fails the read with
+    // database.admin_read_failed, whose message and details hold none of the sentinels.
+    const { double, pool } = readHarness()
+    script(double, { schemas: { rows: [{ examined: SENTINELS[0], can_create: false }] } })
+
+    const rejection = await readAdminAccess(pool, readContext()).then(
+      () => null,
+      (error: unknown) => error
+    )
+
+    expect((rejection as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+    expect((rejection as DatabaseException).message).not.toContain('sentinel')
+    expectNoSentinel(rejection)
+    expectNoSentinel((rejection as DatabaseException).details)
   })
 })
 
