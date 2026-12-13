@@ -1,6 +1,6 @@
 # Phase 12 — postgres-reader-common-reads
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P12
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,10 +53,10 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 
 | ID   | Task                                       | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 12.1 | Implement the read envelope executor       | 📋 ToDo | P0       | L    | 11.4, 6.5  |
-| 12.2 | Implement the store size and dataset reads | 📋 ToDo | P0       | M    | 12.1       |
-| 12.3 | Implement the session reads                | 📋 ToDo | P0       | M    | 12.1       |
-| 12.4 | Implement the admin-access read            | 📋 ToDo | P0       | L    | 12.1       |
+| 12.1 | Implement the read envelope executor       | ✅ Done | P0       | L    | 11.4, 6.5  |
+| 12.2 | Implement the store size and dataset reads | ✅ Done | P0       | M    | 12.1       |
+| 12.3 | Implement the session reads                | ✅ Done | P0       | M    | 12.1       |
+| 12.4 | Implement the admin-access read            | ✅ Done | P0       | L    | 12.1       |
 
 ---
 
@@ -64,7 +64,7 @@ adapter that assembles them, checks its lifecycle state and exposes `admin()` is
 
 ### Task 12.1 — Implement the read envelope executor
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 11.4, 6.5
@@ -80,22 +80,22 @@ failure, and translates the server's time limits. Add the exact 64-bit conversio
 
 #### Acceptance criteria
 
-- [ ] `READ_ENVELOPE_BEGIN`, `READ_ENVELOPE_SET_LIMITS`, `READ_ENVELOPE_COMMIT` and
+- [x] `READ_ENVELOPE_BEGIN`, `READ_ENVELOPE_SET_LIMITS`, `READ_ENVELOPE_COMMIT` and
       `READ_ENVELOPE_ROLLBACK` equal the statements of §11.1 and are asserted by text; the double
       records exactly BEGIN, SET_LIMITS, the read, COMMIT for a successful read (AC-32).
-- [ ] The limits are bound as `$1` = `timeoutMs`, `$2` = the smaller of `timeoutMs` and 1000, `$3` =
+- [x] The limits are bound as `$1` = `timeoutMs`, `$2` = the smaller of `timeoutMs` and 1000, `$3` =
       `timeoutMs` plus 5000 (G20), each as text, through `set_config(…, true)`; nothing is set at
       session level.
-- [ ] SQLSTATE `57014` and `55P03` raised inside the envelope reject with `DatabaseException`
+- [x] SQLSTATE `57014` and `55P03` raised inside the envelope reject with `DatabaseException`
       `database.read_timeout`, the driver error on `cause` (AC-35, G18, G21).
-- [ ] Any other failure is rethrown by identity after `ROLLBACK`, whatever its SQLSTATE class, so a
+- [x] Any other failure is rethrown by identity after `ROLLBACK`, whatever its SQLSTATE class, so a
       recovery-conflict cancellation reaches the service as a non-outage error (U10, G17).
-- [ ] No connection free within `timeoutMs` rejects with `database.admin_busy`, and a connection
+- [x] No connection free within `timeoutMs` rejects with `database.admin_busy`, and a connection
       that arrives later is returned to the pool; an abort while waiting rejects with the signal's
       reason.
-- [ ] On a failed `ROLLBACK`, an abort or the executor's own deadline, the connection is released
+- [x] On a failed `ROLLBACK`, an abort or the executor's own deadline, the connection is released
       with the destroy flag; no timer is left pending after any outcome.
-- [ ] The exact conversion turns a decimal text into a `number`, rejects a value above
+- [x] The exact conversion turns a decimal text into a `number`, rejects a value above
       `Number.MAX_SAFE_INTEGER` or a non-integer text with `database.admin_read_failed`, and never
       rounds.
 
@@ -240,7 +240,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.2 — Implement the store size and dataset reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 12.1
@@ -253,11 +253,11 @@ and map their rows onto `StoreSize` and `RawDatasets`, choosing the dataset stat
 
 #### Acceptance criteria
 
-- [ ] `STORE_SIZE`, `DATASETS_BY_TOTAL_BYTES` and `DATASETS_BY_RECORD_ESTIMATE` equal the statements
+- [x] `STORE_SIZE`, `DATASETS_BY_TOTAL_BYTES` and `DATASETS_BY_RECORD_ESTIMATE` equal the statements
       of §11.2 and §11.3 and are asserted by text (AC-32).
-- [ ] `readStoreSize` resolves `ok` with `store`, `totalBytes` converted exactly, and `dataBytes`
+- [x] `readStoreSize` resolves `ok` with `store`, `totalBytes` converted exactly, and `dataBytes`
       and `indexBytes` `null` (PostgreSQL reports no split for a database).
-- [ ] `readDatasets` selects the statement by `sortBy` from `DATASET_STATEMENTS`, a frozen map
+- [x] `readDatasets` selects the statement by `sortBy` from `DATASET_STATEMENTS`, a frozen map
       exported from `src/postgres/sql/datasets.sql.ts` whose two values are the two constants, and
       passes the element access `DATASET_STATEMENTS[params.sortBy]` directly to the query call:
       form (c) of `check:sql-static` (task 11.4), so no string is assembled and the gate passes
@@ -265,9 +265,9 @@ and map their rows onto `StoreSize` and `RawDatasets`, choosing the dataset stat
       items, each with `kind: 'table'` and every figure converted exactly, and
       `isScanTruncated: false`, because the statement ranks every table and the adapter sets no
       ceiling on the tables examined (§11.3, AC-31).
-- [ ] SQLSTATE `42501` resolves `not_available` / `insufficient_privilege` with `remedy: null`;
+- [x] SQLSTATE `42501` resolves `not_available` / `insufficient_privilege` with `remedy: null`;
       every other failure propagates from the executor.
-- [ ] A figure above `Number.MAX_SAFE_INTEGER` rejects with `database.admin_read_failed`.
+- [x] A figure above `Number.MAX_SAFE_INTEGER` rejects with `database.admin_read_failed`.
 
 #### Files to create / modify
 
@@ -387,7 +387,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.3 — Implement the session reads
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 12.1
@@ -402,22 +402,22 @@ addresses bounded by `clientAddressLimit + 1`.
 
 #### Acceptance criteria
 
-- [ ] `SESSIONS_BY_STATE`, `SESSION_LIMIT` and `SESSIONS_BY_CLIENT` equal the statements of §11.4,
+- [x] `SESSIONS_BY_STATE`, `SESSION_LIMIT` and `SESSIONS_BY_CLIENT` equal the statements of §11.4,
       are asserted by text, and none selects `pg_stat_activity.query` (AC-32).
-- [ ] Every value of the mapping table of §11.4 maps as stated; `starting` and any value not listed
+- [x] Every value of the mapping table of §11.4 maps as stated; `starting` and any value not listed
       map to `other`, and `disabled` and `NULL` to `unknown`; the mapping does not depend on the
       server version (U11).
-- [ ] `byState` holds one entry per member of `SESSION_STATES`, zero included; `total` and
+- [x] `byState` holds one entry per member of `SESSION_STATES`, zero included; `total` and
       `waitingOnLock` are the sums of the rows; `limit` is `max_connections` converted exactly.
-- [ ] `SESSIONS_BY_STATE` keeps the rows whose `backend_type` is `NULL`
+- [x] `SESSIONS_BY_STATE` keeps the rows whose `backend_type` is `NULL`
       (`(a.backend_type = 'client backend' OR a.backend_type IS NULL)`), so a row the role may not
       inspect is counted under `unknown` (its `state` is `NULL`) and in `total`, and not in
       `waitingOnLock`; `SESSIONS_BY_CLIENT` keeps the plain comparison with `'client backend'`
       (U25) (AC-42).
-- [ ] With `clientAddressLimit: 0` the by-client statement is not sent and `byClient` is `null`;
+- [x] With `clientAddressLimit: 0` the by-client statement is not sent and `byClient` is `null`;
       otherwise `$1` is `clientAddressLimit + 1` and at most that many raw addresses are returned,
       in the server's order (AC-46).
-- [ ] The three statements run in one envelope, on one admin connection; `42501` resolves
+- [x] The three statements run in one envelope, on one admin connection; `42501` resolves
       `not_available` / `insufficient_privilege` with `remedy: null`.
 
 #### Files to create / modify
@@ -524,7 +524,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 12.4 — Implement the admin-access read
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 12.1
@@ -540,17 +540,17 @@ answer through the scan table, and the read that turns the eight checks into the
 
 #### Acceptance criteria
 
-- [ ] `ADMIN_ACCESS_ROLE`, `ADMIN_ACCESS_SCHEMAS` and `ADMIN_ACCESS_TABLES` equal statements A, B
+- [x] `ADMIN_ACCESS_ROLE`, `ADMIN_ACCESS_SCHEMAS` and `ADMIN_ACCESS_TABLES` equal statements A, B
       and C of §11.7, are asserted by text, and select no role name (AC-32).
-- [ ] `PostgresAdminRole` is copied from §11.6 with its JSDoc; statements B and C bind `$1` =
+- [x] `PostgresAdminRole` is copied from §11.6 with its JSDoc; statements B and C bind `$1` =
       `POSTGRES_PRIVILEGE_SCAN_LIMIT + 1` (10001), and the scan limit is an internal constant.
-- [ ] Every combination of the scan table of §11.7 folds as stated (`examined` at most or above the
+- [x] Every combination of the scan table of §11.7 folds as stated (`examined` at most or above the
       limit, aggregate `true` or `false`), and a statement-A row with no row or a `NULL` gives
       `null` for its members (AC-47).
-- [ ] A check whose predefined roles the server lacks yields `null`, never `false` (U16).
-- [ ] `canWrite` is `true` with one `true` among `null`s, `false` only when all eight members are
+- [x] A check whose predefined roles the server lacks yields `null`, never `false` (U16).
+- [x] `canWrite` is `true` with one `true` among `null`s, `false` only when all eight members are
       `false`, and `null` otherwise; `isSuperuser` is `rolsuper` or `null` (AC-47).
-- [ ] A rejected statement fails the whole read (no partial answer), so `describeConfig` leaves
+- [x] A rejected statement fails the whole read (no partial answer), so `describeConfig` leaves
       `adminAccess` `null` (U14); `42501` resolves `not_available` / `insufficient_privilege` with
       `remedy: null`.
 
@@ -674,4 +674,7 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 12.1 ✅ 2026-12-13 — the read envelope executor, its statements and the exact 64-bit conversion
+- 12.2 ✅ 2026-12-13 — the store size and dataset reads with their statements, selected by sort key from a frozen map
+- 12.3 ✅ 2026-12-13 — the session reads with their statements, the state mapping table and the rows the role may not inspect kept under unknown
+- 12.4 ✅ 2026-12-13 — the admin-access read with its statements, PostgresAdminRole, the scan-table fold and the three-valued canWrite
