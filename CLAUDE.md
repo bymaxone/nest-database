@@ -102,6 +102,7 @@ Also, outside `verify`:
 ```bash
 pnpm test:e2e     # needs Docker; active once end-to-end suites exist
 pnpm mutation     # Stryker, incremental; the score must be 100 (CI runs it on main, never on a PR)
+pnpm check:threats  # each threat of the specification has a test that fails once its mitigation is removed in a temporary copy (CI runs it on every PR)
 ```
 
 Jest runs through `node --experimental-vm-modules --disable-warning=ExperimentalWarning

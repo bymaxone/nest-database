@@ -99,6 +99,10 @@ function toDatasetStats(dataset: DatasetStats): DatasetStats {
  * Every method that takes a connection name resolves an omitted name to `default` and refuses an
  * unknown name with `database.connection_not_found`. Every parameter object refuses an unknown
  * member and every value of the wrong type with `database.invalid_query`; nothing is coerced.
+ *
+ * The surface is operator-only: every read describes a whole database, and no parameter narrows a
+ * read to a tenant. It belongs behind the application's platform-administrator guard, never behind
+ * a tenant-level one.
  */
 @Injectable()
 export class DatabaseAdminService implements OnApplicationShutdown {

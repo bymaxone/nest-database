@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -48,7 +48,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 | ID   | Task                                                                      | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 17.1 | Write the secrets test of §18.3                                           | ✅ Done | P0       | L    | 16.6       |
-| 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | 📋 ToDo | P0       | M    | 17.1       |
+| 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | ✅ Done | P0       | M    | 17.1       |
 | 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | 📋 ToDo | P0       | M    | 17.1       |
 | 17.4 | Review §15 against the contract as built                                  | 📋 ToDo | P1       | S    | 17.3       |
 
@@ -212,7 +212,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 17.2 — Write the threat matrix with a failing-without-mitigation test per threat
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 17.1
@@ -226,15 +226,15 @@ repository and proves the named test then fails.
 
 #### Acceptance criteria
 
-- [ ] `test/security/threat-matrix.ts` holds exactly nineteen entries, T1 to T19, each with the
+- [x] `test/security/threat-matrix.ts` holds exactly nineteen entries, T1 to T19, each with the
       threat's title as §13.2 names it, the test file and test name that proves its mitigation,
       and a mitigation-removal patch (file, exact text, replacement) (AC-60).
-- [ ] Every named test passes on the repository as it is (AC-60).
-- [ ] `pnpm check:threats` applies each patch to a temporary copy, runs the named test there,
+- [x] Every named test passes on the repository as it is (AC-60).
+- [x] `pnpm check:threats` applies each patch to a temporary copy, runs the named test there,
       fails if the test still passes, and fails if a patch's text does not occur exactly once
       (AC-60).
-- [ ] T16, T17, T18 and T19 each have their own test and patch (AC-60).
-- [ ] `check:threats` runs in CI on pull requests; the working tree is unchanged after it runs.
+- [x] T16, T17, T18 and T19 each have their own test and patch (AC-60).
+- [x] `check:threats` runs in CI on pull requests; the working tree is unchanged after it runs.
 
 #### Files to create / modify
 
@@ -617,5 +617,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 17.1 ✅ 2026-12-13 — the secrets test of §18.3 over the pg double, the fake adapter and a real PostgreSQL 19 server, with a scanner that walks every output, the admin cache and the metrics
+
+- 17.2 ✅ 2026-12-13 — the threat matrix T1-T19 with a named test and a mitigation-removal patch for each, and the check:threats gate that proves each test fails in a temporary copy without its mitigation
 
 <!-- entries will be added as tasks complete -->
