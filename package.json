@@ -107,6 +107,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
+    "@bymax-one/nest-core": "^1.8.0",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
@@ -114,6 +115,7 @@
     "@nestjs/core": "^12.6.0",
     "@nestjs/platform-express": "^12.6.0",
     "@nestjs/testing": "^12.6.0",
+    "@prometheus-io/client": "^0.16.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/jest-runner": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",

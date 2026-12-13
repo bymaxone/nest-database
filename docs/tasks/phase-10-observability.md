@@ -1,6 +1,6 @@
 # Phase 10 — observability
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P10
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ proved in P15.
 
 | ID   | Task                                                                | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | 📋 ToDo | P0       | S    | 4.4        |
+| 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | ✅ Done | P0       | S    | 4.4        |
 | 10.2 | Implement `DatabaseHealthIndicator`                                 | 📋 ToDo | P0       | M    | 10.1       |
 | 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | 📋 ToDo | P0       | L    | 10.2       |
 | 10.4 | Implement the acquisition histogram                                 | 📋 ToDo | P0       | M    | 10.3       |
@@ -64,7 +64,7 @@ proved in P15.
 
 ### Task 10.1 — Verify the consumed nest-core and `@prometheus-io/client` contracts
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 4.4
@@ -78,20 +78,20 @@ later task writes an API from memory. Confirm the unit-test runner can load both
 
 #### Acceptance criteria
 
-- [ ] `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1` are dev dependencies;
+- [x] `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1` are dev dependencies;
       `peerDependencies` and `peerDependenciesMeta` are unchanged (§19.2).
-- [ ] The installed typings of `@prometheus-io/client` 0.16.1 are read and the members the design
+- [x] The installed typings of `@prometheus-io/client` 0.16.1 are read and the members the design
       relies on are confirmed or refuted one by one: `Registry`, `Gauge` and `Counter` with label
       names as a type argument, a `collect` function on a gauge and a counter, `registers`, `reset`,
       `inc` with a value, and a `Histogram` that accepts observations only (U18).
-- [ ] The installed typings of `@bymax-one/nest-core` 1.8.0 are read and the exact names and shapes
+- [x] The installed typings of `@bymax-one/nest-core` 1.8.0 are read and the exact names and shapes
       of `IHealthIndicator`, `@BymaxHealthIndicator()`, `IMetricsContributor`,
       `@BymaxMetricsContributor()`, `MetricsRegistry` and the health result type are recorded, and
       `MetricsRegistry` is confirmed to be the `Registry` of `@prometheus-io/client`.
-- [ ] A spec file under `src/observability/` imports each confirmed member and type-checks a
+- [x] A spec file under `src/observability/` imports each confirmed member and type-checks a
       minimal use of it, so a typing change fails `pnpm typecheck`; Jest loads both packages
       (configuration adjusted if an ECMAScript-only package needs it).
-- [ ] The pull request description carries the confirmed member list with the file each was read
+- [x] The pull request description carries the confirmed member list with the file each was read
       from; any member the specification names that does not exist stops the task and is reported.
 
 #### Files to create / modify
@@ -738,4 +738,4 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 10.1 ✅ 2026-12-13 — Both observability packages are dev dependencies and every consumed nest-core and prometheus-client member is locked into a type-checked contract spec.

@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 10 / 19 phases done (53%)
-**Tasks done**: 45 / 86
+**Tasks done**: 46 / 86
 **Active phase**: P10 — observability
 **Blocked**: —
 
@@ -47,7 +47,7 @@
 | P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done        | 6/6      | L    | 2026-12-12   |
 | P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done        | 4/4      | M    | 2026-12-12   |
 | P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | ✅ Done        | 3/3      | M    | 2026-12-13   |
-| P10 | observability — readiness indicator, pool metrics, log event codes                                          | 🔄 In Progress | 0/5      | M    | 2026-12-13   |
+| P10 | observability — readiness indicator, pool metrics, log event codes                                          | 🔄 In Progress | 1/5      | M    | 2026-12-13   |
 | P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | 📋 ToDo        | 0/4      | L    | —            |
 | P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 📋 ToDo        | 0/4      | L    | —            |
 | P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | 📋 ToDo        | 0/4      | L    | —            |
