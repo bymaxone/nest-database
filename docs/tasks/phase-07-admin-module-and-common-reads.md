@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -90,7 +90,7 @@ These complete the specification where it is silent; each is applied by the task
 
 | ID  | Task                                                                           | Status  | Priority | Size | Depends on |
 | --- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
-| 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | 📋 ToDo | P0       | M    | 4.4        |
+| 7.1 | Implement the admin options, constants and `BymaxDatabaseAdminModule`          | ✅ Done | P0       | M    | 4.4        |
 | 7.2 | Define the admin parameter types and re-export the result shapes               | 📋 ToDo | P0       | S    | 7.1        |
 | 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | 📋 ToDo | P0       | L    | 7.2        |
 | 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | 📋 ToDo | P0       | M    | 7.3        |
@@ -103,7 +103,7 @@ These complete the specification where it is silent; each is applied by the task
 
 ### Task 7.1 — Implement the admin options, constants and `BymaxDatabaseAdminModule`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 4.4
@@ -118,23 +118,23 @@ the options token and, from task 7.4 on, `DatabaseAdminService`.
 
 #### Acceptance criteria
 
-- [ ] Every numeric option of §10.2 is refused with `database.invalid_options` when it is not an
+- [x] Every numeric option of §10.2 is refused with `database.invalid_options` when it is not an
       integer or lies outside its bounds, with a test on each side of each bound; `defaultLimit`
       above `maxLimit` is refused.
-- [ ] Every rule of `additionalSensitivePatterns` is refused with `database.invalid_options`
+- [x] Every rule of `additionalSensitivePatterns` is refused with `database.invalid_options`
       (not an array, more than 50 entries, a non-string entry, fewer than 3 or more than 64 UTF-16
       units, leading or trailing white space, a control character); `details.option` names the
       path (`additionalSensitivePatterns[2]`), `details.rule` the rule, and no test finds the
       refused entry anywhere in the exception (message, `details`, response body) (AC-38).
-- [ ] An entry equal to another entry or to a built-in pattern, compared without regard to case,
+- [x] An entry equal to another entry or to a built-in pattern, compared without regard to case,
       is accepted and counted once; the resolved pattern list is lower-cased, built-ins first.
-- [ ] The resolved options are deeply frozen; omitted options take the defaults of §10.2.
-- [ ] `BymaxDatabaseAdminModule.forRoot()` with no argument, `forRoot(options)` and
+- [x] The resolved options are deeply frozen; omitted options take the defaults of §10.2.
+- [x] `BymaxDatabaseAdminModule.forRoot()` with no argument, `forRoot(options)` and
       `forRootAsync({ imports, inject, useFactory, isGlobal })` all wire; the module is not global
       unless `isGlobal: true`.
-- [ ] Wiring performs no read: with the fake adapter scripted so that every read rejects, or with
+- [x] Wiring performs no read: with the fake adapter scripted so that every read rejects, or with
       the connection never opened, the application boots (AC-27).
-- [ ] `BUILT_IN_SENSITIVE_PATTERNS`, `MAX_ADDITIONAL_SENSITIVE_PATTERNS` (50) and
+- [x] `BUILT_IN_SENSITIVE_PATTERNS`, `MAX_ADDITIONAL_SENSITIVE_PATTERNS` (50) and
       `MAX_ADMIN_CACHE_ENTRIES` (128) carry the values of §13.4 and §10.2, frozen.
 
 #### Files to create / modify
@@ -1085,5 +1085,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
 
 <!-- entries will be added as tasks complete -->

@@ -9,7 +9,13 @@
 import * as entry from '@bymax-one/nest-database/admin'
 
 /** The runtime export names the entry publishes. */
-const EXPECTED_EXPORTS: readonly string[] = []
+const EXPECTED_EXPORTS: readonly string[] = [
+  'BUILT_IN_SENSITIVE_PATTERNS',
+  'BYMAX_DATABASE_ADMIN_OPTIONS',
+  'BymaxDatabaseAdminModule',
+  'MAX_ADDITIONAL_SENSITIVE_PATTERNS',
+  'MAX_ADMIN_CACHE_ENTRIES'
+]
 
 describe('@bymax-one/nest-database/admin entry', () => {
   /**

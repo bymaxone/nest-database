@@ -2,4 +2,14 @@
  * Public entry of the read-only admin service, its result cache and its result types.
  */
 
-export {}
+export { BymaxDatabaseAdminModule } from './bymax-database-admin.module'
+export {
+  BUILT_IN_SENSITIVE_PATTERNS,
+  BYMAX_DATABASE_ADMIN_OPTIONS,
+  MAX_ADDITIONAL_SENSITIVE_PATTERNS,
+  MAX_ADMIN_CACHE_ENTRIES
+} from './bymax-database-admin.constants'
+export type {
+  BymaxDatabaseAdminModuleAsyncOptions,
+  BymaxDatabaseAdminModuleOptions
+} from './interfaces/database-admin-options.interface'
