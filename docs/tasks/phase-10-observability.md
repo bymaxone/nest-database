@@ -1,6 +1,6 @@
 # Phase 10 — observability
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P10
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,11 +52,11 @@ proved in P15.
 
 | ID   | Task                                                                | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | 📋 ToDo | P0       | S    | 4.4        |
-| 10.2 | Implement `DatabaseHealthIndicator`                                 | 📋 ToDo | P0       | M    | 10.1       |
-| 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | 📋 ToDo | P0       | L    | 10.2       |
-| 10.4 | Implement the acquisition histogram                                 | 📋 ToDo | P0       | M    | 10.3       |
-| 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | 📋 ToDo | P1       | S    | 10.4       |
+| 10.1 | Verify the consumed nest-core and `@prometheus-io/client` contracts | ✅ Done | P0       | S    | 4.4        |
+| 10.2 | Implement `DatabaseHealthIndicator`                                 | ✅ Done | P0       | M    | 10.1       |
+| 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | ✅ Done | P0       | L    | 10.2       |
+| 10.4 | Implement the acquisition histogram                                 | ✅ Done | P0       | M    | 10.3       |
+| 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | ✅ Done | P1       | S    | 10.4       |
 
 ---
 
@@ -64,7 +64,7 @@ proved in P15.
 
 ### Task 10.1 — Verify the consumed nest-core and `@prometheus-io/client` contracts
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 4.4
@@ -78,20 +78,20 @@ later task writes an API from memory. Confirm the unit-test runner can load both
 
 #### Acceptance criteria
 
-- [ ] `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1` are dev dependencies;
+- [x] `@bymax-one/nest-core` `^1.8.0` and `@prometheus-io/client` `^0.16.1` are dev dependencies;
       `peerDependencies` and `peerDependenciesMeta` are unchanged (§19.2).
-- [ ] The installed typings of `@prometheus-io/client` 0.16.1 are read and the members the design
+- [x] The installed typings of `@prometheus-io/client` 0.16.1 are read and the members the design
       relies on are confirmed or refuted one by one: `Registry`, `Gauge` and `Counter` with label
       names as a type argument, a `collect` function on a gauge and a counter, `registers`, `reset`,
       `inc` with a value, and a `Histogram` that accepts observations only (U18).
-- [ ] The installed typings of `@bymax-one/nest-core` 1.8.0 are read and the exact names and shapes
+- [x] The installed typings of `@bymax-one/nest-core` 1.8.0 are read and the exact names and shapes
       of `IHealthIndicator`, `@BymaxHealthIndicator()`, `IMetricsContributor`,
       `@BymaxMetricsContributor()`, `MetricsRegistry` and the health result type are recorded, and
       `MetricsRegistry` is confirmed to be the `Registry` of `@prometheus-io/client`.
-- [ ] A spec file under `src/observability/` imports each confirmed member and type-checks a
+- [x] A spec file under `src/observability/` imports each confirmed member and type-checks a
       minimal use of it, so a typing change fails `pnpm typecheck`; Jest loads both packages
       (configuration adjusted if an ECMAScript-only package needs it).
-- [ ] The pull request description carries the confirmed member list with the file each was read
+- [x] The pull request description carries the confirmed member list with the file each was read
       from; any member the specification names that does not exist stops the task and is reported.
 
 #### Files to create / modify
@@ -194,7 +194,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.2 — Implement `DatabaseHealthIndicator`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 10.1
@@ -208,21 +208,21 @@ reports `up` or `down` with a per-connection status map and closed-set reasons, 
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_HEALTH_INDICATOR_NAME` is `'database'` and is the indicator's `name`.
-- [ ] The class is marked with `@BymaxHealthIndicator()`, implements `IHealthIndicator`, is a
+- [x] `DATABASE_HEALTH_INDICATOR_NAME` is `'database'` and is the indicator's `name`.
+- [x] The class is marked with `@BymaxHealthIndicator()`, implements `IHealthIndicator`, is a
       singleton with no request-scoped dependency, and injects `DatabaseService` and
       `BYMAX_DATABASE_OPTIONS` with explicit `@Inject(...)`.
-- [ ] Every connection with `isRequiredForReadiness` absent or `true` is pinged through
+- [x] Every connection with `isRequiredForReadiness` absent or `true` is pinged through
       `DatabaseService.ping({ connection, timeoutMs: 2000, signal })`, in parallel; the status is
       `up` when all answered and `down` when any failed or timed out (AC-23).
-- [ ] A connection with `isRequiredForReadiness: false` is pinged and reported in `details` and
+- [x] A connection with `isRequiredForReadiness: false` is pinged and reported in `details` and
       never decides the status.
-- [ ] `details` is `{ connections: { [name]: 'up' | 'down' } }` plus, when a connection is down, a
+- [x] `details` is `{ connections: { [name]: 'up' | 'down' } }` plus, when a connection is down, a
       `reasons` map whose values are members of `DATABASE_OUTAGE_REASONS` or `'unknown'`; no error
       message, host, stack or `cause` appears anywhere in the result (AC-23).
-- [ ] The check writes nothing and never rejects; an aborted aggregator signal ends every pending
+- [x] The check writes nothing and never rejects; an aborted aggregator signal ends every pending
       ping.
-- [ ] Unit tests drive the indicator through a Nest testing module with `BymaxDatabaseModule` on
+- [x] Unit tests drive the indicator through a Nest testing module with `BymaxDatabaseModule` on
       `createFakeAdapter` connections: all up, one required down by outage, one required down by a
       non-outage error (`'unknown'`), one optional down (status still `up`), a ping that exceeds
       2000 ms on a fake clock, and an aborted signal.
@@ -335,7 +335,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.3 — Implement the gauges and counters of `DatabasePoolMetrics`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 10.2
@@ -354,20 +354,20 @@ registry the contributor contract hands over, set in `collect` from `poolSnapsho
 
 #### Acceptance criteria
 
-- [ ] The six name constants equal the metric names of §9.2 and the class registers each metric
+- [x] The six name constants equal the metric names of §9.2 and the class registers each metric
       with that name, type and label set on the handed-over registry, never on a default registry
       (AC-24, AC-25).
-- [ ] The gauges are set in their `collect` function from `DatabaseService.poolSnapshot(name)`:
+- [x] The gauges are set in their `collect` function from `DatabaseService.poolSnapshot(name)`:
       `pool_connections` by `state` `in_use` / `idle`, `pool_waiting` only when `waiting` is not
       `null`, `pool_limit` from `limit`, for both pools of every connection.
-- [ ] The counters are brought to the tally's value in `collect` (`application.events`,
+- [x] The counters are brought to the tally's value in `collect` (`application.events`,
       `admin.events`, `adminReads`, `adminCacheHits`), so they are exact from the first scrape
       however late the contributor was registered.
-- [ ] A scrape performs no I/O: a test proves no adapter method other than `poolSnapshot` is
+- [x] A scrape performs no I/O: a test proves no adapter method other than `poolSnapshot` is
       called and no timer is armed during `registry.metrics()` (AC-26).
-- [ ] Every label value is a member of a closed set; a sample exists for every combination of
+- [x] Every label value is a member of a closed set; a sample exists for every combination of
       connection, pool, state, event, read and outcome from the first scrape (AC-25, AC-59).
-- [ ] The class is marked with `@BymaxMetricsContributor()`, is a singleton, and injects
+- [x] The class is marked with `@BymaxMetricsContributor()`, is a singleton, and injects
       `DatabaseService` with an explicit `@Inject(DatabaseService)`.
 
 #### Files to create / modify
@@ -498,7 +498,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.4 — Implement the acquisition histogram
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 10.3
@@ -512,18 +512,18 @@ listener removed at application shutdown.
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_POOL_ACQUIRE_DURATION_METRIC` is
+- [x] `DATABASE_POOL_ACQUIRE_DURATION_METRIC` is
       `'bymax_database_pool_acquire_duration_seconds'`; the histogram has labels `connection`,
       `engine`, `pool`, `outcome` and the twelve buckets of §9.2, from 0.001 to 10 seconds
       (AC-25).
-- [ ] The listener is registered with `observeAcquisitions` when the contract calls
+- [x] The listener is registered with `observeAcquisitions` when the contract calls
       `registerMetrics`, observes `durationMs / 1000` once per acquisition with the observation's
       labels, and is removed at `OnApplicationShutdown`; removing twice is harmless.
-- [ ] Acquisitions that ended before registration are not in the histogram (they are in the
+- [x] Acquisitions that ended before registration are not in the histogram (they are in the
       tally), and the test says so.
-- [ ] Every combination of connection, pool and outcome exists from the first scrape through the
+- [x] Every combination of connection, pool and outcome exists from the first scrape through the
       zero-initialising member confirmed in 10.1 (AC-25).
-- [ ] A listener error is absorbed by the core (§5.3); the histogram never throws into an
+- [x] A listener error is absorbed by the core (§5.3); the histogram never throws into an
       acquisition.
 
 #### Files to create / modify
@@ -620,7 +620,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.5 — Publish `DATABASE_LOG_EVENTS` and the `./observability` entry
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 10.4
@@ -633,16 +633,16 @@ Add the table of stable log codes of §9.3 (roadmap reading G3), export the comp
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_LOG_EVENTS` is a frozen `Readonly<Record<DatabaseEventName, string>>` with one code
+- [x] `DATABASE_LOG_EVENTS` is a frozen `Readonly<Record<DatabaseEventName, string>>` with one code
       per member of `DATABASE_EVENT_NAMES`, each `DATABASE_` followed by the event name in upper
       snake case (`DATABASE_POOL_OPENED` … `DATABASE_HOOK_FAILED`) (G3).
-- [ ] A test proves the record's keys equal `DATABASE_EVENT_NAMES` and its values are unique.
-- [ ] `src/observability/index.ts` exports exactly the names §3.3 lists for `./observability`, with
+- [x] A test proves the record's keys equal `DATABASE_EVENT_NAMES` and its values are unique.
+- [x] `src/observability/index.ts` exports exactly the names §3.3 lists for `./observability`, with
       JSDoc on each, and `src/observability/index.spec.ts` asserts the runtime export list equals
       them, no more (AC-05).
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
       built `./observability` entry does not bundle the core.
-- [ ] `pnpm mutation` on the files of this phase reports 100% before the phase's pull request.
+- [x] `pnpm mutation` on the files of this phase reports 100% before the phase's pull request.
 
 #### Files to create / modify
 
@@ -738,4 +738,8 @@ Completion Protocol (after the agent reports done):
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
-<!-- entries will be added as tasks complete -->
+- 10.1 ✅ 2026-12-13 — Both observability packages are dev dependencies and every consumed nest-core and prometheus-client member is locked into a type-checked contract spec.
+- 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel and reports up or down with closed-set reasons only.
+- 10.3 ✅ 2026-12-13 — DatabasePoolMetrics registers its gauges and counters on the handed-over registry, exact from the first scrape, with the public metric name constants.
+- 10.4 ✅ 2026-12-13 — The acquisition histogram is registered with fixed buckets, fed by observeAcquisitions in seconds and removed at application shutdown.
+- 10.5 ✅ 2026-12-13 — DATABASE_LOG_EVENTS is published with one stable code per event and the ./observability entry exports exactly the names of the public API.

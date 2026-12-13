@@ -9,7 +9,19 @@
 import * as entry from '@bymax-one/nest-database/observability'
 
 /** The runtime export names the entry publishes. */
-const EXPECTED_EXPORTS: readonly string[] = []
+const EXPECTED_EXPORTS: readonly string[] = [
+  'DATABASE_ADMIN_CACHE_HITS_METRIC',
+  'DATABASE_ADMIN_READS_METRIC',
+  'DATABASE_HEALTH_INDICATOR_NAME',
+  'DATABASE_LOG_EVENTS',
+  'DATABASE_POOL_ACQUIRE_DURATION_METRIC',
+  'DATABASE_POOL_CONNECTIONS_METRIC',
+  'DATABASE_POOL_EVENTS_METRIC',
+  'DATABASE_POOL_LIMIT_METRIC',
+  'DATABASE_POOL_WAITING_METRIC',
+  'DatabaseHealthIndicator',
+  'DatabasePoolMetrics'
+]
 
 describe('@bymax-one/nest-database/observability entry', () => {
   /**
@@ -27,5 +39,22 @@ describe('@bymax-one/nest-database/observability entry', () => {
 
     // Assert
     expect(actual).toEqual(expected)
+  })
+
+  /**
+   * Resolved exports.
+   *
+   * Every exported name resolves to a value, so no re-export points at a missing binding.
+   */
+  it('resolves every exported name to a value', () => {
+    // Arrange
+    const values = Object.values(entry)
+
+    // Act
+    const kinds = values.map((value) => typeof value)
+
+    // Assert
+    expect(values).toHaveLength(EXPECTED_EXPORTS.length)
+    expect(kinds).not.toContain('undefined')
   })
 })
