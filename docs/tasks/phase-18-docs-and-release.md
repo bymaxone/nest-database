@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 
 | ID   | Task                                                                    | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 18.1 | Write the README                                                        | 📋 ToDo | P0       | L    | 17.4       |
+| 18.1 | Write the README                                                        | ✅ Done | P0       | L    | 17.4       |
 | 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | 📋 ToDo | P0       | M    | 18.1       |
 | 18.3 | Build the API-surface gate and commit its baseline                      | 📋 ToDo | P0       | M    | 18.2       |
 | 18.4 | Write the dogfood smoke test and set the final size budgets             | 📋 ToDo | P0       | M    | 18.3       |
@@ -64,7 +64,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 
 ### Task 18.1 — Write the README
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 17.4
@@ -79,21 +79,21 @@ from it.
 
 #### Acceptance criteria
 
-- [ ] The README documents: the status, every subpath, every option with its default, the bounds,
+- [x] The README documents: the status, every subpath, every option with its default, the bounds,
       the error codes, the metrics, the security model, the setup guide, the platform line, the
       automatic outage translation and what it does not reach, the warm floor of `pool.min` next to
       the option, the cache and its two markers, the withholding reasons, a controller example
       behind a guard, "What This Library Does NOT Do" (it does not authenticate, does not write,
       does not accept a query) and the planned adapters (AC-65).
-- [ ] The README states the U9 result recorded by task 16.1: how partitioned tables and
+- [x] The README states the U9 result recorded by task 16.1: how partitioned tables and
       materialized views appear in the dataset list on the supported versions (§23.2, L9).
-- [ ] The README states the PgBouncer guidance of §14.8 with the startup-parameter behaviour task
+- [x] The README states the PgBouncer guidance of §14.8 with the startup-parameter behaviour task
       16.6 observed, the supported PostgreSQL range and the behaviour on older servers (§14.3).
-- [ ] The README states, where a user meets them, the readings the code applies:
+- [x] The README states, where a user meets them, the readings the code applies:
       `statementTextMaxLength: 0` returns empty texts marked truncated (roadmap G2), `limit` is
       refused on a section that is not a list (G12), and the units of
       `parsePoolParametersFromUrl` (G19).
-- [ ] `scripts/__tests__/readme.spec.ts` fails when any option name of §4.3, §7.2 and §10.2, any
+- [x] `scripts/__tests__/readme.spec.ts` fails when any option name of §4.3, §7.2 and §10.2, any
       code of §12.2, any metric of §9.2, any remedy code of §17.4 or any member of
       `OPERATION_TEXT_WITHHELD_REASONS` is absent from the README.
 
@@ -737,5 +737,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 18.1 ✅ 2026-12-13 — README rewritten for the release (every option, code, metric, remedy and withholding reason, the PgBouncer and partitioned-table findings, the limitations) with a completeness test
 
 <!-- entries will be added as tasks complete -->
