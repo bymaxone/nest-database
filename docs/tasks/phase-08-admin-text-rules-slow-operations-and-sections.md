@@ -1,6 +1,6 @@
 # Phase 8 — admin-text-rules-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P8
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,7 +52,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 
 | ID  | Task                                                            | Status  | Priority | Size | Depends on |
 | --- | --------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | 📋 ToDo | P0       | M    | 7.6        |
+| 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | ✅ Done | P0       | M    | 7.6        |
 | 8.2 | Implement `listSlowOperations`                                  | 📋 ToDo | P0       | M    | 8.1        |
 | 8.3 | Implement engine section keys and section reads                 | 📋 ToDo | P0       | M    | 8.2        |
 | 8.4 | Complete the `./admin` entry and its type tests                 | 📋 ToDo | P1       | S    | 8.3        |
@@ -63,7 +63,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 
 ### Task 8.1 — Implement the UTF-16 text cap and the sensitive-pattern matcher
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.6
@@ -77,16 +77,16 @@ resolved sensitive patterns.
 
 #### Acceptance criteria
 
-- [ ] `capText` returns the text unchanged when it is at most the cap, and otherwise cuts it at the
+- [x] `capText` returns the text unchanged when it is at most the cap, and otherwise cuts it at the
       cap, one unit earlier when the cut would separate a high surrogate from its low surrogate;
       `isTruncated` is `true` exactly when something was cut (AC-36).
-- [ ] With a cap of `0`, a non-empty text becomes `''` with `isTruncated: true` and an empty text
+- [x] With a cap of `0`, a non-empty text becomes `''` with `isTruncated: true` and an empty text
       stays `''` with `isTruncated: false` (roadmap G2).
-- [ ] `matchesSensitivePattern` is `true` when the lower-cased text contains a lower-cased pattern,
+- [x] `matchesSensitivePattern` is `true` when the lower-cased text contains a lower-cased pattern,
       by `String.prototype.toLowerCase` and `includes`; each built-in pattern matches in lower,
       upper and mixed case; an additional pattern matches; a text one character short of a pattern
       does not (AC-37).
-- [ ] Neither function compiles a regular expression, keeps state or performs I/O; a property-style
+- [x] Neither function compiles a regular expression, keeps state or performs I/O; a property-style
       table covers an empty string, a string of exactly the cap, the cap plus one, and a surrogate
       pair straddling the cap.
 
@@ -636,5 +636,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 8.1 ✅ 2026-12-12 — added capText (UTF-16 cap, surrogate-safe, G2) and matchesSensitivePattern (literal, lower-cased substring)
 
 <!-- entries will be added as tasks complete -->

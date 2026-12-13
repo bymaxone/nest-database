@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 8 / 19 phases done (42%) · **Tasks done**: 38 / 86
+**Overall progress**: 🔄 8 / 19 phases done (42%) · **Tasks done**: 39 / 86
 
 | ID  | Phase file                                                                                                                             | Status    | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- |
@@ -24,7 +24,7 @@ the roadmap (roadmap § "Update protocol").
 | P5  | [phase-05-outage-interceptor.md](./phase-05-outage-interceptor.md)                                                                     | ✅ Done   | 3/3      | M    |
 | P6  | [phase-06-conformance-kit.md](./phase-06-conformance-kit.md)                                                                           | ✅ Done   | 5/5      | L    |
 | P7  | [phase-07-admin-module-and-common-reads.md](./phase-07-admin-module-and-common-reads.md)                                               | ✅ Done   | 6/6      | L    |
-| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | 🔄 Active | 0/4      | M    |
+| P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | 🔄 Active | 1/4      | M    |
 | P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | 📋 ToDo   | 0/3      | M    |
 | P10 | [phase-10-observability.md](./phase-10-observability.md)                                                                               | 📋 ToDo   | 0/5      | M    |
 | P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 📋 ToDo   | 0/4      | L    |
