@@ -16,7 +16,10 @@ import {
   DatabaseService
 } from '@bymax-one/nest-database'
 
-import { BYMAX_DATABASE_ADMIN_OPTIONS } from '../bymax-database-admin.constants'
+import {
+  BYMAX_DATABASE_ADMIN_OPTIONS,
+  MAX_ADMIN_CACHE_ENTRIES
+} from '../bymax-database-admin.constants'
 import {
   resolveConnectionName,
   readCommonParams,
@@ -25,6 +28,7 @@ import {
 } from '../config/validate-read-params'
 import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
+import { readLiveConfig } from './read-live-config'
 
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
 import type { DatasetListParams, SessionsParams, StoreSizeParams } from '../types'
@@ -36,6 +40,8 @@ import type {
 } from '@bymax-one/nest-database'
 import type {
   AdminReadEnvelope,
+  DatabaseAdminBounds,
+  DatabaseAdminConfig,
   DatabaseConnectionSummary,
   DatasetListResult,
   DatasetSortKey,
@@ -47,6 +53,9 @@ const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
 /** The members `getStoreSize` accepts besides the common ones: none. */
 const STORE_SIZE_KEYS: readonly string[] = Object.freeze([])
+
+/** The members `describeConfig` accepts besides the common ones: none. */
+const CONFIG_KEYS: readonly string[] = Object.freeze([])
 
 /** The members `getSessionsByState` accepts besides the common ones: none. */
 const SESSION_KEYS: readonly string[] = Object.freeze([])
@@ -243,6 +252,70 @@ export class DatabaseAdminService {
             ? null
             : groupClientAddresses(raw.byClient, { clientLimit, clientAddressLimit })
       })
+    })
+  }
+
+  /**
+   * Describes the admin configuration of a connection, with what its server answers just now.
+   *
+   * The bounds and the adapter's description are in memory; the slow-operation source, the server
+   * version and the admin access are read live. A live read that fails leaves its member `null` and
+   * never fails the call, so a dashboard can always render the configuration of a server that is
+   * down. The result carries no store name, host or role name.
+   *
+   * @param params - `connection`, `signal` and `shouldBypassCache`; nothing else is accepted.
+   * @returns The configuration, frozen. `isReachable` is `true` when at least one live read
+   *   resolved.
+   * @throws DatabaseException `database.invalid_query` for an unknown member or a value of the wrong
+   *   type; `database.connection_not_found` for an unknown connection; the abort reason of `signal`
+   *   when the caller aborts.
+   */
+  async describeConfig(params?: StoreSizeParams): Promise<DatabaseAdminConfig> {
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, CONFIG_KEYS)
+    const adapter = this.#databaseService.adapter(connection)
+    const description = adapter.describe()
+    const capabilities = adapter.describeCapabilities()
+    const live = await readLiveConfig(this.#runner, {
+      connection,
+      capabilities,
+      signal,
+      shouldBypassCache
+    })
+    return Object.freeze({
+      connection,
+      engine: this.#databaseService.engineOf(connection),
+      bounds: this.#boundsOf(description.adminMaxConnections),
+      adapter: description,
+      capabilities,
+      isReachable: live.isReachable,
+      slowOperationSource: live.slowOperationSource,
+      serverVersion: live.serverVersion,
+      adminAccess: live.adminAccess,
+      readAt: new Date().toISOString(),
+      isCached: false
+    })
+  }
+
+  /**
+   * Builds the bounds the admin service applies.
+   *
+   * @param maxConcurrentReads - The adapter's admin pool size.
+   * @returns The bounds, built member by member.
+   */
+  #boundsOf(maxConcurrentReads: number): DatabaseAdminBounds {
+    const options = this.#options
+    return Object.freeze({
+      defaultLimit: options.defaultLimit,
+      maxLimit: options.maxLimit,
+      readTimeoutMs: options.readTimeoutMs,
+      deadlineGraceMs: options.deadlineGraceMs,
+      statementTextMaxLength: options.statementTextMaxLength,
+      clientLimit: options.clientLimit,
+      clientAddressLimit: options.clientAddressLimit,
+      cacheTtlMs: options.cacheTtlMs,
+      cacheMaxEntries: MAX_ADMIN_CACHE_ENTRIES,
+      sensitivePatternCount: options.sensitivePatterns.length,
+      maxConcurrentReads
     })
   }
 

@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -95,7 +95,7 @@ These complete the specification where it is silent; each is applied by the task
 | 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | ✅ Done | P0       | L    | 7.2        |
 | 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | ✅ Done | P0       | M    | 7.3        |
 | 7.5 | Implement client-address masking and `getSessionsByState`                      | ✅ Done | P0       | M    | 7.4        |
-| 7.6 | Implement `describeConfig`                                                     | 📋 ToDo | P0       | M    | 7.5        |
+| 7.6 | Implement `describeConfig`                                                     | ✅ Done | P0       | M    | 7.5        |
 
 ---
 
@@ -907,7 +907,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.6 — Implement `describeConfig`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.5
@@ -921,31 +921,31 @@ because the server is down, and never carrying the store's name, a host or a rol
 
 #### Acceptance criteria
 
-- [ ] `bounds` carries every member of `DatabaseAdminBounds`: the option values,
+- [x] `bounds` carries every member of `DatabaseAdminBounds`: the option values,
       `cacheMaxEntries: MAX_ADMIN_CACHE_ENTRIES`, `sensitivePatternCount` (built-ins plus distinct
       additional patterns) and `maxConcurrentReads` (`describe().adminMaxConnections`) (AC-29).
-- [ ] `slowOperationSource` comes from `readSlowOperationSource` when
+- [x] `slowOperationSource` comes from `readSlowOperationSource` when
       `commonReads.slow_operations` is `true`, and `adminAccess` from `readAdminAccess` when
       `commonReads.admin_access` is `true`; each is `null` when its read is unsupported, rejected,
       or (for `adminAccess`) not `ok` (AC-29, AC-47).
-- [ ] `serverVersion` comes from `readServerVersion`, called on every engine, and follows the
+- [x] `serverVersion` comes from `readServerVersion`, called on every engine, and follows the
       table of §10.4: a string is copied unchanged and counted `ok`; `null` stays `null` and is
       counted `not_supported`; a rejection leaves it `null`, does not fail the call and is counted
       with the rejection's outcome (AC-29, AC-30).
-- [ ] `isReachable` follows roadmap G13: `true` when at least one live read resolved, `false` when
+- [x] `isReachable` follows roadmap G13: `true` when at least one live read resolved, `false` when
       every live read rejected (AC-29).
-- [ ] An outage, a timeout, `database.admin_busy`, `database.admin_read_failed` or
+- [x] An outage, a timeout, `database.admin_busy`, `database.admin_read_failed` or
       `database.not_ready` on a live read yields a `null` member, and `isReachable: false` with
       `serverVersion: null` when every live read failed, never a rejection; only the caller's own
       abort rejects the call (R7-f) (AC-29, AC-30).
-- [ ] Each live read runs through `AdminReadRunner.run` with `cacheKey: null`, because §10.8
+- [x] Each live read runs through `AdminReadRunner.run` with `cacheKey: null`, because §10.8
       stores the live members of `describeConfig` only together, as one entry (task 9.3), and never
       one by one.
-- [ ] Each live read records one observation (`server_version`, `slow_operation_source`,
+- [x] Each live read records one observation (`server_version`, `slow_operation_source`,
       `admin_access`); `describeConfig` accepts only `connection`, `signal` and
       `shouldBypassCache`, and an unknown connection throws `database.connection_not_found`
       (AC-28).
-- [ ] The result has exactly the members of `DatabaseAdminConfig`; a sentinel store name, host and
+- [x] The result has exactly the members of `DatabaseAdminConfig`; a sentinel store name, host and
       role name planted in the fake adapter appear nowhere in it (AC-48).
 
 #### Files to create / modify
@@ -1087,13 +1087,8 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
-
 - 7.2 ✅ 2026-12-12 — added the five parameter types of the table of section 10.3 and re-exported the six shared result shapes, with a type test that refuses an unknown member
-
 - 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
-
 - 7.4 ✅ 2026-12-12 — added DatabaseAdminService with the connection list, the capabilities and pool figures, getStoreSize and listDatasets, registered in the admin module
-
 - 7.5 ✅ 2026-12-12 — added the client address masking and grouping and getSessionsByState, which returns masked groups and never a raw address
-
-<!-- entries will be added as tasks complete -->
+- 7.6 ✅ 2026-12-12 — added describeConfig: the bounds, the adapter description and the live members read through the pipeline, never rejecting because the server is down
