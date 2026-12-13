@@ -59,10 +59,13 @@ function entryOptions(directory: string, external: (string | RegExp)[]): Options
   }
 }
 
+/** The options of the `admin` entry, which the bundle test builds into a temporary directory. */
+export const ADMIN_ENTRY_OPTIONS: Options = entryOptions('admin', NON_CORE_EXTERNALS)
+
 export default defineConfig([
   entryOptions('server', PEER_EXTERNALS),
   entryOptions('shared', PEER_EXTERNALS),
-  entryOptions('admin', NON_CORE_EXTERNALS),
+  ADMIN_ENTRY_OPTIONS,
   entryOptions('observability', NON_CORE_EXTERNALS),
   entryOptions('postgres', NON_CORE_EXTERNALS),
   entryOptions('testing', NON_CORE_EXTERNALS)

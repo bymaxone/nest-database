@@ -15,7 +15,8 @@ const EXPECTED_EXPORTS: readonly string[] = [
   'BymaxDatabaseAdminModule',
   'DatabaseAdminService',
   'MAX_ADDITIONAL_SENSITIVE_PATTERNS',
-  'MAX_ADMIN_CACHE_ENTRIES'
+  'MAX_ADMIN_CACHE_ENTRIES',
+  'engineSectionKey'
 ]
 
 describe('@bymax-one/nest-database/admin entry', () => {

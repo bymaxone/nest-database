@@ -1,6 +1,6 @@
 # Phase 8 — admin-text-rules-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P8
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ adapter's and arrives in P13; the service never restores a text an adapter withh
 | 8.1 | Implement the UTF-16 text cap and the sensitive-pattern matcher | ✅ Done | P0       | M    | 7.6        |
 | 8.2 | Implement `listSlowOperations`                                  | ✅ Done | P0       | M    | 8.1        |
 | 8.3 | Implement engine section keys and section reads                 | ✅ Done | P0       | M    | 8.2        |
-| 8.4 | Complete the `./admin` entry and its type tests                 | 📋 ToDo | P1       | S    | 8.3        |
+| 8.4 | Complete the `./admin` entry and its type tests                 | ✅ Done | P1       | S    | 8.3        |
 
 ---
 
@@ -486,7 +486,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 8.4 — Complete the `./admin` entry and its type tests
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 8.3
@@ -500,21 +500,21 @@ classes and tokens instead of carrying its own copy.
 
 #### Acceptance criteria
 
-- [ ] `src/admin/index.ts` exports exactly the Admin block of §3.3 (runtime: `BymaxDatabaseAdminModule`,
+- [x] `src/admin/index.ts` exports exactly the Admin block of §3.3 (runtime: `BymaxDatabaseAdminModule`,
       `DatabaseAdminService`, `BUILT_IN_SENSITIVE_PATTERNS`, `BYMAX_DATABASE_ADMIN_OPTIONS`,
       `MAX_ADDITIONAL_SENSITIVE_PATTERNS`, `MAX_ADMIN_CACHE_ENTRIES`, `engineSectionKey`; the rest
       as types) and every export carries JSDoc (AC-05).
-- [ ] `src/admin/index.spec.ts` asserts the sorted runtime export list equals those seven names.
-- [ ] Type tests prove: `getEngineSection(engineSectionKey<Foo>('x'))` is
+- [x] `src/admin/index.spec.ts` asserts the sorted runtime export list equals those seven names.
+- [x] Type tests prove: `getEngineSection(engineSectionKey<Foo>('x'))` is
       `Promise<AdminReadEnvelope<Foo>>`; each read method's return type is the one §10.3 lists;
       `resolveEngineSection` returns `EngineSectionKey<unknown>`; each of the six result shapes
       exported by `./admin` is the type `./shared` exports under the same name (roadmap G24).
-- [ ] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
+- [x] `scripts/__tests__/admin-bundle-externals.spec.ts` builds the `admin` entry with tsup's
       programmatic `build()` into a temporary directory, so it does not depend on a previous
       `pnpm build`, and asserts that the ESM output imports
       `@bymax-one/nest-database` by specifier and contains no definition of `DatabaseService` or
       `DatabaseException`; the temporary directory is removed afterwards.
-- [ ] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
+- [x] `pnpm mutation` reports 100% on `src/admin/**` before the phase's pull request.
 
 #### Files to create / modify
 
@@ -642,5 +642,7 @@ Completion Protocol (after the agent reports done):
 - 8.2 ✅ 2026-12-12 — added listSlowOperations: validation, text cap again, sensitive-pattern withholding, member-by-member rows and result
 
 - 8.3 ✅ 2026-12-12 — added engineSectionKey, resolveEngineSection and getEngineSection (declared-list matching, G12 limit rule)
+
+- 8.4 ✅ 2026-12-12 — published the ./admin entry with the section 3.3 exports, its export-surface and type tests, and the bundle-externals test
 
 <!-- entries will be added as tasks complete -->
