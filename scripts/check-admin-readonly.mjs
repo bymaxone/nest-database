@@ -8,8 +8,8 @@
  *   `COMMIT` or `ROLLBACK`, in any case (a `WITH` statement is checked whole by the rules below, so
  *   a data-modifying common table expression fails);
  * - contains, outside its single-quoted literals, a word of the denylist of writing keywords (which
- *   includes `INTO`, so `SELECT ... INTO` fails) or a function of the denylist of signalling
- *   functions;
+ *   includes `INTO`, so `SELECT ... INTO` fails), a function of the denylist of functions that act
+ *   beyond the read, or a locking clause such as `FOR SHARE`;
  * - calls `set_config` with a third argument other than `true`;
  * - holds a single-quoted literal that is not in the closed list `ALLOWED_LITERALS`;
  * - hides text from these checks: a comment, a dollar-quoted string, a prefixed string literal
@@ -80,14 +80,51 @@ const DENIED_WORDS = Object.freeze([
   'do'
 ])
 
-/** The functions that reset statistics, cancel or terminate a session or reload the server. */
+/**
+ * The functions that act beyond the read: reset statistics, signal a session or the server,
+ * take a lock a pooled connection would keep, write a sequence, a large object or a file, notify
+ * listeners, control backups, the write-ahead log or replication, or run text elsewhere. Each is
+ * matched as a prefix, so every variant of a family fails; the list only grows.
+ */
 const DENIED_FUNCTIONS = Object.freeze([
   'pg_stat_statements_reset',
   'pg_stat_reset',
   'pg_cancel_backend',
   'pg_terminate_backend',
-  'pg_reload_conf'
+  'pg_reload_conf',
+  'pg_rotate_logfile',
+  'pg_log_backend_memory_contexts',
+  'pg_advisory_',
+  'pg_try_advisory_',
+  'nextval',
+  'setval',
+  'pg_notify',
+  'lo_creat',
+  'lo_unlink',
+  'lo_import',
+  'lo_export',
+  'lo_put',
+  'lo_from_bytea',
+  'lo_truncate',
+  'lowrite',
+  'pg_file_',
+  'pg_backup_',
+  'pg_switch_wal',
+  'pg_create_',
+  'pg_promote',
+  'pg_wal_replay_',
+  'pg_log_standby_snapshot',
+  'pg_drop_replication_slot',
+  'pg_copy_',
+  'pg_replication_slot_advance',
+  'pg_logical_slot_get_',
+  'pg_replication_origin_',
+  'pg_import_system_collations',
+  'dblink'
 ])
+
+/** A locking clause, which takes row locks a read never needs (`FOR UPDATE` fails as a word). */
+const ROW_LOCK = /\bfor\s+(?:no\s+key\s+update|key\s+share|share)\b/i
 
 /** What a statement may begin with. */
 const ALLOWED_START =
@@ -267,6 +304,9 @@ export function checkStatement(text, allowedLiterals = ALLOWED_LITERALS) {
   }
   for (const name of deniedNames(code)) {
     broken.push({ rule: 'denylist', detail: name })
+  }
+  if (ROW_LOCK.test(code)) {
+    broken.push({ rule: 'row-lock', detail: '' })
   }
   // A quoted name may be a column called "delete", but never a denied function or `set_config`.
   for (const name of identifiers.map((identifier) => identifier.toLowerCase())) {

@@ -214,7 +214,10 @@ describe('check-admin-readonly checkStatement', () => {
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
 
-  /** Each denylisted function fails, and so does a longer name that starts with one. */
+  /**
+   * Each family of functions that act beyond the read fails, and so does a longer name that starts
+   * with a denied one.
+   */
   it.each([
     'pg_stat_statements_reset()',
     'pg_stat_reset()',
@@ -222,7 +225,40 @@ describe('check-admin-readonly checkStatement', () => {
     'pg_terminate_backend(1)',
     'pg_reload_conf()',
     'pg_stat_reset_shared(1)',
-    'PG_TERMINATE_BACKEND(1)'
+    'PG_TERMINATE_BACKEND(1)',
+    'pg_rotate_logfile()',
+    'pg_log_backend_memory_contexts(1)',
+    'pg_advisory_lock(1)',
+    'pg_advisory_xact_lock_shared(1)',
+    'pg_advisory_unlock_all()',
+    'pg_try_advisory_lock(1)',
+    'nextval(1)',
+    'setval(1, 2)',
+    'pg_notify(1, 2)',
+    'lo_create(0)',
+    'lo_creat(1)',
+    'lo_unlink(1)',
+    'lo_import(1)',
+    'lo_export(1, 2)',
+    'lo_put(1, 2, 3)',
+    'lo_from_bytea(0, 1)',
+    'lo_truncate(1, 2)',
+    'lowrite(1, 2)',
+    'pg_file_write(1, 2, true)',
+    'pg_backup_start(1)',
+    'pg_switch_wal()',
+    'pg_create_restore_point(1)',
+    'pg_create_logical_replication_slot(1, 2)',
+    'pg_promote()',
+    'pg_wal_replay_pause()',
+    'pg_log_standby_snapshot()',
+    'pg_drop_replication_slot(1)',
+    'pg_copy_physical_replication_slot(1, 2)',
+    'pg_replication_slot_advance(1, 2)',
+    'pg_logical_slot_get_changes(1, 2, 3)',
+    'pg_replication_origin_create(1)',
+    'pg_import_system_collations(1)',
+    'dblink_exec(1, 2)'
   ])('refuses the function %s', (call) => {
     // Arrange / Act
     const broken = checkStatement(`SELECT ${call}`)
@@ -476,5 +512,28 @@ describe('check-admin-readonly command', () => {
     expect(error).toHaveBeenCalledWith(
       'src/postgres/sql/statements.ts:44: UNTERMINATED: unterminated-literal'
     )
+  })
+})
+
+/** A locking clause takes row locks, which no read needs. */
+describe('check-admin-readonly locking clauses', () => {
+  it.each(['FOR SHARE', 'for key share', 'FOR NO KEY UPDATE', 'FOR\n  SHARE OF t'])(
+    'refuses %s',
+    (clause) => {
+      // Arrange / Act
+      const broken = checkStatement(`SELECT a FROM t ${clause}`)
+
+      // Assert
+      expect(broken.map((entry) => entry.rule)).toContain('row-lock')
+    }
+  )
+
+  /** A word that only contains `share` is no locking clause. */
+  it('accepts a column named after a share', () => {
+    // Arrange / Act
+    const broken = checkStatement('SELECT shared_blks_hit, share_count FROM t')
+
+    // Assert
+    expect(broken).toEqual([])
   })
 })
