@@ -26,36 +26,36 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 9 / 19 phases done (47%)
+**Overall progress**: 🔄 10 / 19 phases done (53%)
 **Tasks done**: 45 / 86
-**Active phase**: P9 — admin-result-cache
+**Active phase**: P10 — observability
 **Blocked**: —
 
 ---
 
 ## Phase dashboard
 
-| ID  | Phase                                                                                                       | Status    | Progress | Size | Last updated |
-| --- | ----------------------------------------------------------------------------------------------------------- | --------- | -------- | ---- | ------------ |
-| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done   | 6/6      | L    | 2026-12-12   |
-| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done   | 4/4      | S    | 2026-12-12   |
-| P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done   | 6/6      | L    | 2026-12-12   |
-| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done   | 4/4      | M    | 2026-12-12   |
-| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done   | 4/4      | L    | 2026-12-12   |
-| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done   | 3/3      | M    | 2026-12-12   |
-| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done   | 5/5      | L    | 2026-12-12   |
-| P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done   | 6/6      | L    | 2026-12-12   |
-| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done   | 4/4      | M    | 2026-12-12   |
-| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | 👀 Review | 3/3      | M    | 2026-12-12   |
-| P10 | observability — readiness indicator, pool metrics, log event codes                                          | 📋 ToDo   | 0/5      | M    | —            |
-| P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | 📋 ToDo   | 0/4      | L    | —            |
-| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 📋 ToDo   | 0/4      | L    | —            |
-| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | 📋 ToDo   | 0/4      | L    | —            |
-| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | 📋 ToDo   | 0/4      | M    | —            |
-| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | 📋 ToDo   | 0/5      | L    | —            |
-| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 📋 ToDo   | 0/6      | L    | —            |
-| P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | 📋 ToDo   | 0/4      | M    | —            |
-| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 📋 ToDo   | 0/5      | M    | —            |
+| ID  | Phase                                                                                                       | Status         | Progress | Size | Last updated |
+| --- | ----------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- | ------------ |
+| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done        | 6/6      | L    | 2026-12-12   |
+| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done        | 4/4      | S    | 2026-12-12   |
+| P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done        | 6/6      | L    | 2026-12-12   |
+| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done        | 4/4      | M    | 2026-12-12   |
+| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done        | 4/4      | L    | 2026-12-12   |
+| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done        | 3/3      | M    | 2026-12-12   |
+| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done        | 5/5      | L    | 2026-12-12   |
+| P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done        | 6/6      | L    | 2026-12-12   |
+| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done        | 4/4      | M    | 2026-12-12   |
+| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | ✅ Done        | 3/3      | M    | 2026-12-13   |
+| P10 | observability — readiness indicator, pool metrics, log event codes                                          | 🔄 In Progress | 0/5      | M    | 2026-12-13   |
+| P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | 📋 ToDo        | 0/4      | L    | —            |
+| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | 📋 ToDo        | 0/4      | L    | —            |
+| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | 📋 ToDo        | 0/4      | L    | —            |
+| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | 📋 ToDo        | 0/4      | M    | —            |
+| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | 📋 ToDo        | 0/5      | L    | —            |
+| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 📋 ToDo        | 0/6      | L    | —            |
+| P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | 📋 ToDo        | 0/4      | M    | —            |
+| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 📋 ToDo        | 0/5      | M    | —            |
 
 ---
 
