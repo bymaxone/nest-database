@@ -1,6 +1,6 @@
 # Phase 14 — postgres-adapter-and-providers
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P14
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -48,7 +48,7 @@ adapter inside `BymaxDatabaseModule` on the double. No real server is used befor
 | ---- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---------- |
 | 14.1 | Implement `postgresAdapter`: lifecycle, handle, ping, describe, close          | ✅ Done | P0       | L    | 13.4, 4.4  |
 | 14.2 | Declare the capabilities and assemble the reader                               | ✅ Done | P0       | S    | 14.1       |
-| 14.3 | Implement the pool providers                                                   | 📋 ToDo | P0       | M    | 14.2       |
+| 14.3 | Implement the pool providers                                                   | ✅ Done | P0       | M    | 14.2       |
 | 14.4 | Complete the `./postgres` entry and integrate it with the module on the double | 📋 ToDo | P0       | S    | 14.3       |
 
 ---
@@ -368,7 +368,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 14.3 — Implement the pool providers
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 14.2
@@ -382,17 +382,17 @@ re-export the `Pool` and `PoolClient` types of `pg`.
 
 #### Acceptance criteria
 
-- [ ] `getPostgresPoolToken(name?)` returns one `Symbol` per name (default `'default'`), the same
+- [x] `getPostgresPoolToken(name?)` returns one `Symbol` per name (default `'default'`), the same
       symbol on every call, never a string and never a `Symbol.for` registry entry.
-- [ ] `providePostgresPool(name?)` is a `FactoryProvider<Pool>` with `provide` equal to that token
+- [x] `providePostgresPool(name?)` is a `FactoryProvider<Pool>` with `provide` equal to that token
       and `inject: [DatabaseService]` by explicit token; it resolves `DatabaseService.handle(name)`
       and returns the adapter's own pool object (AC-19).
-- [ ] Against a connection whose engine is not `postgres` the provider fails the boot with
+- [x] Against a connection whose engine is not `postgres` the provider fails the boot with
       `database.invalid_options`; against an unknown name it fails with
       `database.connection_not_found`; neither error carries a host, a URL or a credential.
-- [ ] `InjectPostgresPool(name?)` equals `Inject(getPostgresPoolToken(name))` and injects the same
+- [x] `InjectPostgresPool(name?)` equals `Inject(getPostgresPoolToken(name))` and injects the same
       object in a Nest test module.
-- [ ] `Pool` and `PoolClient` are re-exported as types from `pg` only (no runtime import).
+- [x] `Pool` and `PoolClient` are re-exported as types from `pg` only (no runtime import).
 
 #### Files to create / modify
 
@@ -608,5 +608,7 @@ Completion Protocol (after the agent reports done):
 - 14.1 ✅ 2026-12-13 — postgresAdapter: lazy driver load, two instrumented pools, handle, ping of SELECT 1 with an adapter-owned timeout, describe without secrets and an idempotent close that destroys what is held at the deadline; the pool double now waits for held clients at end
 
 - 14.2 ✅ 2026-12-13 — the frozen capabilities of section 7.7 and the reader that delegates each member to its read on the admin pool and dispatches the four sections
+
+- 14.3 ✅ 2026-12-13 — getPostgresPoolToken, providePostgresPool and InjectPostgresPool resolve the adapter's own pool through DatabaseService and refuse a connection of another engine
 
 <!-- entries will be added as tasks complete -->
