@@ -362,6 +362,102 @@ describe('scanSources: no free-form parameter', () => {
     ])
   })
 
+  it.each([
+    ['Readonly<P>', 'run(params).where'],
+    ['Partial<P>', 'run(params).where'],
+    ['Pick<P, "where">', 'run(params).where'],
+    ["Record<'where', string>", 'run(params).where'],
+    ['Map<string, P>', 'run(params).where'],
+    ['Promise<P>', 'run(params).where']
+  ])('reports a name a generic or utility type carries: %s', (type, path) => {
+    // Arrange
+    const source = [
+      '/** The P. */',
+      'export interface P {',
+      '  /** The filter. */',
+      '  where: string',
+      '}',
+      '',
+      '/** Runs. */',
+      `export function run(params: ${type}): void {`,
+      '  void params',
+      '}'
+    ].join('\n')
+
+    // Act
+    const violations = scan(source, ['P', 'run'])
+
+    // Assert
+    expect(lines(violations)).toStrictEqual([`${path}: ${rule}`])
+  })
+
+  it('reports a static method and a property holding a function, on a class', () => {
+    // Arrange
+    const source = [
+      '/** The S. */',
+      'export class S {',
+      '  /** Runs. */',
+      '  static run(sql: string): void {',
+      '    void sql',
+      '  }',
+      '',
+      '  /** Filters. */',
+      '  readonly apply = (filter: string): void => {',
+      '    void filter',
+      '  }',
+      '',
+      '  /** Hidden. */',
+      '  static #hidden(sql: string): void {',
+      '    void sql',
+      '  }',
+      '',
+      '  /** Kept. */',
+      '  private static kept(sql: string): void {',
+      '    S.#hidden(sql)',
+      '  }',
+      '}'
+    ].join('\n')
+
+    // Act
+    const violations = scan(source, ['S'])
+
+    // Assert
+    expect(lines(violations)).toStrictEqual([`S.apply(filter): ${rule}`, `S.run(sql): ${rule}`])
+  })
+
+  it('reports a method and a property holding a function, on an exported object', () => {
+    // Arrange
+    const source = [
+      '/** The o. */',
+      'export const o = {',
+      '  /** Runs. */',
+      '  run(sql: string): void {',
+      '    void sql',
+      '  },',
+      '  /** Filters. */',
+      '  apply: (filter: string): void => {',
+      '    void filter',
+      '  },',
+      '  /** The size. */',
+      '  size: 1',
+      '}'
+    ].join('\n')
+
+    // Act
+    const violations = scan(source, ['o'])
+
+    // Assert
+    expect(lines(violations)).toStrictEqual([`o.run(sql): ${rule}`, `o.apply(filter): ${rule}`])
+  })
+
+  it('asks nothing of the members a value inherits from a built-in', () => {
+    // Arrange: a string's `link(url)` is the language's, not the package's.
+    const source = "/** The name. */\nexport const NAME = 'name'\n"
+
+    // Act / Assert
+    expect(scan(source, ['NAME'])).toStrictEqual([])
+  })
+
   it('ends on a type that refers to itself', () => {
     // Arrange
     const source = [

@@ -18,6 +18,9 @@
  * 3. requires that run to fail at the test, and not at loading the suite;
  * 4. removes the copy, whatever happened.
  *
+ * A first `SIGINT` or `SIGTERM` stops the gate once the entry in progress is done, so that entry
+ * still removes its copy, and the run fails; a second one ends the process at once.
+ *
  * The working tree is never written. A test that survives the removal of its mitigation is too
  * weak, and the fix is a stronger test, never a different patch.
  *
@@ -288,23 +291,69 @@ export function proveEntry(entry, root, deps = { run: runJest, copy: copyReposit
 }
 
 /**
- * Proves every entry of a matrix.
+ * Checks the ids a partial run asks for.
+ *
+ * @param {readonly object[]} entries - The matrix.
+ * @param {readonly string[] | undefined} only - The ids asked for; `undefined` asks for all.
+ * @returns {string[]} One sentence per problem: a selection that names no threat, and the ids the
+ *   matrix does not hold. A partial run that proves nothing must not read as a success.
+ */
+export function selectionProblems(entries, only) {
+  if (only === undefined) {
+    return []
+  }
+  const ids = only.filter((id) => id !== '')
+  const known = new Set(entries.map(({ id }) => id))
+  const unknown = ids.filter((id) => !known.has(id))
+  return [
+    ...(ids.length === 0 ? ['--only names no threat'] : []),
+    ...(unknown.length === 0 ? [] : [`--only names unknown threat(s): ${unknown.join(', ')}`])
+  ]
+}
+
+/** Lets a pending signal handler run between two entries. */
+function nextTurn() {
+  return new Promise((resolveTurn) => {
+    setImmediate(resolveTurn)
+  })
+}
+
+/**
+ * Proves every entry of a matrix, one at a time.
  *
  * @param {readonly object[]} entries - The matrix.
  * @param {string} root - The repository root.
- * @param {{ only?: readonly string[], prove?: typeof proveEntry }} [options] - A subset of ids,
- *   and the function that proves one entry.
- * @returns {{ id: string, isProven: boolean, detail: string }[]} One verdict per entry; a
- *   malformed matrix yields one verdict that names every problem.
+ * @param {{ only?: readonly string[], prove?: typeof proveEntry, shouldStop?: () => boolean,
+ *   yieldTurn?: () => Promise<void> }} [options] - A subset of ids, the function that proves one
+ *   entry, whether a signal asked the run to stop, and the pause before each entry in which a
+ *   signal handler can run.
+ * @returns {Promise<{ id: string, isProven: boolean, detail: string }[]>} One verdict per entry; a
+ *   malformed matrix or selection yields one verdict that names every problem, and a stop yields a
+ *   failing verdict in place of the entries not proven.
  */
-export function proveMatrix(entries, root, { only, prove = proveEntry } = {}) {
+export async function proveMatrix(
+  entries,
+  root,
+  { only, prove = proveEntry, shouldStop = () => false, yieldTurn = nextTurn } = {}
+) {
   const problems = validateMatrix(entries)
   if (problems.length > 0) {
     return [{ id: 'matrix', isProven: false, detail: problems.join('; ') }]
   }
-  return entries
-    .filter(({ id }) => only === undefined || only.includes(id))
-    .map((entry) => prove(entry, root))
+  const selection = selectionProblems(entries, only)
+  if (selection.length > 0) {
+    return [{ id: 'only', isProven: false, detail: selection.join('; ') }]
+  }
+  const verdicts = []
+  for (const entry of entries.filter(({ id }) => only === undefined || only.includes(id))) {
+    await yieldTurn()
+    if (shouldStop()) {
+      verdicts.push({ id: 'stop', isProven: false, detail: `interrupted before ${entry.id}` })
+      break
+    }
+    verdicts.push(prove(entry, root))
+  }
+  return verdicts
 }
 
 /**
@@ -323,11 +372,12 @@ export async function loadMatrix(root) {
  *
  * @param {string} rootDir - The repository root.
  * @param {readonly string[]} [only] - Prove only these ids.
+ * @param {() => boolean} [shouldStop] - Whether a signal asked the run to stop.
  * @returns {Promise<number>} 0 when every entry is proven, 1 otherwise.
  */
-export async function run(rootDir, only) {
+export async function run(rootDir, only, shouldStop = () => false) {
   const root = resolve(rootDir)
-  const verdicts = proveMatrix(await loadMatrix(root), root, { only })
+  const verdicts = await proveMatrix(await loadMatrix(root), root, { only, shouldStop })
   for (const { id, isProven, detail } of verdicts) {
     console.log(`${id.padEnd(4)} ${isProven ? 'ok  ' : 'FAIL'} ${detail}`)
   }
@@ -343,7 +393,13 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const onlyIndex = args.indexOf('--only')
   const only = onlyIndex === -1 ? undefined : (args[onlyIndex + 1] ?? '').split(',')
   const positional = args.filter((arg, index) => !arg.startsWith('--') && index !== onlyIndex + 1)
-  run(positional[0] ?? '.', only).then(
+  let isInterrupted = false
+  const interrupt = () => {
+    isInterrupted = true
+  }
+  process.once('SIGINT', interrupt)
+  process.once('SIGTERM', interrupt)
+  run(positional[0] ?? '.', only, () => isInterrupted).then(
     (code) => {
       process.exitCode = code
     },

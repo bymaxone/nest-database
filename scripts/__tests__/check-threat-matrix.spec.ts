@@ -312,9 +312,19 @@ describe('proveEntry', () => {
 })
 
 describe('proveMatrix', () => {
-  it('answers a malformed matrix with one verdict that names every problem', () => {
+  /** Proves an entry without running anything. */
+  const prove = (entry: { id: string }): { id: string; isProven: boolean; detail: string } => ({
+    id: entry.id,
+    isProven: true,
+    detail: 'x'
+  })
+
+  /** Takes no turn of the event loop. */
+  const yieldTurn = (): Promise<void> => Promise.resolve()
+
+  it('answers a malformed matrix with one verdict that names every problem', async () => {
     // Act
-    const verdicts = proveMatrix(MATRIX.slice(0, 18), '/repo')
+    const verdicts = await proveMatrix(MATRIX.slice(0, 18), '/repo')
 
     // Assert
     expect(verdicts).toStrictEqual([
@@ -326,21 +336,75 @@ describe('proveMatrix', () => {
     ])
   })
 
-  it('proves every entry, or only the ids asked for', () => {
-    // Arrange
-    const prove = (entry: { id: string }): { id: string; isProven: boolean; detail: string } => ({
-      id: entry.id,
-      isProven: true,
-      detail: 'x'
-    })
-
+  it('proves every entry, or only the ids asked for', async () => {
     // Act
-    const all = proveMatrix(MATRIX, '/repo', { prove })
-    const some = proveMatrix(MATRIX, '/repo', { only: ['T3', 'T7'], prove })
+    const all = await proveMatrix(MATRIX, '/repo', { prove, yieldTurn })
+    const some = await proveMatrix(MATRIX, '/repo', { only: ['T3', 'T7'], prove, yieldTurn })
 
     // Assert
     expect(all).toHaveLength(19)
     expect(some.map(({ id }) => id)).toStrictEqual(['T3', 'T7'])
+  })
+
+  it.each([
+    [['T20'], '--only names unknown threat(s): T20'],
+    [['T3', 'T20', 'X'], '--only names unknown threat(s): T20, X'],
+    [[''], '--only names no threat'],
+    [[], '--only names no threat']
+  ])('fails a selection that proves nothing it names: %j', async (only, detail) => {
+    // Arrange
+    let proven = 0
+    const counting = (entry: { id: string }): { id: string; isProven: boolean; detail: string } => {
+      proven += 1
+      return prove(entry)
+    }
+
+    // Act
+    const verdicts = await proveMatrix(MATRIX, '/repo', { only, prove: counting, yieldTurn })
+
+    // Assert
+    expect(verdicts).toStrictEqual([{ id: 'only', isProven: false, detail }])
+    expect(proven).toBe(0)
+  })
+
+  it('stops before the next entry once a signal asked it to, with a failing verdict', async () => {
+    // Arrange
+    let calls = 0
+    const shouldStop = (): boolean => calls >= 2
+    const counting = (entry: { id: string }): { id: string; isProven: boolean; detail: string } => {
+      calls += 1
+      return prove(entry)
+    }
+
+    // Act
+    const verdicts = await proveMatrix(MATRIX, '/repo', {
+      prove: counting,
+      shouldStop,
+      yieldTurn
+    })
+
+    // Assert
+    expect(verdicts).toStrictEqual([
+      { id: 'T1', isProven: true, detail: 'x' },
+      { id: 'T2', isProven: true, detail: 'x' },
+      { id: 'stop', isProven: false, detail: 'interrupted before T3' }
+    ])
+  })
+
+  it('lets a pending callback run before each entry by default', async () => {
+    // Arrange: a callback queued before the run sets the stop flag on the next turn.
+    let isStopped = false
+    setImmediate(() => {
+      isStopped = true
+    })
+
+    // Act
+    const verdicts = await proveMatrix(MATRIX, '/repo', { prove, shouldStop: () => isStopped })
+
+    // Assert
+    expect(verdicts).toStrictEqual([
+      { id: 'stop', isProven: false, detail: 'interrupted before T1' }
+    ])
   })
 })
 

@@ -490,6 +490,18 @@ export function checkDocumentation(program, subpath, exported, rootDir) {
 }
 
 /**
+ * Tells whether a declaration is written in the repository, not in a dependency or the library.
+ *
+ * @param {ts.Declaration} declaration - The declaration.
+ * @param {string} rootDir - The repository root.
+ * @returns {boolean} `true` for a file under the root and outside `node_modules`.
+ */
+function isDeclaredIn(declaration, rootDir) {
+  const file = declaration.getSourceFile().fileName
+  return file.startsWith(`${resolve(rootDir)}/`) && !file.includes('/node_modules/')
+}
+
+/**
  * Collects the names a parameter type carries, at every depth, that are forbidden.
  *
  * @param {ts.TypeChecker} checker - The type checker.
@@ -507,13 +519,22 @@ function forbiddenIn(checker, type, path, seen, depth, rootDir) {
   if (type.isUnionOrIntersection()) {
     return type.types.flatMap((part) => forbiddenIn(checker, part, path, seen, depth + 1, rootDir))
   }
-  const own = (type.getSymbol()?.declarations ?? []).some((declaration) => {
-    const file = declaration.getSourceFile().fileName
-    return file.startsWith(`${resolve(rootDir)}/`) && !file.includes('/node_modules/')
-  })
-  const elements =
-    checker.isArrayType(type) || checker.isTupleType(type) ? checker.getTypeArguments(type) : []
-  const properties = own ? type.getProperties() : []
+  const own = (type.getSymbol()?.declarations ?? []).some((declaration) =>
+    isDeclaredIn(declaration, rootDir)
+  )
+  const isReference =
+    (type.flags & ts.TypeFlags.Object) !== 0 && (type.objectFlags & ts.ObjectFlags.Reference) !== 0
+  // The arguments of a generic: an array's element, `Promise<T>`, `Map<K, V>`, and the type a
+  // utility alias such as `Readonly<T>`, `Partial<T>` or `Pick<T, K>` was written over.
+  const elements = [
+    ...(isReference ? checker.getTypeArguments(type) : []),
+    ...(type.aliasTypeArguments ?? [])
+  ]
+  // A mapped type over literal keys (`Record<'where', string>`) declares its members nowhere: their
+  // names are still checked, and their types expanded like those of a type of the repository.
+  const properties = type
+    .getProperties()
+    .filter((property) => own || (property.declarations ?? []).length === 0)
   const next = new Set(seen).add(type)
   return [
     ...elements.flatMap((element) => forbiddenIn(checker, element, path, next, depth + 1, rootDir)),
@@ -539,34 +560,70 @@ function forbiddenIn(checker, type, path, seen, depth, rootDir) {
 }
 
 /**
- * Lists the callable symbols of an export: the function itself, or the public methods of a class.
+ * Lists the callable symbols of an export: the function itself and the functions of an object of
+ * the repository, or the public instance and static members of a class that can be called.
  *
  * @param {ts.TypeChecker} checker - The type checker.
  * @param {string} name - The exported name.
  * @param {ts.Symbol} symbol - The symbol that declares it.
+ * @param {string} rootDir - The repository root: a member declared outside it is not the surface.
  * @returns {{ label: string, signatures: readonly ts.Signature[] }[]} The callables.
  */
-function callablesOf(checker, name, symbol) {
+function callablesOf(checker, name, symbol, rootDir) {
   const declaration = symbol.valueDeclaration
   if (declaration === undefined) {
     return []
   }
   const type = checker.getTypeOfSymbolAtLocation(symbol, declaration)
-  const own = [{ label: name, signatures: type.getCallSignatures() }]
   if (!ts.isClassDeclaration(declaration)) {
-    return own
+    // A function, or an object of the repository whose members are functions: a method, or a
+    // property holding one. The members a value inherits from a built-in, such as a string's, are
+    // not the package's surface.
+    return [
+      { label: name, signatures: type.getCallSignatures() },
+      ...callableMembersOf(checker, name, type.getProperties(), (member) =>
+        isDeclaredIn(member, rootDir)
+      )
+    ]
   }
-  const instance = checker.getDeclaredTypeOfSymbol(symbol)
-  const methods = instance.getProperties().filter((property) => {
-    const member = property.valueDeclaration
-    return member !== undefined && ts.isMethodDeclaration(member) && isPublicMember(member)
+  // A class: its public instance members and its static ones, a method or a property holding a
+  // function alike. The constructor's own signatures are construction, not a call.
+  const isPublic = (member) => ts.isClassElement(member) && isPublicMember(member)
+  return [
+    ...callableMembersOf(
+      checker,
+      name,
+      checker.getDeclaredTypeOfSymbol(symbol).getProperties(),
+      isPublic
+    ),
+    ...callableMembersOf(
+      checker,
+      name,
+      type.getProperties().filter((property) => property.name !== 'prototype'),
+      isPublic
+    )
+  ]
+}
+
+/**
+ * Lists the members of a value that can be called, with their signatures.
+ *
+ * @param {ts.TypeChecker} checker - The type checker.
+ * @param {string} name - The exported name, the prefix of each label.
+ * @param {readonly ts.Symbol[]} members - The members to look at.
+ * @param {(member: ts.Declaration) => boolean} isIncluded - Whether a member's declaration belongs
+ *   to the surface.
+ * @returns {{ label: string, signatures: readonly ts.Signature[] }[]} One item per callable member.
+ */
+function callableMembersOf(checker, name, members, isIncluded) {
+  return members.flatMap((member) => {
+    const declaration = member.valueDeclaration
+    if (declaration === undefined || !isIncluded(declaration)) {
+      return []
+    }
+    const signatures = checker.getTypeOfSymbolAtLocation(member, declaration).getCallSignatures()
+    return signatures.length === 0 ? [] : [{ label: `${name}.${member.name}`, signatures }]
   })
-  return methods.map((method) => ({
-    label: `${name}.${method.name}`,
-    signatures: checker
-      .getTypeOfSymbolAtLocation(method, method.valueDeclaration)
-      .getCallSignatures()
-  }))
 }
 
 /**
@@ -590,7 +647,7 @@ export function checkFreeFormParameters(
   return exported
     .filter(({ name }) => !allowlist.includes(name))
     .flatMap(({ name, symbol }) =>
-      callablesOf(checker, name, symbol).flatMap(({ label, signatures }) =>
+      callablesOf(checker, name, symbol, rootDir).flatMap(({ label, signatures }) =>
         signatures.flatMap((signature) =>
           signature.getParameters().flatMap((parameter) => {
             const declaration = parameter.valueDeclaration
