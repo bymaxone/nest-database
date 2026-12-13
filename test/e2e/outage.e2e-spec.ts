@@ -462,7 +462,7 @@ describe('every outage reason against PostgreSQL 19', () => {
     it(
       '42501: a role without the privilege to read a table',
       async () => {
-        const password = 'unprivileged-role-secret'
+        const password = randomBytes(18).toString('hex')
         await runSetup(server(), `CREATE ROLE unprivileged LOGIN PASSWORD '${password}'`)
         await runSetup(server(), 'CREATE TABLE privileged_table (id integer)')
         const service = await boot({ user: 'unprivileged', password })

@@ -13,6 +13,8 @@ const config: Config = {
   rootDir: '.',
   roots: ['<rootDir>/test/e2e'],
   testMatch: ['**/*.e2e-spec.ts'],
+  // Pins the reaper image Testcontainers would otherwise pull by tag.
+  setupFiles: ['<rootDir>/test/e2e/support/pin-reaper-image.ts'],
   moduleFileExtensions: ['ts', 'mjs', 'js', 'json'],
   moduleNameMapper: {
     '^@bymax-one/nest-database$': '<rootDir>/src/server/index.ts',

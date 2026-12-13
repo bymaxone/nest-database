@@ -20,5 +20,13 @@ export const POSTGRES_IMAGES: Readonly<Record<PostgresMajor, string>> = Object.f
   19: 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e'
 })
 
+/**
+ * The reaper image Testcontainers starts beside the suites to remove their containers when the
+ * process exits. Testcontainers names it by tag alone, so it is pinned here and handed to the
+ * library through `RYUK_CONTAINER_IMAGE` by `pin-reaper-image.ts`, which every suite loads first.
+ */
+export const REAPER_IMAGE =
+  'testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0'
+
 /** The majors, in ascending order, for a suite that runs once per version. */
 export const POSTGRES_MAJORS: readonly PostgresMajor[] = Object.freeze([15, 19])
