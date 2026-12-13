@@ -1087,7 +1087,7 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 7.1 ✅ 2026-12-12 — added the admin options with every bound of the table, the sensitive-pattern rules that never repeat an entry, the frozen resolution and BymaxDatabaseAdminModule on ConfigurableModuleBuilder
-- 7.2 ✅ 2026-12-12 — added the five parameter types of the table of section 10.3 and re-exported the six shared result shapes, with a type test that refuses an unknown member
+- 7.2 ✅ 2026-12-12 — added the parameter types of the table of section 10.3 and re-exported the shared result shapes, with a type test that refuses an unknown member
 - 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
 - 7.4 ✅ 2026-12-12 — added DatabaseAdminService with the connection list, the capabilities and pool figures, getStoreSize and listDatasets, registered in the admin module
 - 7.5 ✅ 2026-12-12 — added the client address masking and grouping and getSessionsByState, which returns masked groups and never a raw address
