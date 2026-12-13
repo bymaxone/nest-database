@@ -538,6 +538,64 @@ describe('runInReadEnvelope', () => {
       expect(removed).toHaveBeenCalledWith('abort', added.mock.calls[0]?.[1])
     })
 
+    it('absorbs an error event of the connection during the read and destroys it', async () => {
+      // Scenario: the socket drops while a read runs. The driver emits `error` on the client and
+      // rejects the statement; the event is absorbed instead of thrown, the read's error reaches
+      // the caller, and the connection that cannot roll back is destroyed.
+      const { double, pool } = harness()
+      const dropped = new Error('Connection terminated unexpectedly')
+      double.scriptStatement(READ_ENVELOPE_ROLLBACK, { error: dropped })
+
+      const outcome = await settle(
+        runInReadEnvelope(pool, contextOf(), (client) => {
+          ;(client as unknown as ClientDouble).emit('error', dropped)
+          return Promise.reject(dropped)
+        })
+      )
+
+      expect((outcome as { rejection: unknown }).rejection).toBe(dropped)
+      expect(double.board.releases).toEqual([{ isDestroyed: true }])
+    })
+
+    it.each<[string, Read<number>]>([
+      ['a successful read', (): Promise<number> => Promise.resolve(1)],
+      ['a failing read', jest.fn<Promise<number>, []>().mockRejectedValue(new Error('failed'))]
+    ])('takes its error listener off the connection after %s', async (_label, read) => {
+      // Scenario: the listener lives only while the connection is checked out, so the pool's own
+      // listener is the only one on a connection back in the pool.
+      const { pool } = harness()
+      let checkedOut: ClientDouble | undefined
+      const outcome = await settle(
+        runInReadEnvelope(pool, contextOf(), (client) => {
+          checkedOut = client as unknown as ClientDouble
+          expect(checkedOut.listenerCount('error')).toBe(1)
+          return read(client)
+        })
+      )
+
+      expect(outcome).toBeDefined()
+      expect(checkedOut?.listenerCount('error')).toBe(0)
+    })
+
+    it('takes its error listener off a connection the deadline destroyed', async () => {
+      // Scenario: an interrupted read leaves no listener of the envelope on the connection.
+      const { pool } = harness()
+      let checkedOut: ClientDouble | undefined
+      const pending = Promise.withResolvers<null>()
+      const result = settle(
+        runInReadEnvelope(pool, contextOf(), (client) => {
+          checkedOut = client as unknown as ClientDouble
+          return pending.promise
+        })
+      )
+
+      await jest.advanceTimersByTimeAsync(TIMEOUT_MS + ENVELOPE_DEADLINE_GRACE_MS)
+      await result
+
+      expect(checkedOut?.listenerCount('error')).toBe(0)
+      pending.resolve(null)
+    })
+
     it('removes the abort listener when the wait for a connection fails', async () => {
       // Scenario: a pool failure leaves no listener behind either.
       const { double, pool } = harness()

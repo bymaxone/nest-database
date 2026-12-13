@@ -242,13 +242,38 @@ async function acquire(pool: Pool, timeoutMs: number, abort: Interrupter): Promi
 }
 
 /**
+ * Absorbs an `error` event of a checked-out connection.
+ *
+ * The pool removes its own listener while a connection is checked out, and the driver emits
+ * `error` on the client when the socket drops; with no listener that event would be thrown as an
+ * uncaught exception. The statement in flight already rejects with the same error, and a
+ * connection that lost its socket cannot roll back, so the envelope destroys it.
+ */
+function absorbClientError(): void {
+  // The statement in flight carries the error; the event adds nothing to it.
+}
+
+/**
+ * Returns a connection to the pool, or destroys it, after taking off the envelope's listener so
+ * the pool's own listener is the only one left.
+ *
+ * @param client - The connection the envelope checked out.
+ * @param shouldDestroy - True to destroy the connection instead of returning it.
+ */
+function giveBack(client: PoolClient, shouldDestroy: boolean): void {
+  client.removeListener('error', absorbClientError)
+  client.release(shouldDestroy)
+}
+
+/**
  * Runs one admin read inside the read envelope, on one connection of the admin pool.
  *
  * The statements go out one at a time, never as one multi-statement string: BEGIN, the limits,
  * the read, COMMIT. A failure is rolled back and the original error is thrown by identity, except
  * the server's own time limits (SQLSTATE `57014`, `55P03`), which become `database.read_timeout`.
  * The connection is destroyed instead of returned when the rollback fails, when the caller aborts
- * and when the client's deadline passes; every timer and listener is removed on every path.
+ * and when the client's deadline passes; every timer and listener is removed on every path. An
+ * `error` event of the connection while it is checked out is absorbed, never thrown.
  *
  * @param pool - The admin pool. The application pool never reaches this function.
  * @param context - The read's time limit and abort signal.
@@ -267,21 +292,22 @@ export async function runInReadEnvelope<T>(
   const abort = onAbort(context.signal)
   try {
     const client = await acquire(pool, context.timeoutMs, abort)
+    client.on('error', absorbClientError)
     const deadline = afterDelay(
       context.timeoutMs + ENVELOPE_DEADLINE_GRACE_MS,
       () => new DatabaseException(DATABASE_ERROR_CODES.READ_TIMEOUT)
     )
     const outcome = await waitFor(exchange(client, context.timeoutMs, read), deadline, abort)
     if (outcome.isInterrupted) {
-      client.release(true)
+      giveBack(client, true)
       throw outcome.error
     }
     const result = outcome.value
     if (result.isFailed) {
-      client.release(!result.isRolledBack)
+      giveBack(client, !result.isRolledBack)
       throw translateServerLimit(result.error)
     }
-    client.release()
+    giveBack(client, false)
     return result.value
   } finally {
     abort.dispose()
