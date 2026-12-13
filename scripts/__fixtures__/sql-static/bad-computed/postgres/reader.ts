@@ -12,5 +12,14 @@ export async function run(client: Queryable, callerText: string, key: 'query'): 
   const dynamic = Reflect.get(client, key) // violation: computed-member
   const code: unknown = Reflect.get(client, 'code')
   await Reflect.apply(client.query, client, [callerText]) // violation: query-reference
-  void [picked, chosen, read, dynamic, code]
+  const aliased = client[key] // violation: computed-member
+  await aliased(callerText)
+  await client[key](callerText) // violation: computed-member
+  await client[key]!(callerText) // violation: computed-member
+  await client[key].call(client, callerText) // violation: computed-member
+  const opaque: unknown = JSON.parse(callerText)
+  const loose = (opaque as Record<string, never>)['x']
+  const options: Record<'a' | 'b', number> = { a: 1, b: 2 }
+  const total = options[key === 'query' ? 'a' : 'b']
+  void [picked, chosen, read, dynamic, code, loose, total]
 }

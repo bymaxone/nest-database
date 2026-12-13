@@ -273,21 +273,60 @@ function createScanner(srcDir, completion, program) {
 
   /**
    * Tells whether a node names a member by an expression other than a string literal: a call
-   * through `x[key]` or a destructured `[key]: value`.
+   * through `x[key]`, a read of `x[key]` where `x` may have a `query` member, or a destructured
+   * `[key]: value`.
    *
    * @param {ts.Node} node - The node.
-   * @returns {boolean} True for `x[key](...)` and `{ [key]: value }` in a binding pattern.
+   * @returns {boolean} True for `x[key](...)`, for `x[key]` on a value whose type has a `query`
+   *   member, and for `{ [key]: value }` in a binding pattern.
    */
   function isComputedMember(node) {
     if (ts.isBindingElement(node)) {
       return node.propertyName !== undefined && ts.isComputedPropertyName(node.propertyName)
     }
-    return (
-      ts.isElementAccessExpression(node) &&
-      isCallee(node) &&
-      !ts.isStringLiteral(node.argumentExpression) &&
-      !ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)
-    )
+    if (
+      !ts.isElementAccessExpression(node) ||
+      ts.isStringLiteral(node.argumentExpression) ||
+      ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)
+    ) {
+      return false
+    }
+    if (isStatementText(node)) {
+      // The statement text of a query call is checked by its own rules, as form (c).
+      return false
+    }
+    return isCallee(node) || mayHoldQuery(checker.getTypeAtLocation(node.expression))
+  }
+
+  /**
+   * Tells whether a node lies within the statement text of a `query` call.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True when it is, or is inside, the first argument of a call of a `query`
+   *   member.
+   */
+  function isStatementText(node) {
+    for (let current = node; current.parent !== undefined; current = current.parent) {
+      const call = current.parent
+      if (
+        ts.isCallExpression(call) &&
+        call.arguments[0] === current &&
+        isQueryMember(call.expression)
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Tells whether a value of a type carries a `query` member.
+   *
+   * @param {ts.Type} type - The type of the value read by a computed key.
+   * @returns {boolean} True when the type has a `query` property.
+   */
+  function mayHoldQuery(type) {
+    return type.getProperty('query') !== undefined
   }
 
   /**

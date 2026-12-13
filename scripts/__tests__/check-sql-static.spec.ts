@@ -173,9 +173,10 @@ describe('check-sql-static', () => {
     })
 
     /**
-     * A call through a computed member, a computed destructuring, a `Reflect.get` of `query` or of
-     * a computed key, and `Reflect.apply` of the member each fail; a `Reflect.get` of another
-     * literal key passes.
+     * A call through a computed member, a computed read of a value that has a `query` member, a
+     * computed destructuring, a `Reflect.get` of `query` or of a computed key, and `Reflect.apply`
+     * of the member each fail; a `Reflect.get` of another literal key and a computed read of a
+     * value with no `query` member pass.
      */
     it('fails a member reached by a computed name', () => {
       // Arrange
@@ -185,7 +186,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-computed'))
 
       // Assert
-      expect(expected).toHaveLength(7)
+      expect(expected).toHaveLength(11)
       expect(violations).toEqual(expected)
     })
   })
