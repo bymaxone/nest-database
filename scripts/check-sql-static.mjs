@@ -62,6 +62,9 @@ const COMPILER_OPTIONS = Object.freeze({
   skipLibCheck: true
 })
 
+/** The names of the global object, through which `Object` and `Reflect` are reached. */
+const GLOBAL_OBJECT_NAMES = Object.freeze(['globalThis', 'global', 'self', 'window'])
+
 /** The `Object` functions that hand member values over without naming the member. */
 const REFLECTIVE_OBJECT_READS = Object.freeze([
   'values',
@@ -354,15 +357,54 @@ function createScanner(srcDir, completion, program) {
   }
 
   /**
-   * Tells whether a type assertion is one that cannot mint the type of a key: `as const`, or an
-   * assertion to a type parameter.
+   * Tells whether a type assertion is one that can neither mint the type of a key nor hide a
+   * `query` member: `as const`, or an assertion to a type parameter constrained to `object` alone,
+   * of a value that cannot have a `query` member.
    *
    * @param {ts.AsExpression | ts.TypeAssertion} node - The assertion.
    * @returns {boolean} True for the allowed forms.
    */
   function isAllowedAssertion(node) {
+    if (ts.isConstTypeReference(node.type)) {
+      return true
+    }
+    const target = checker.getTypeFromTypeNode(node.type)
+    const constraint = target.isTypeParameter()
+      ? checker.getBaseConstraintOfType(target)
+      : undefined
     return (
-      ts.isConstTypeReference(node.type) || checker.getTypeFromTypeNode(node.type).isTypeParameter()
+      constraint !== undefined &&
+      constraint.flags === ts.TypeFlags.NonPrimitive &&
+      !mayHoldQuery(checker.getTypeAtLocation(node.expression))
+    )
+  }
+
+  /**
+   * Tells whether an identifier names a declaration of the scanned sources, and not a global.
+   *
+   * @param {ts.Identifier} node - The identifier.
+   * @returns {boolean} True when its symbol has a declaration outside the declaration files.
+   */
+  function isLocal(node) {
+    const declarations = checker.getSymbolAtLocation(node)?.declarations ?? []
+    return declarations.some((declaration) => !declaration.getSourceFile().isDeclarationFile)
+  }
+
+  /**
+   * Tells whether a node reads a `constructor` member, by dot or by a literal key, which reaches
+   * `Object` through any value.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {boolean} True for `x.constructor` and `x['constructor']`.
+   */
+  function isConstructorRead(node) {
+    if (ts.isPropertyAccessExpression(node)) {
+      return node.name.text === 'constructor'
+    }
+    return (
+      ts.isElementAccessExpression(node) &&
+      isPlainString(node.argumentExpression) &&
+      node.argumentExpression.text === 'constructor'
     )
   }
 
@@ -444,13 +486,18 @@ function createScanner(srcDir, completion, program) {
    * an object key, a destructuring and a string key handed elsewhere all fail; (2) a computed key
    * has a type that can never be `query`, a number or other string literals, whatever the object,
    * unless the access is itself the statement text that the text rules judge, and since a type
-   * assertion could mint that type, none is allowed but `as const`, one to a type parameter and
-   * one that is itself the statement text;
-   * (3) `Reflect` is used only as the global `Reflect.get(x, 'name')` for another name, the global
-   * `Object` only as `Object.name`, with `values`, `entries` and the property descriptors called at
-   * once on no value that may have a `query` member, and `globalThis` not at all. A value whose
-   * type hides the member, such as a generic constrained only to `object`, is beyond a static
-   * check, and review covers it.
+   * assertion could mint that type, none is allowed but `as const`, one to a type parameter
+   * constrained to `object` alone of a value that cannot hold the member, and one that is itself
+   * the statement text; (3) `Reflect` is used only as the global `Reflect.get(x, 'name')` for
+   * another name, the global `Object` only as `Object.name`, with `values`, `entries` and the
+   * property descriptors called at once on no value that may have a `query` member, and neither
+   * the global object (`globalThis`, `global`, `self`, `window`) nor a `constructor` member is
+   * read.
+   *
+   * The rules hold for code written in good faith under the project's lint, which refuses `any`
+   * and its unsafe flows. A declaration that states a narrower type than its value has, such as
+   * an overload, an ambient `declare`, a type predicate or a generic whose type hides the member,
+   * is beyond a static check, and review covers it.
    *
    * @param {ts.Node} node - The node.
    * @returns {string | null} The rule, or `null` when the node reaches no `query` member.
@@ -477,7 +524,12 @@ function createScanner(srcDir, completion, program) {
     if (ts.isIdentifier(node) && node.text === 'Object' && isAmbientGlobal(node)) {
       return isAllowedObject(node) ? null : 'reflect'
     }
-    return ts.isIdentifier(node) && node.text === 'globalThis' ? 'reflect' : null
+    if (isConstructorRead(node)) {
+      return 'reflect'
+    }
+    const isGlobalObject =
+      ts.isIdentifier(node) && GLOBAL_OBJECT_NAMES.includes(node.text) && !isLocal(node)
+    return isGlobalObject ? 'reflect' : null
   }
 
   return (sourceFile) => {

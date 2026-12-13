@@ -91,13 +91,38 @@ export async function named(
 
 /** A generic value reveals nothing: unconstrained, its members are refused. */
 export function generic<T, U extends object>(open: T, closed: U): unknown {
-  return [Object.values(open), Object.entries(closed), closed as unknown as T] // violation: reflect, type-assertion
+  return [Object.values(open), Object.entries(closed), closed as unknown as T] // violation: reflect, type-assertion, type-assertion
 }
 
 /** A local `Reflect` that hands the member over is not the global one. */
 export function shadowed(client: Queryable): unknown {
   const Reflect = { get: (target: Queryable, member: 'a'): unknown => [target, member] } // violation: reflect
   return Reflect.get(client, 'a') // violation: reflect
+}
+
+/** An assertion to a type parameter passes only for one constrained to `object`, of a safe value. */
+export function minted<K extends 'a', L extends string, T extends object>(
+  client: Queryable,
+  loose: string,
+  plain: Plain
+): unknown {
+  const fromLiteral = loose as K // violation: type-assertion
+  const fromString = loose as L // violation: type-assertion
+  const hidden = Object.values(client as T) // violation: type-assertion
+  const kept = Object.fromEntries(Object.entries(plain)) as T
+  return [fromLiteral, fromString, hidden, kept]
+}
+
+/** The global object and a `constructor` member reach `Object` and `Reflect` by other names. */
+export function globals(client: Queryable, plain: Plain, key: 'query'): unknown {
+  const viaNode = global.Object.values(client) // violation: reflect
+  const viaElement = global['Reflect'].get(client, key) // violation: reflect
+  const viaPrototype = Object.getPrototypeOf({}).constructor.values(client) // violation: reflect
+  const viaKey = plain['constructor'] // violation: reflect
+  const others = [self, window] // violation: reflect, reflect
+  const local = { self: plain }
+  const first = plain['a']
+  return [viaNode, viaElement, viaPrototype, viaKey, others, local.self, first]
 }
 
 /** Hands a function on with an argument. */
