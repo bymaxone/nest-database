@@ -7,6 +7,7 @@
  * because it arrived after the wait ended, is destroyed instead of returned, so an unanswered ping
  * never keeps a connection of the application pool. `pg` is imported as a type only.
  */
+import { giveBackClient, holdClient } from './held-client'
 import { afterDelay, onAbort, waitFor } from './interrupters'
 import { PING } from './sql/ping.sql'
 
@@ -43,7 +44,9 @@ interface Ticket {
 function giveBack(ticket: Ticket, shouldDestroy: boolean): void {
   const { client } = ticket
   ticket.client = undefined
-  client?.release(shouldDestroy)
+  if (client !== undefined) {
+    giveBackClient(client, shouldDestroy)
+  }
 }
 
 /**
@@ -61,6 +64,7 @@ async function roundTrip(pool: Pool, ticket: Ticket): Promise<void> {
     return
   }
   ticket.client = client
+  holdClient(client)
   try {
     await client.query(PING)
   } catch (error) {

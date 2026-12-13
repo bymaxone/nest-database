@@ -28,10 +28,11 @@ export interface AcquireProbe {
   /** The clock, in milliseconds. Default: `performance.now`. */
   readonly now?: () => number
   /**
-   * Where the pool keeps the clients it handed out and that were not released yet. The pool adds a
-   * client when an acquisition succeeds and removes it when the pool reports its release.
+   * Where the pool keeps the clients it handed out and that were not released yet, each with the
+   * function that destroys it on the owner's behalf. The pool adds a client when an acquisition
+   * succeeds and removes it when the pool reports its release.
    */
-  readonly checkedOut?: Set<PoolClient>
+  readonly checkedOut?: Map<PoolClient, () => void>
 }
 
 /** The callback of the callback form of `Pool.connect`, as the driver declares it. */
@@ -152,11 +153,11 @@ export function createInstrumentedPoolClass(
         super.connect((error, client, done) => {
           if (error) {
             acquire.failed(error)
-          } else {
-            acquire.acquired()
-            this.#track(client)
+            callback(error, client, done)
+            return
           }
-          callback(error, client, done)
+          acquire.acquired()
+          callback(error, client, client === undefined ? done : this.#track(client))
         })
         return
       }
@@ -173,10 +174,31 @@ export function createInstrumentedPoolClass(
       )
     }
 
-    #track(client: PoolClient | undefined): void {
-      if (client !== undefined) {
-        this.#probe.checkedOut?.add(client)
+    /**
+     * Records a client the pool just handed out and wraps its `release` for this checkout.
+     *
+     * The driver replaces `release` on every checkout, so the wrapper lives exactly as long as the
+     * checkout. Once the adapter destroyed the client at its deadline, the owner's own release is
+     * absorbed: the driver would throw on the second release, in a place the owner cannot catch.
+     * A second release the adapter did not cause still reaches the driver and throws as before.
+     *
+     * @param client - The client the pool handed out.
+     * @returns The `release` of the checkout, to hand to a callback as its `done`.
+     */
+    #track(client: PoolClient): PoolClient['release'] {
+      const release = client.release.bind(client)
+      let isDestroyed = false
+      const wrapped = (error?: Error | boolean): void => {
+        if (!isDestroyed) {
+          release(error)
+        }
       }
+      client.release = wrapped
+      this.#probe.checkedOut?.set(client, () => {
+        isDestroyed = true
+        release(true)
+      })
+      return wrapped
     }
   }
 }

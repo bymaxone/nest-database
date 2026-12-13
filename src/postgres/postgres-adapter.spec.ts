@@ -766,6 +766,32 @@ describe('postgresAdapter', () => {
       expect(adapter.poolSnapshot().application.limit).toBe(0)
     })
 
+    /** A query in flight on the application pool when the deadline passes settles, throwing nothing. */
+    it('settles a pool.query that was in flight when its client was destroyed', async () => {
+      // Scenario: the driver's own query releases the destroyed client again when it fails; the
+      // second release must not throw out of a place nobody can catch.
+      const { adapter, application } = await openOnDouble(postgresAdapter(BASIC))
+      const statement = Promise.withResolvers<never>()
+      const client = application.createClient()
+      jest.spyOn(client, 'query').mockReturnValue(statement.promise)
+      application.queueConnect({ kind: 'client', client })
+      const query = adapter.handle().query('SELECT 1')
+      const settled = query.then(
+        () => 'resolved',
+        (error: unknown) => (error as Error).message
+      )
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve)
+      })
+
+      const result = await adapter.close({ deadlineMs: 0 })
+      statement.reject(new Error('Connection terminated'))
+
+      expect(result).toStrictEqual({ isGraceful: false, destroyedConnections: 1 })
+      await expect(settled).resolves.toBe('Connection terminated')
+      expect(application.board.releases).toStrictEqual([{ isDestroyed: true }])
+    })
+
     /** A client that comes back in time keeps the close graceful. */
     it('is graceful when the held client comes back before the deadline', async () => {
       // Scenario: a request finishes during shutdown.

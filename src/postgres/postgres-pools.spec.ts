@@ -8,7 +8,7 @@
  * counts them, never rejecting and never waiting beyond a bound.
  * Mocks: the `pg` double stands in for the driver's pool; time is advanced with fake timers.
  */
-import { poolDoubleClass } from '../../test/doubles/pg.double'
+import { ClientDouble, poolDoubleClass } from '../../test/doubles/pg.double'
 import { stubPoolEnd } from '../../test/support/pg-adapter-helpers'
 import { resolvePostgresOptions } from './postgres-options'
 import { buildPools, closePools, livePoolFigures, noPoolFigures } from './postgres-pools'
@@ -126,8 +126,8 @@ describe('buildPools', () => {
     const first = await checkOut(application)
     const second = await checkOut(admin)
 
-    expect([...pools.checkedOut.application]).toStrictEqual([first])
-    expect([...pools.checkedOut.admin]).toStrictEqual([second])
+    expect([...pools.checkedOut.application.keys()]).toStrictEqual([first])
+    expect([...pools.checkedOut.admin.keys()]).toStrictEqual([second])
   })
 })
 
@@ -223,14 +223,31 @@ describe('closePools', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  /** A client the close destroyed is released by its owner without the driver's error. */
+  it('absorbs the later release of a client it destroyed', async () => {
+    // Scenario: pool.query releases its own client when the destroyed connection fails.
+    const { pools, application } = build()
+    const client = await checkOut(application)
+    const closing = closePools(pools, 100)
+
+    await jest.advanceTimersByTimeAsync(100 + 1000)
+    const result = await closing
+
+    expect(result).toStrictEqual({ isGraceful: false, destroyedConnections: 1 })
+    expect(() => {
+      client.release(new Error('Connection terminated'))
+    }).not.toThrow()
+    expect(application.board.releases).toStrictEqual([{ isDestroyed: true }])
+  })
+
   /** A client whose release refuses is not counted, and the close still resolves. */
   it('does not count a client whose release refuses', async () => {
     // Scenario: the client was released by the application at the same instant.
     const { pools, application } = build()
-    const client = await checkOut(application)
-    jest.spyOn(client, 'release').mockImplementation(() => {
+    jest.spyOn(ClientDouble.prototype, 'release').mockImplementation(() => {
       throw new Error('Release called on client which has already been released to the pool.')
     })
+    await checkOut(application)
     const closing = closePools(pools, 100)
 
     await jest.advanceTimersByTimeAsync(100 + 1000)

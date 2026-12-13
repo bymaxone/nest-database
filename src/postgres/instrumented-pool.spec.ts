@@ -443,8 +443,12 @@ describe('createInstrumentedPoolClass', () => {
 
   describe('the checked-out clients', () => {
     /** Builds a pool whose probe keeps the clients it hands out. */
-    function buildTracked(): { pool: Pool; double: PoolDouble; checkedOut: Set<PoolClient> } {
-      const checkedOut = new Set<PoolClient>()
+    function buildTracked(): {
+      pool: Pool
+      double: PoolDouble
+      checkedOut: Map<PoolClient, () => void>
+    } {
+      const checkedOut = new Map<PoolClient, () => void>()
       const InstrumentedPool = createInstrumentedPoolClass(poolDoubleClass())
       const pool = new InstrumentedPool(
         { max: 3 },
@@ -538,6 +542,77 @@ describe('createInstrumentedPoolClass', () => {
 
       expect(callback).toHaveBeenCalledTimes(1)
       expect(checkedOut.size).toBe(0)
+    })
+
+    /** The destroyer of a tracked client destroys it and marks the checkout. */
+    it('keeps a destroyer that destroys the client and absorbs its owner release', async () => {
+      // Scenario: the adapter destroys a client at its deadline; the owner's release must not throw.
+      const { pool, double, checkedOut } = buildTracked()
+      const client = await pool.connect()
+
+      checkedOut.get(client)?.()
+
+      expect(double.board.releases).toStrictEqual([{ isDestroyed: true }])
+      expect(checkedOut.size).toBe(0)
+      expect(() => {
+        client.release()
+      }).not.toThrow()
+      expect(double.board.releases).toHaveLength(1)
+    })
+
+    /** A second release the adapter did not cause is still the driver's error. */
+    it('keeps the driver error for an ordinary second release', async () => {
+      // Scenario: only a destroy by the adapter is absorbed; an application bug stays visible.
+      const { pool } = buildTracked()
+      const client = await pool.connect()
+      client.release()
+
+      expect(() => {
+        client.release()
+      }).toThrow('Release called on client which has already been released to the pool.')
+    })
+
+    /** The release of a callback checkout is the wrapped one. */
+    it('absorbs the callback form done after the client was destroyed', async () => {
+      // Scenario: `done` and `client.release` must absorb the owner's release after a destroy.
+      const { pool, checkedOut } = buildTracked()
+      const outcome = await new Promise<{ client: PoolClient; done: () => void }>((resolve) => {
+        pool.connect((_error, client, done) => {
+          if (client !== undefined) {
+            resolve({ client, done })
+          }
+        })
+      })
+
+      checkedOut.get(outcome.client)?.()
+
+      expect(() => {
+        outcome.done()
+      }).not.toThrow()
+    })
+
+    /** A query in flight when the client is destroyed settles and throws nothing. */
+    it('settles a query whose client was destroyed under it', async () => {
+      // Scenario: pool.query releases the destroyed client when its statement fails.
+      const { pool, double, checkedOut } = buildTracked()
+      const statement = Promise.withResolvers<never>()
+      const client = double.createClient()
+      jest.spyOn(client, 'query').mockReturnValue(statement.promise)
+      double.queueConnect({ kind: 'client', client })
+      const settled = pool.query('SELECT 1').then(
+        () => 'resolved',
+        (error: unknown) => (error as Error).message
+      )
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve)
+      })
+      expect(checkedOut.size).toBe(1)
+      for (const destroyClient of checkedOut.values()) {
+        destroyClient()
+      }
+      statement.reject(new Error('Connection terminated'))
+
+      await expect(settled).resolves.toBe('Connection terminated')
     })
 
     /** A pool whose probe has no record still works. */

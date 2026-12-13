@@ -80,6 +80,21 @@ function openPools(runtime: Runtime): PoolPair {
 }
 
 /**
+ * Chooses the error a failed read reaches its caller with.
+ *
+ * A read that settles once the close began lost its connection to the close, so the caller gets
+ * `database.not_ready` and not the driver's error about the destroyed connection.
+ *
+ * @param runtime - The state of the adapter.
+ * @param error - What the read rejected with.
+ * @returns `not_ready` while the adapter is closing or closed; the error itself otherwise.
+ */
+function failureOf(runtime: Runtime, error: unknown): unknown {
+  const { state } = runtime.phase
+  return state === 'closing' || state === 'closed' ? notReady(state) : error
+}
+
+/**
  * Opens the adapter: loads the driver and builds the pools. No socket is opened.
  *
  * @param runtime - The state of the adapter.
@@ -178,7 +193,10 @@ export function postgresAdapter(options: PostgresAdapterOptions): IDatabaseAdapt
     opening: undefined,
     closing: undefined
   }
-  const reader = createPostgresAdminReader(() => openPools(runtime).admin)
+  const reader = createPostgresAdminReader(
+    () => openPools(runtime).admin,
+    (error) => failureOf(runtime, error)
+  )
   return {
     engine: 'postgres',
     contractVersion: DATABASE_ADAPTER_CONTRACT_VERSION,

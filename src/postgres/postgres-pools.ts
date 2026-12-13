@@ -24,8 +24,8 @@ export interface PoolPair {
   readonly application: Pool
   /** The pool the read-only admin reads use. */
   readonly admin: Pool
-  /** The clients checked out of each pool. */
-  readonly checkedOut: Readonly<Record<DatabasePoolName, Set<PoolClient>>>
+  /** The clients checked out of each pool, each with the function that destroys it. */
+  readonly checkedOut: Readonly<Record<DatabasePoolName, Map<PoolClient, () => void>>>
   /** The resolved `max` of each pool, which is the `limit` of its figures. */
   readonly limits: Readonly<Record<DatabasePoolName, number>>
 }
@@ -69,7 +69,7 @@ function buildPool(
   config: ResolvedPostgresOptions['application'],
   name: DatabasePoolName,
   observer: IDatabaseAdapterObserver,
-  checkedOut: Set<PoolClient>
+  checkedOut: Map<PoolClient, () => void>
 ): Pool {
   const pool = new InstrumentedPool(config, { pool: name, observer, checkedOut })
   attachPoolEvents(pool, name, observer)
@@ -90,7 +90,10 @@ export function buildPools(
   observer: IDatabaseAdapterObserver
 ): PoolPair {
   const InstrumentedPool = createInstrumentedPoolClass(PoolClass)
-  const checkedOut = { application: new Set<PoolClient>(), admin: new Set<PoolClient>() }
+  const checkedOut = {
+    application: new Map<PoolClient, () => void>(),
+    admin: new Map<PoolClient, () => void>()
+  }
   return {
     application: buildPool(
       InstrumentedPool,
@@ -164,14 +167,15 @@ async function settlesWithin(task: Promise<void>, delayMs: number): Promise<bool
 }
 
 /**
- * Destroys one client through the driver's documented release flag.
+ * Destroys one client through the function its pool keeps for it.
  *
- * @param client - A client that is still checked out.
- * @returns `1` when the client was destroyed, `0` when its release refused.
+ * @param destroyClient - The destroyer of a client that is still checked out. It marks the
+ *   checkout, so the owner's later release is absorbed instead of throwing.
+ * @returns `1` when the client was destroyed, `0` when the release refused.
  */
-function destroy(client: PoolClient): number {
+function destroy(destroyClient: () => void): number {
   try {
-    client.release(true)
+    destroyClient()
     return 1
   } catch {
     return 0
@@ -197,7 +201,7 @@ export async function closePools(
   if (await settlesWithin(ending, deadlineMs)) {
     return GRACEFUL_CLOSE
   }
-  const held = [...pools.checkedOut.application, ...pools.checkedOut.admin]
+  const held = [...pools.checkedOut.application.values(), ...pools.checkedOut.admin.values()]
   const destroyedConnections = held.reduce((count, client) => count + destroy(client), 0)
   await settlesWithin(ending, DESTROY_SETTLE_MS)
   return { isGraceful: false, destroyedConnections }

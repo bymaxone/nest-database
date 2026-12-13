@@ -235,4 +235,77 @@ describe('the reader of the adapter', () => {
     expect(opened.acquires).toHaveLength(1)
     expect(opened.acquires[0]).toMatchObject({ pool: 'admin', outcome: 'acquired' })
   })
+
+  /** A read still running when the close destroyed its connection rejects with not_ready. */
+  it('rejects a read that settles after the close began with not_ready closed', async () => {
+    // Scenario: §14.9: a read running at shutdown has its connection destroyed at the deadline;
+    // the caller gets `database.not_ready`, not the driver's error about the destroyed socket.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const statement = Promise.withResolvers<never>()
+    const client = opened.admin.createClient()
+    jest.spyOn(client, 'query').mockImplementation((text: string) => {
+      return text === STORE_SIZE ? statement.promise : Promise.resolve({ rows: [] } as never)
+    })
+    opened.admin.queueConnect({ kind: 'client', client })
+    const reading = opened.adapter
+      .admin()
+      .readStoreSize(readContextOf().context)
+      .catch((error: unknown) => error)
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve)
+    })
+
+    const result = await opened.adapter.close({ deadlineMs: 0 })
+    statement.reject(new Error('Connection terminated unexpectedly'))
+    const failure = await reading
+
+    expect(result).toStrictEqual({ isGraceful: false, destroyedConnections: 1 })
+    expect(failure).toBeInstanceOf(DatabaseException)
+    expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.NOT_READY)
+    expect((failure as DatabaseException).details).toStrictEqual({ reason: 'closed' })
+    expect(opened.admin.board.releases).toStrictEqual([{ isDestroyed: true }])
+  })
+
+  /** A read that fails while the close is still waiting for connections is translated as well. */
+  it('rejects a read that fails while the adapter is closing with not_ready closed', async () => {
+    // Scenario: the phase is `closing` until the pools have ended or the deadline passed.
+    jest.useFakeTimers()
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const statement = Promise.withResolvers<never>()
+    const client = opened.admin.createClient()
+    jest.spyOn(client, 'query').mockImplementation((text: string) => {
+      return text === STORE_SIZE ? statement.promise : Promise.resolve({ rows: [] } as never)
+    })
+    opened.admin.queueConnect({ kind: 'client', client })
+    const reading = opened.adapter
+      .admin()
+      .readStoreSize(readContextOf().context)
+      .catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(0)
+    const closing = opened.adapter.close({ deadlineMs: 5000 })
+
+    statement.reject(new Error('Connection terminated unexpectedly'))
+    const failure = await reading
+    await jest.advanceTimersByTimeAsync(5000)
+    await closing
+
+    expect(failure).toBeInstanceOf(DatabaseException)
+    expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.NOT_READY)
+    expect((failure as DatabaseException).details).toStrictEqual({ reason: 'closed' })
+  })
+
+  /** A read that fails while the adapter is open keeps the driver's error. */
+  it('keeps the error of a read that fails while the adapter is open', async () => {
+    // Scenario: only a failure that settles during or after the close is translated.
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const failure = new Error('permission denied')
+    opened.admin.scriptStatement(STORE_SIZE, { error: failure })
+
+    const outcome = await opened.adapter
+      .admin()
+      .readStoreSize(readContextOf().context)
+      .catch((error: unknown) => error)
+
+    expect(outcome).toBe(failure)
+  })
 })

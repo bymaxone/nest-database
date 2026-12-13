@@ -134,6 +134,77 @@ describe('pingPool', () => {
     })
   })
 
+  describe('the error events of the held client', () => {
+    /** An `error` event while the statement is in flight is absorbed and the statement's error wins. */
+    it('absorbs an error event of the held client and rejects with the statement error', async () => {
+      // Scenario: the socket drops mid-ping; with no listener the event would be uncaught.
+      const { double, pool, context } = harness()
+      const statement = Promise.withResolvers<never>()
+      const heldClient = double.createClient()
+      jest.spyOn(heldClient, 'query').mockReturnValue(statement.promise)
+      double.queueConnect({ kind: 'client', client: heldClient })
+      const outcome = pingPool(pool, context).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(0)
+      const failure = new Error('Connection terminated unexpectedly')
+
+      const emitting = (): boolean => heldClient.emit('error', failure)
+      expect(emitting).not.toThrow()
+      statement.reject(failure)
+
+      expect(await outcome).toBe(failure)
+      expect(double.board.releases).toStrictEqual([{ isDestroyed: true }])
+      expect(heldClient.listenerCount('error')).toBe(0)
+    })
+
+    /** The listener is held while the statement is in flight and gone after every outcome. */
+    it.each([
+      ['an answered ping', 'answered'],
+      ['a failed statement', 'failed'],
+      ['a ping that timed out', 'timed_out'],
+      ['an aborted ping', 'aborted']
+    ] as const)('leaves no error listener behind after %s', async (_label, kind) => {
+      // Scenario: the pool's own listener is the only one left on a client that goes back.
+      const { double, pool, controller, context } = harness()
+      const heldClient = double.createClient()
+      if (kind === 'failed') {
+        jest.spyOn(heldClient, 'query').mockRejectedValue(new Error('Connection terminated'))
+      }
+      if (kind === 'timed_out' || kind === 'aborted') {
+        jest.spyOn(heldClient, 'query').mockReturnValue(new Promise(() => undefined))
+      }
+      double.queueConnect({ kind: 'client', client: heldClient })
+      const outcome = pingPool(pool, context).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(0)
+      const heldListeners = heldClient.listenerCount('error')
+      if (kind === 'timed_out') {
+        await jest.advanceTimersByTimeAsync(TIMEOUT_MS)
+      }
+      if (kind === 'aborted') {
+        controller.abort()
+      }
+      await outcome
+
+      expect(heldListeners).toBe(kind === 'answered' || kind === 'failed' ? 0 : 1)
+      expect(heldClient.listenerCount('error')).toBe(0)
+    })
+
+    /** A client that arrives after the wait ended is released at once with no listener. */
+    it('puts no listener on a client that arrives after the deadline', async () => {
+      // Scenario: the late client is destroyed on arrival, so nothing needs to absorb its events.
+      const { double, pool, context } = harness()
+      const lateClient = double.createClient()
+      const add = jest.spyOn(lateClient, 'on')
+      double.queueConnect({ kind: 'client', client: lateClient, delayMs: TIMEOUT_MS + 500 })
+      const pinging = pingPool(pool, context).catch(() => undefined)
+
+      await jest.advanceTimersByTimeAsync(TIMEOUT_MS + 500)
+      await pinging
+
+      expect(add).not.toHaveBeenCalled()
+      expect(lateClient.listenerCount('error')).toBe(0)
+    })
+  })
+
   describe('the deadline', () => {
     /** A connect that outlasts the limit rejects with the ping timeout, exactly at the limit. */
     it('rejects with the ping timeout when no client arrives in time', async () => {

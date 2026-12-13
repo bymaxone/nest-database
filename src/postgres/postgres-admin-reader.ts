@@ -3,7 +3,9 @@
  *
  * Layer: PostgreSQL adapter. Every member takes the admin pool and nothing else: the application
  * pool never reaches a read (§6.7, rule 5). A member rejects with `database.not_ready` outside the
- * `open` state because the pool getter does, before any statement is prepared.
+ * `open` state because the pool getter does, before any statement is prepared; a read that fails
+ * once the adapter began to close is reported through the adapter's own translation, because its
+ * connection was destroyed under it.
  */
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
@@ -65,19 +67,32 @@ function readSection(
  *
  * @param getAdminPool - Returns the admin pool, or throws `database.not_ready` when the adapter is
  *   not open. It is called first by every member.
+ * @param translateFailure - Maps the error a read rejected with to the one the caller gets. The
+ *   adapter uses it to turn a read that settles after the close began into `database.not_ready`.
  * @returns The reader; every member delegates to the read of its name with the admin pool.
  */
-export function createPostgresAdminReader(getAdminPool: () => Pool): IDatabaseAdminReader {
+export function createPostgresAdminReader(
+  getAdminPool: () => Pool,
+  translateFailure: (error: unknown) => unknown
+): IDatabaseAdminReader {
+  const guarded = async <T>(read: () => Promise<T>): Promise<T> => {
+    try {
+      return await read()
+    } catch (error) {
+      throw translateFailure(error)
+    }
+  }
   return {
-    readStoreSize: async (context) => readStoreSize(getAdminPool(), context),
-    readDatasets: async (params, context) => readDatasets(getAdminPool(), params, context),
-    readSessions: async (params, context) => readSessions(getAdminPool(), params, context),
-    readAdminAccess: async (context) => readAdminAccess(getAdminPool(), context),
-    readSlowOperationSource: async (context) => readSlowOperationSource(getAdminPool(), context),
-    readServerVersion: async (context) => readServerVersion(getAdminPool(), context),
-    readSlowOperations: async (params, context) =>
-      readSlowOperations(getAdminPool(), params, context),
-    readSection: async (sectionId, params, context) =>
-      readSection(getAdminPool(), sectionId, params.limit, context)
+    readStoreSize: (context) => guarded(() => readStoreSize(getAdminPool(), context)),
+    readDatasets: (params, context) => guarded(() => readDatasets(getAdminPool(), params, context)),
+    readSessions: (params, context) => guarded(() => readSessions(getAdminPool(), params, context)),
+    readAdminAccess: (context) => guarded(() => readAdminAccess(getAdminPool(), context)),
+    readSlowOperationSource: (context) =>
+      guarded(() => readSlowOperationSource(getAdminPool(), context)),
+    readServerVersion: (context) => guarded(() => readServerVersion(getAdminPool(), context)),
+    readSlowOperations: (params, context) =>
+      guarded(() => readSlowOperations(getAdminPool(), params, context)),
+    readSection: (sectionId, params, context) =>
+      guarded(() => readSection(getAdminPool(), sectionId, params.limit, context))
   }
 }

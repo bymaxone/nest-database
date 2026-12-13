@@ -122,9 +122,15 @@ const MEMBERS = [
 function build(): {
   reader: ReturnType<typeof createPostgresAdminReader>
   getAdminPool: jest.Mock<Pool, []>
+  translateFailure: jest.Mock<unknown, [unknown]>
 } {
   const getAdminPool = jest.fn<Pool, []>(() => ADMIN_POOL)
-  return { reader: createPostgresAdminReader(getAdminPool), getAdminPool }
+  const translateFailure = jest.fn((error: unknown): unknown => error)
+  return {
+    reader: createPostgresAdminReader(getAdminPool, translateFailure),
+    getAdminPool,
+    translateFailure
+  }
 }
 
 describe('createPostgresAdminReader', () => {
@@ -159,6 +165,21 @@ describe('createPostgresAdminReader', () => {
       const outcome = await call(reader).catch((error: unknown) => error)
 
       expect(outcome).toBe(failure)
+    })
+
+    /** The translation decides what a failed read rejects with, whatever the read failed with. */
+    it('rejects with what the failure translation returns', async () => {
+      // Scenario: a read that settles after the close began is reported as not_ready.
+      const failure = new Error('read failed')
+      const translated = new DatabaseException(DATABASE_ERROR_CODES.NOT_READY, { reason: 'closed' })
+      jest.mocked(read as (...parameters: unknown[]) => Promise<unknown>).mockRejectedValue(failure)
+      const { reader, translateFailure } = build()
+      translateFailure.mockReturnValue(translated)
+
+      const outcome = await call(reader).catch((error: unknown) => error)
+
+      expect(outcome).toBe(translated)
+      expect(translateFailure).toHaveBeenCalledWith(failure)
     })
 
     /** The getter's refusal rejects the member before any read is called. */
