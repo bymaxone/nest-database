@@ -1,6 +1,6 @@
 # Phase 10 — observability
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P10
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ proved in P15.
 | 10.2 | Implement `DatabaseHealthIndicator`                                 | ✅ Done | P0       | M    | 10.1       |
 | 10.3 | Implement the gauges and counters of `DatabasePoolMetrics`          | ✅ Done | P0       | L    | 10.2       |
 | 10.4 | Implement the acquisition histogram                                 | ✅ Done | P0       | M    | 10.3       |
-| 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | 📋 ToDo | P1       | S    | 10.4       |
+| 10.5 | Publish `DATABASE_LOG_EVENTS` and the `./observability` entry       | ✅ Done | P1       | S    | 10.4       |
 
 ---
 
@@ -620,7 +620,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 10.5 — Publish `DATABASE_LOG_EVENTS` and the `./observability` entry
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: S
 - **Depends on**: 10.4
@@ -633,16 +633,16 @@ Add the table of stable log codes of §9.3 (roadmap reading G3), export the comp
 
 #### Acceptance criteria
 
-- [ ] `DATABASE_LOG_EVENTS` is a frozen `Readonly<Record<DatabaseEventName, string>>` with one code
+- [x] `DATABASE_LOG_EVENTS` is a frozen `Readonly<Record<DatabaseEventName, string>>` with one code
       per member of `DATABASE_EVENT_NAMES`, each `DATABASE_` followed by the event name in upper
       snake case (`DATABASE_POOL_OPENED` … `DATABASE_HOOK_FAILED`) (G3).
-- [ ] A test proves the record's keys equal `DATABASE_EVENT_NAMES` and its values are unique.
-- [ ] `src/observability/index.ts` exports exactly the names §3.3 lists for `./observability`, with
+- [x] A test proves the record's keys equal `DATABASE_EVENT_NAMES` and its values are unique.
+- [x] `src/observability/index.ts` exports exactly the names §3.3 lists for `./observability`, with
       JSDoc on each, and `src/observability/index.spec.ts` asserts the runtime export list equals
       them, no more (AC-05).
-- [ ] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
+- [x] `pnpm build`, `pnpm check:exports`, `pnpm size` and `pnpm check:core-driver-free` pass; the
       built `./observability` entry does not bundle the core.
-- [ ] `pnpm mutation` on the files of this phase reports 100% before the phase's pull request.
+- [x] `pnpm mutation` on the files of this phase reports 100% before the phase's pull request.
 
 #### Files to create / modify
 
@@ -742,3 +742,4 @@ Completion Protocol (after the agent reports done):
 - 10.2 ✅ 2026-12-13 — DatabaseHealthIndicator pings every connection in parallel with a 2000 ms limit and reports up or down with closed-set reasons only.
 - 10.3 ✅ 2026-12-13 — DatabasePoolMetrics registers three gauges and three counters on the handed-over registry, exact from the first scrape, with the six public metric name constants.
 - 10.4 ✅ 2026-12-13 — The acquisition histogram is registered with the twelve fixed buckets, fed by observeAcquisitions in seconds and removed at application shutdown.
+- 10.5 ✅ 2026-12-13 — DATABASE_LOG_EVENTS is published with one stable code per event and the ./observability entry exports exactly the eleven names of the public API.

@@ -7,6 +7,8 @@
  * statement, a section id or an error message.
  */
 
+import type { DatabaseEventName } from '@bymax-one/nest-database'
+
 /**
  * `bymax_database_pool_connections`: a gauge of the open connections of one pool, by `state`
  * (`in_use` or `idle`). Labels: `connection`, `engine`, `pool`, `state`.
@@ -51,3 +53,25 @@ export const DATABASE_ADMIN_READS_METRIC = 'bymax_database_admin_reads_total' as
  * no statement sent. Labels: `connection`, `engine`, `read`.
  */
 export const DATABASE_ADMIN_CACHE_HITS_METRIC = 'bymax_database_admin_cache_hits_total' as const
+
+/**
+ * The stable code of each event `events.onEvent` is called with, for an application that logs each
+ * event as one object through its own logger. The library embeds no logger.
+ *
+ * A code is `DATABASE_` followed by the event name in upper snake case, and the record has one code
+ * for every member of `DATABASE_EVENT_NAMES`. The raw `error` of an event (`idle_error` and
+ * `unavailable`) is the original driver error: it may name a host, a logger may record its code and
+ * stack, and it must never be forwarded to a client.
+ */
+export const DATABASE_LOG_EVENTS: Readonly<Record<DatabaseEventName, string>> = Object.freeze({
+  pool_opened: 'DATABASE_POOL_OPENED',
+  ready: 'DATABASE_READY',
+  connection_opened: 'DATABASE_CONNECTION_OPENED',
+  connection_closed: 'DATABASE_CONNECTION_CLOSED',
+  idle_error: 'DATABASE_IDLE_ERROR',
+  unavailable: 'DATABASE_UNAVAILABLE',
+  closing: 'DATABASE_CLOSING',
+  closed: 'DATABASE_CLOSED',
+  shutdown_timeout: 'DATABASE_SHUTDOWN_TIMEOUT',
+  hook_failed: 'DATABASE_HOOK_FAILED'
+})
