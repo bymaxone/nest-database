@@ -46,7 +46,7 @@ function absorbHeldClientError(): void {
  *
  * @returns A closed port on the loopback interface.
  */
-async function pickClosedPort(): Promise<number> {
+export async function pickClosedPort(): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     const probe = createServer()
     probe.once('error', reject)

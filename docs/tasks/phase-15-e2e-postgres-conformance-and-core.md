@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 | 15.1 | Pin the containers by digest and write the PostgreSQL harness              | ✅ Done | P0       | L    | 14.4, 5.3, 10.5 |
 | 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | ✅ Done | P0       | M    | 15.1            |
 | 15.3 | Prove the pool lifecycle, the module and acquisition timing                | ✅ Done | P0       | M    | 15.1            |
-| 15.4 | Produce every outage reason for real and match the driver messages         | 📋 ToDo | P0       | L    | 15.1            |
+| 15.4 | Produce every outage reason for real and match the driver messages         | ✅ Done | P0       | L    | 15.1            |
 | 15.5 | Prove the translation through nest-core's envelope, readiness and a scrape | 📋 ToDo | P0       | M    | 15.4            |
 
 ---
@@ -480,7 +480,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 15.4 — Produce every outage reason for real and match the driver messages
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 15.1
@@ -495,18 +495,18 @@ driver message constant against the real driver, prove the deliberately unclassi
 
 #### Acceptance criteria
 
-- [ ] Each reason is produced and classified by the adapter as §8.3 states: `unreachable`
+- [x] Each reason is produced and classified by the adapter as §8.3 states: `unreachable`
       (`ECONNREFUSED`, `ENOTFOUND`), `timeout` (a paused server), `pool_exhausted`,
       `connection_lost`, `server_unavailable` (`57P01`; `57P03` when the startup window can be hit),
       `too_many_connections` (`53300`), `read_only` (`25006` from a standby), `closed` (AC-21).
-- [ ] Each message constant of §8.3 is produced by the real driver and matched by equality, or the
+- [x] Each message constant of §8.3 is produced by the real driver and matched by equality, or the
       pull request names the driver source line read and why no container scenario produces it
       (U3).
-- [ ] `57014`, `28P01`, `3D000`, `42501` and a syntax error `42601` produced for real classify as
+- [x] `57014`, `28P01`, `3D000`, `42501` and a syntax error `42601` produced for real classify as
       `null` (AC-21).
-- [ ] A server restart with idle connections raises no unhandled error, reports `idle_error`, and a
+- [x] A server restart with idle connections raises no unhandled error, reports `idle_error`, and a
       ping succeeds afterwards on the same adapter without reopening it (AC-22).
-- [ ] A read cancelled on the standby by a recovery conflict is recorded with its real SQLSTATE in
+- [x] A read cancelled on the standby by a recovery conflict is recorded with its real SQLSTATE in
       the pull request, and the admin reader's rejection is neither an outage nor a timeout, so the
       service reports `database.admin_read_failed` (U10, roadmap reading G17).
 
@@ -789,5 +789,7 @@ Completion Protocol (after the agent reports done):
 - 15.2 ✅ 2026-12-13 — the conformance kit runs on PostgreSQL 15 and 19 (38 cases each, none skipped) and the pg double is held to the real driver by ten shared scenarios
 
 - 15.3 ✅ 2026-12-13 — the module's four registration forms with one, two and eight connections, the boot failures, the injected pool, the shutdown order around the HTTP server and the acquisition timing, all against a real server
+
+- 15.4 ✅ 2026-12-13 — every outage reason of the PostgreSQL adapter produced against real PostgreSQL 15 and 19 servers, the eight driver messages matched by equality, the deliberately unclassified codes proven null, idle errors and mid-read drops survived, and the recovery conflict recorded as SQLSTATE 40001 (admin_read_failed)
 
 <!-- entries will be added as tasks complete -->

@@ -22,7 +22,7 @@ import { POSTGRES_IMAGES } from './images'
 
 import type { SetupTarget } from './admin-client'
 import type { PostgresMajor } from './images'
-import type { StartedTestContainer } from 'testcontainers'
+import type { ExecResult, StartedNetwork, StartedTestContainer } from 'testcontainers'
 
 /** The account a connection string is built for. */
 export type PostgresRoleName = 'superuser' | 'monitor'
@@ -39,6 +39,10 @@ export interface PostgresCredentials {
 export interface StartPostgresOptions {
   /** Extra server settings, each passed as `-c name=value`. */
   readonly settings?: Readonly<Record<string, string>>
+  /** A Docker network to join, so another container can reach the server by its alias. */
+  readonly network?: StartedNetwork
+  /** The name other containers on the network reach the server by. Needs `network`. */
+  readonly networkAlias?: string
 }
 
 /** A running server and what a suite needs to reach, restart and discard it. */
@@ -51,8 +55,20 @@ export interface PostgresServer extends SetupTarget {
   readonly monitor: PostgresCredentials
   /** A `postgres://` URL for a role. */
   connectionString(role: PostgresRoleName): string
+  /** The settings the server was started with, for a standby that must match them. */
+  readonly settings: Readonly<Record<string, string>>
+  /** The name other containers on the network reach the server by, when it joined one. */
+  readonly networkAlias: string | undefined
   /** Stops the PostgreSQL server (a fast shutdown) and keeps the container and its address. */
   stopServer(): Promise<void>
+  /** Kills the server's process without a shutdown, as a crash or an out-of-memory kill does. */
+  killServer(): Promise<void>
+  /** Freezes every process of the container: sockets stay open and nothing answers. */
+  pause(): Promise<void>
+  /** Thaws a paused container. */
+  unpause(): Promise<void>
+  /** Runs a command inside the container. */
+  exec(command: string[]): Promise<ExecResult>
   /** Starts a stopped server again on the same host and port and waits until it accepts clients. */
   startServer(): Promise<void>
   /** Stops and removes the container. Safe to call more than once. */
@@ -80,7 +96,7 @@ const POLL_INTERVAL_MS = 150
 /** The seconds Docker waits for the server to finish its shutdown before it kills it. */
 const STOP_GRACE_SECONDS = 10
 
-/** Docker's status for "already in the requested state" on stop, start, pause and unpause. */
+/** Docker's status for "already in the requested state" on stop and start. */
 const NOT_MODIFIED = 304
 
 /**
@@ -211,19 +227,26 @@ export async function startPostgres(
   const superuser: PostgresCredentials = { user: 'e2e_admin', password: generateSecret() }
   const monitor: PostgresCredentials = { user: MONITOR_ROLE, password: generateSecret() }
   const hostPort = await pickFreePort()
-  const container: StartedTestContainer = await new GenericContainer(POSTGRES_IMAGES[major])
+  const settings = options.settings ?? {}
+  let builder = new GenericContainer(POSTGRES_IMAGES[major])
     .withEnvironment({
       POSTGRES_USER: superuser.user,
       POSTGRES_PASSWORD: superuser.password,
       POSTGRES_DB: DATABASE
     })
-    .withCommand(buildCommand(options.settings ?? {}))
+    .withCommand(buildCommand(settings))
     .withExposedPorts({ container: POSTGRES_PORT, host: hostPort })
     // The image's entrypoint starts a temporary server to run its initialisation, then the real
     // one: the message appears twice, and only the second one means clients are accepted.
     .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
     .withStartupTimeout(STARTUP_TIMEOUT_MS)
-    .start()
+  if (options.network !== undefined) {
+    builder = builder.withNetwork(options.network)
+    if (options.networkAlias !== undefined) {
+      builder = builder.withNetworkAliases(options.networkAlias)
+    }
+  }
+  const container: StartedTestContainer = await builder.start()
   const target: SetupTarget = {
     host: container.getHost(),
     port: container.getMappedPort(POSTGRES_PORT),
@@ -236,7 +259,7 @@ export async function startPostgres(
     await container.stop({ timeout: 0 })
     throw error
   }
-  return buildServer({ major, container, target, monitor })
+  return buildServer({ major, container, target, monitor, settings, alias: options.networkAlias })
 }
 
 /** What {@link buildServer} needs. */
@@ -245,6 +268,8 @@ interface ServerParts {
   readonly container: StartedTestContainer
   readonly target: SetupTarget
   readonly monitor: PostgresCredentials
+  readonly settings: Readonly<Record<string, string>>
+  readonly alias: string | undefined
 }
 
 /**
@@ -254,14 +279,16 @@ interface ServerParts {
  * @returns The server handle.
  */
 function buildServer(parts: ServerParts): PostgresServer {
-  const { major, container, target, monitor } = parts
+  const { major, container, target, monitor, settings, alias } = parts
   const runtimeContainer = async (): Promise<DockerContainer> =>
     (await getContainerRuntimeClient()).container.getById(container.getId())
   let isClosed = false
-  return {
+  const server: PostgresServer = {
     ...target,
     major,
     monitor,
+    settings,
+    networkAlias: alias,
     connectionString(role: PostgresRoleName): string {
       const credentials = role === 'superuser' ? target.superuser : monitor
       return `postgres://${credentials.user}:${credentials.password}@${target.host}:${String(target.port)}/${target.database}`
@@ -270,6 +297,24 @@ function buildServer(parts: ServerParts): PostgresServer {
       const docker = await runtimeContainer()
       await toleratingNotModified(() => docker.stop({ t: STOP_GRACE_SECONDS }))
     },
+    async killServer(): Promise<void> {
+      const docker = await runtimeContainer()
+      await docker.kill()
+    },
+    async pause(): Promise<void> {
+      const docker = await runtimeContainer()
+      const state = (await docker.inspect()).State
+      if (state.Running && !state.Paused) {
+        await docker.pause()
+      }
+    },
+    async unpause(): Promise<void> {
+      const docker = await runtimeContainer()
+      if ((await docker.inspect()).State.Paused) {
+        await docker.unpause()
+      }
+    },
+    exec: (command) => container.exec(command),
     async startServer(): Promise<void> {
       const docker = await runtimeContainer()
       await toleratingNotModified(() => docker.start())
@@ -280,9 +325,15 @@ function buildServer(parts: ServerParts): PostgresServer {
         return
       }
       isClosed = true
-      await container.stop({ timeout: STOP_GRACE_SECONDS, remove: true, removeVolumes: true })
+      try {
+        // A paused container cannot be stopped; thaw it first.
+        await server.unpause()
+      } finally {
+        await container.stop({ timeout: STOP_GRACE_SECONDS, remove: true, removeVolumes: true })
+      }
     }
   }
+  return server
 }
 
 /** The container object of the runtime's Docker client. */
