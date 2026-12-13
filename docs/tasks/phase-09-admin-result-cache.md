@@ -1,6 +1,6 @@
 # Phase 9 — admin-result-cache
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P9
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
