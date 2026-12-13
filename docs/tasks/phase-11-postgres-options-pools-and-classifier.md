@@ -1,6 +1,6 @@
 # Phase 11 — postgres-options-pools-and-classifier
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P11
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ statements and the readers come in P12 to P14.
 | 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | ✅ Done | P0       | M    | 2.6        |
 | 11.2 | Write the `pg` double and the instrumented pool                                  | ✅ Done | P0       | L    | 11.1       |
 | 11.3 | Implement the PostgreSQL outage classifier                                       | ✅ Done | P0       | M    | 11.1       |
-| 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | 📋 ToDo | P0       | M    | 11.2       |
+| 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | ✅ Done | P0       | M    | 11.2       |
 
 ---
 
@@ -510,7 +510,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.4 — Write the `check:sql-static` and `check:admin-readonly` gates
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 11.2
@@ -528,7 +528,7 @@ in `pnpm verify` and fail on planted violations.
 
 #### Acceptance criteria
 
-- [ ] `pnpm check:sql-static` fails when a `.query(...)` call under `src/postgres/` (specs excluded)
+- [x] `pnpm check:sql-static` fails when a `.query(...)` call under `src/postgres/` (specs excluded)
       receives anything other than (a) an identifier bound to a module-level string constant of
       `src/postgres/sql/`, (b) a call of the audited completion function whose first argument is
       itself of form (a) or (c), or (c) an element access on a frozen map exported from
@@ -536,22 +536,22 @@ in `pnpm verify` and fail on planted violations.
       constant; it fails on a template literal with a substitution, a concatenation, a parameter,
       a property access, a local variable holding a map element and a configuration object
       (AC-51).
-- [ ] Form (c) fails for a map that is not frozen, that is declared outside `src/postgres/sql/`, or
+- [x] Form (c) fails for a map that is not frozen, that is declared outside `src/postgres/sql/`, or
       that holds a value other than a form (a) constant (a template literal with a substitution, a
       call, a spread, a computed or non-constant identifier), each proved by a planted fixture.
-- [ ] `pnpm check:admin-readonly` fails when a statement constant of `src/postgres/sql/` does not
+- [x] `pnpm check:admin-readonly` fails when a statement constant of `src/postgres/sql/` does not
       begin with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or `ROLLBACK`; contains,
       after removing single-quoted literals, any denylisted keyword or function of §10.7 (a `WITH`
       statement is checked whole, so a data-modifying common table expression fails); calls
       `set_config` with a third argument other than `true`; or holds a literal outside the gate's
       closed list (AC-51).
-- [ ] The literal list holds exactly the literals of the statements of §11.1, §11.4 and §11.7;
+- [x] The literal list holds exactly the literals of the statements of §11.1, §11.4 and §11.7;
       tasks 13.2 and 13.3 add the literals of their own statements, and task 13.4 audits the full
       list against §11.
-- [ ] The audited completion is one named entry in the gate (empty until task 13.2 writes the
+- [x] The audited completion is one named entry in the gate (empty until task 13.2 writes the
       function and sets the entry); a constant carrying `{schema}` is checked with its placeholder
       in place.
-- [ ] Each rule has a planted-violation fixture that fails and a clean fixture that passes; both
+- [x] Each rule has a planted-violation fixture that fails and a clean fixture that passes; both
       gates are appended to `pnpm verify` and pass on the repository.
 
 #### Files to create / modify
@@ -707,3 +707,4 @@ Completion Protocol (after the agent reports done):
 - 11.1 ✅ 2026-12-13 — adapter options, validation, pg pool resolution and parsePoolParametersFromUrl
 - 11.2 ✅ 2026-12-13 — pg double, instrumented pool timing every acquisition, pool events and figures
 - 11.3 ✅ 2026-12-13 — outage classifier matching socket codes, SQLSTATE codes and exact driver messages
+- 11.4 ✅ 2026-12-13 — Added the static-SQL and read-only gates with planted-violation fixtures, wired both into verify and documented them
