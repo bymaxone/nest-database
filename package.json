@@ -138,6 +138,7 @@
     "prettier": "^3.10.2",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.0.0",
+    "testcontainers": "^12.2.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",

@@ -11,9 +11,7 @@ const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: '.',
-  // The suites live under `test/e2e/`; the root is `test/` so the run is valid before the first
-  // suite exists.
-  roots: ['<rootDir>/test'],
+  roots: ['<rootDir>/test/e2e'],
   testMatch: ['**/*.e2e-spec.ts'],
   moduleFileExtensions: ['ts', 'mjs', 'js', 'json'],
   moduleNameMapper: {
@@ -27,13 +25,13 @@ const config: Config = {
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.jest.json' }]
   },
+  // A suite's `beforeAll` carries its own, larger timeout for an image pull; a test is bounded here.
   testTimeout: 120_000,
   maxWorkers: 1,
   clearMocks: true,
   restoreMocks: true,
-  // No end-to-end suite exists until the first database phase; this flag is removed with it, so
-  // that afterwards a pattern matching nothing fails the run.
-  passWithNoTests: true
+  // A pattern that matches nothing fails the run instead of passing it.
+  passWithNoTests: false
 }
 
 export default config

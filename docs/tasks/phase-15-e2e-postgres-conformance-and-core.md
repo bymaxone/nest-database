@@ -1,6 +1,6 @@
 # Phase 15 — e2e-postgres-conformance-and-core
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P15
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -51,7 +51,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 
 | ID   | Task                                                                       | Status  | Priority | Size | Depends on      |
 | ---- | -------------------------------------------------------------------------- | ------- | -------- | ---- | --------------- |
-| 15.1 | Pin the containers by digest and write the PostgreSQL harness              | 📋 ToDo | P0       | L    | 14.4, 5.3, 10.5 |
+| 15.1 | Pin the containers by digest and write the PostgreSQL harness              | ✅ Done | P0       | L    | 14.4, 5.3, 10.5 |
 | 15.2 | Run the conformance kit on PostgreSQL 15 and 19 and check the double       | 📋 ToDo | P0       | M    | 15.1            |
 | 15.3 | Prove the pool lifecycle, the module and acquisition timing                | 📋 ToDo | P0       | M    | 15.1            |
 | 15.4 | Produce every outage reason for real and match the driver messages         | 📋 ToDo | P0       | L    | 15.1            |
@@ -63,7 +63,7 @@ The admin end-to-end suites are P16. Docker is required from here on.
 
 ### Task 15.1 — Pin the containers by digest and write the PostgreSQL harness
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 14.4, 5.3, 10.5
@@ -78,19 +78,19 @@ configuration strict, and run `pnpm test:e2e` in CI.
 
 #### Acceptance criteria
 
-- [ ] `test/e2e/support/images.ts` is the only place an image reference appears; each reference is
+- [x] `test/e2e/support/images.ts` is the only place an image reference appears; each reference is
       `postgres:<tag>@sha256:<digest>`, resolved from the registry, with the command that resolved it
       in a comment; the digests and the resolution output are in the pull request.
-- [ ] `testcontainers` is a dev dependency; `passWithNoTests` is gone from `jest.e2e.config.ts`.
-- [ ] The container helper starts a server with `shared_preload_libraries = 'pg_stat_statements'`,
+- [x] `testcontainers` is a dev dependency; `passWithNoTests` is gone from `jest.e2e.config.ts`.
+- [x] The container helper starts a server with `shared_preload_libraries = 'pg_stat_statements'`,
       creates the extension, creates the role of §17.1 with a generated password, and exposes a stop
       and start that keep the same host and port.
-- [ ] `createPostgresHarness` implements every member of `AdapterConformanceHarness<Pool>` (§16.2),
+- [x] `createPostgresHarness` implements every member of `AdapterConformanceHarness<Pool>` (§16.2),
       and `secrets` lists every password, the connection string and the host it configured.
-- [ ] A smoke suite starts each image, runs `SELECT version()` through `postgresAdapter`, stops and
+- [x] A smoke suite starts each image, runs `SELECT version()` through `postgresAdapter`, stops and
       starts the server, pings again on the same adapter, and stops the container in `afterAll` even
       when a test failed.
-- [ ] `.github/workflows/ci.yml` has an `e2e` job running `pnpm test:e2e` that the `CI passed` job
+- [x] `.github/workflows/ci.yml` has an `e2e` job running `pnpm test:e2e` that the `CI passed` job
       depends on.
 
 #### Files to create / modify
@@ -783,5 +783,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 15.1 ✅ 2026-12-13 — the two images are pinned by digest in one file, the container helpers, the PostgreSQL conformance harness, the smoke suite and the end-to-end CI job
 
 <!-- entries will be added as tasks complete -->
