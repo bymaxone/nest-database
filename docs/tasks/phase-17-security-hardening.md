@@ -1,6 +1,6 @@
 # Phase 17 — security-hardening
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P17
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -47,7 +47,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 
 | ID   | Task                                                                      | Status  | Priority | Size | Depends on |
 | ---- | ------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 17.1 | Write the secrets test of §18.3                                           | 📋 ToDo | P0       | L    | 16.6       |
+| 17.1 | Write the secrets test of §18.3                                           | ✅ Done | P0       | L    | 16.6       |
 | 17.2 | Write the threat matrix with a failing-without-mitigation test per threat | 📋 ToDo | P0       | M    | 17.1       |
 | 17.3 | Audit the public surface: exports, JSDoc, parameters, labels              | 📋 ToDo | P0       | M    | 17.1       |
 | 17.4 | Review §15 against the contract as built                                  | 📋 ToDo | P1       | S    | 17.3       |
@@ -58,7 +58,7 @@ contract as built. A finding is fixed here only when it is a confirmed defect of
 
 ### Task 17.1 — Write the secrets test of §18.3
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.6
@@ -73,22 +73,22 @@ additional sensitive pattern and as a refused pattern entry.
 
 #### Acceptance criteria
 
-- [ ] Sentinels are planted in the connection string, the password, the admin connection string,
+- [x] Sentinels are planted in the connection string, the password, the admin connection string,
       the admin password, a TLS key and the host name, and the test exercises every public method
       of `DatabaseService`, `DatabaseAdminService`, `DatabaseHealthIndicator`,
       `DatabasePoolMetrics`, the PostgreSQL providers and the adapter's `describe` and
       `describeCapabilities`, each through success and failure (AC-57).
-- [ ] No sentinel appears in any returned value, any thrown exception's `message`, `details` or
+- [x] No sentinel appears in any returned value, any thrown exception's `message`, `details` or
       `getResponse()` body, any event payload field other than the raw `error`, any metric line of
       a scrape, any health detail, or any entry of the admin cache (AC-57).
-- [ ] Every thrown `DatabaseException`'s `details` keys are members of the allowlist of §12.1
+- [x] Every thrown `DatabaseException`'s `details` keys are members of the allowlist of §12.1
       (roadmap G7).
-- [ ] A sentinel given as an additional sensitive pattern appears in no output, and an
+- [x] A sentinel given as an additional sensitive pattern appears in no output, and an
       `additionalSensitivePatterns` entry refused at boot (a control character inside a sentinel)
       is in neither the exception's message nor its `details` (AC-38).
-- [ ] The admin cache, inspected after every read, holds no raw client address, no withheld text
+- [x] The admin cache, inspected after every read, holds no raw client address, no withheld text
       and no text beyond the cap (AC-50).
-- [ ] The test runs once without a socket (the `pg` double) and once against a real PostgreSQL
+- [x] The test runs once without a socket (the `pg` double) and once against a real PostgreSQL
       container whose password is the sentinel.
 
 #### Files to create / modify
@@ -615,5 +615,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 17.1 ✅ 2026-12-13 — the secrets test of §18.3 over the pg double, the fake adapter and a real PostgreSQL 19 server, with a scanner that walks every output, the admin cache and the metrics
 
 <!-- entries will be added as tasks complete -->

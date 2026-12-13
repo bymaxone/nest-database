@@ -49,6 +49,10 @@ export interface StartPostgresOptions {
    * create the extension itself, or leave it absent.
    */
   readonly isPreloaded?: boolean
+  /** The superuser's password. Default: generated for the run. */
+  readonly superuserPassword?: string
+  /** The monitoring role's password. Default: generated for the run. */
+  readonly monitorPassword?: string
 }
 
 /** A running server and what a suite needs to reach, restart and discard it. */
@@ -249,8 +253,14 @@ export async function startPostgres(
   major: PostgresMajor,
   options: StartPostgresOptions = {}
 ): Promise<PostgresServer> {
-  const superuser: PostgresCredentials = { user: 'e2e_admin', password: generateSecret() }
-  const monitor: PostgresCredentials = { user: MONITOR_ROLE, password: generateSecret() }
+  const superuser: PostgresCredentials = {
+    user: 'e2e_admin',
+    password: options.superuserPassword ?? generateSecret()
+  }
+  const monitor: PostgresCredentials = {
+    user: MONITOR_ROLE,
+    password: options.monitorPassword ?? generateSecret()
+  }
   const hostPort = await pickFreePort()
   const settings = options.settings ?? {}
   let builder = new GenericContainer(POSTGRES_IMAGES[major])

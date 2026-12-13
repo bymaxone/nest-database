@@ -16,13 +16,14 @@ const config: Config = {
   testEnvironment: 'node',
   rootDir: '.',
   // `test/support` holds the helpers the specs import and `test/doubles` the hand-written double of
-  // the driver, with its own spec. Both are roots so that the mutation runner, which selects the
+  // the driver, with its own spec, and `test/security` the secrets test and the threat matrix. All are roots so that the mutation runner, which selects the
   // specs related to a mutated file, follows an import through them.
   roots: [
     '<rootDir>/src',
     '<rootDir>/scripts/__tests__',
     '<rootDir>/test/support',
-    '<rootDir>/test/doubles'
+    '<rootDir>/test/doubles',
+    '<rootDir>/test/security'
   ],
   testMatch: ['**/*.spec.ts'],
   moduleFileExtensions: ['ts', 'mjs', 'js', 'json'],
