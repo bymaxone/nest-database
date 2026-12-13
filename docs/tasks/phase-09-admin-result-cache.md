@@ -1,6 +1,6 @@
 # Phase 9 — admin-result-cache
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 0 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 3 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P9
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -59,7 +59,7 @@ shutdown. It changes no public signature.
 
 | ID  | Task                                                           | Status  | Priority | Size | Depends on |
 | --- | -------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 9.1 | Implement the bounded cache store                              | 📋 ToDo | P0       | M    | 8.4        |
+| 9.1 | Implement the bounded cache store                              | ✅ Done | P0       | M    | 8.4        |
 | 9.2 | Share reads in flight and honour aborts and bypass             | 📋 ToDo | P0       | M    | 9.1        |
 | 9.3 | Wire the cache into every server read and empty it at shutdown | 📋 ToDo | P0       | M    | 9.2        |
 
@@ -69,7 +69,7 @@ shutdown. It changes no public signature.
 
 ### Task 9.1 — Implement the bounded cache store
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 8.4
@@ -83,16 +83,16 @@ dropped first, values deeply frozen, no timer.
 
 #### Acceptance criteria
 
-- [ ] An entry is returned while `now − readAt < cacheTtlMs` and dropped at the first lookup at or
+- [x] An entry is returned while `now − readAt < cacheTtlMs` and dropped at the first lookup at or
       past it; the store starts no timer (`jest.getTimerCount()` stays `0`) (AC-49).
-- [ ] Storing the 129th distinct entry drops the entry with the oldest `readAt` (AC-49).
-- [ ] `cacheTtlMs: 0` stores nothing (AC-49).
-- [ ] A stored value is deeply frozen: mutating any nested member of a returned value throws in
+- [x] Storing the 129th distinct entry drops the entry with the oldest `readAt` (AC-49).
+- [x] `cacheTtlMs: 0` stores nothing (AC-49).
+- [x] A stored value is deeply frozen: mutating any nested member of a returned value throws in
       strict mode (AC-49).
-- [ ] The key builder gives one key for `listDatasets()` and `listDatasets({ limit: 20 })` with
+- [x] The key builder gives one key for `listDatasets()` and `listDatasets({ limit: 20 })` with
       `defaultLimit: 20` (the key is built after defaults), two for `limit` 20 and 21, and two for the
       same read on two connections (AC-49).
-- [ ] `clear()` empties the store.
+- [x] `clear()` empties the store.
 
 #### Files to create / modify
 
@@ -547,5 +547,7 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 9.1 ✅ 2026-12-12 — bounded AdminReadCache (oldest readAt evicted, no timer), key builder and deep freeze, at 100% coverage
 
 <!-- entries will be added as tasks complete -->
