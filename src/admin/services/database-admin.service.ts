@@ -23,10 +23,11 @@ import {
   readLimit,
   readSortBy
 } from '../config/validate-read-params'
+import { groupClientAddresses } from '../utils/group-client-addresses'
 import { AdminReadRunner, truncateRows } from './admin-read-runner'
 
 import type { ResolvedDatabaseAdminOptions } from '../interfaces/database-admin-options.interface'
-import type { DatasetListParams, StoreSizeParams } from '../types'
+import type { DatasetListParams, SessionsParams, StoreSizeParams } from '../types'
 import type {
   BymaxDatabaseModuleOptions,
   DatabaseCapabilities,
@@ -37,7 +38,8 @@ import type {
   AdminReadEnvelope,
   DatabaseConnectionSummary,
   DatasetListResult,
-  DatasetSortKey
+  DatasetSortKey,
+  SessionsByState
 } from '@bymax-one/nest-database/shared'
 
 /** The sort key `listDatasets` uses when the caller names none. */
@@ -45,6 +47,9 @@ const DEFAULT_DATASET_SORT: DatasetSortKey = 'total_bytes'
 
 /** The members `getStoreSize` accepts besides the common ones: none. */
 const STORE_SIZE_KEYS: readonly string[] = Object.freeze([])
+
+/** The members `getSessionsByState` accepts besides the common ones: none. */
+const SESSION_KEYS: readonly string[] = Object.freeze([])
 
 /** The members `listDatasets` accepts besides the common ones. */
 const DATASET_KEYS: readonly string[] = Object.freeze(['limit', 'sortBy'])
@@ -194,6 +199,50 @@ export class DatabaseAdminService {
         const { items, isTruncated } = truncateRows(raw.items, limit)
         return { items, limit, isTruncated: isTruncated || raw.isScanTruncated, sortBy }
       }
+    })
+  }
+
+  /**
+   * Counts the sessions of the store a connection addresses, by state and by masked client.
+   *
+   * Client addresses are masked and grouped inside the call: no raw address is returned, logged,
+   * recorded or kept.
+   *
+   * @param params - `connection`, `signal` and `shouldBypassCache`; nothing else is accepted.
+   * @returns The envelope: `total`, the server's session `limit`, `byState`, `waitingOnLock` and
+   *   `byClient` (`null` when the engine cannot group by client or `clientLimit` is `0`).
+   * @throws DatabaseException `database.invalid_query` for an unknown member or a value of the wrong
+   *   type; `database.connection_not_found` for an unknown connection; the rejections of a failed
+   *   read, as `getStoreSize`.
+   */
+  async getSessionsByState(params?: SessionsParams): Promise<AdminReadEnvelope<SessionsByState>> {
+    const { connection, signal, shouldBypassCache } = this.#commonParams(params, SESSION_KEYS)
+    const { clientLimit, clientAddressLimit } = this.#options
+    return this.#runner.run({
+      connection,
+      read: 'sessions',
+      isSupported: this.#capabilitiesOf(connection).commonReads.sessions,
+      signal,
+      shouldBypassCache,
+      cacheKey: [connection, 'sessions'],
+      // `0` means "do not read addresses": the adapter then returns `byClient: null`.
+      execute: (reader, context) =>
+        reader.readSessions(
+          { clientAddressLimit: clientLimit === 0 ? 0 : clientAddressLimit },
+          context
+        ),
+      // The raw addresses exist only here: the result is built member by member and never holds
+      // the adapter's rows.
+      finish: (raw) => ({
+        total: raw.total,
+        limit: raw.limit,
+        byState: raw.byState.map(({ state, count }) => ({ state, count })),
+        waitingOnLock: raw.waitingOnLock,
+        byClient:
+          clientLimit === 0 || raw.byClient === null
+            ? null
+            : groupClientAddresses(raw.byClient, { clientLimit, clientAddressLimit })
+      })
     })
   }
 

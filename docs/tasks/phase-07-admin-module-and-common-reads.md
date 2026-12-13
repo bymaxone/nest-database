@@ -1,6 +1,6 @@
 # Phase 7 — admin-module-and-common-reads
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 5 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P7
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -94,7 +94,7 @@ These complete the specification where it is silent; each is applied by the task
 | 7.2 | Define the admin parameter types and re-export the result shapes               | ✅ Done | P0       | S    | 7.1        |
 | 7.3 | Implement the read pipeline: validation, deadline, error translation, counting | ✅ Done | P0       | L    | 7.2        |
 | 7.4 | Implement the in-memory methods, `getStoreSize` and `listDatasets`             | ✅ Done | P0       | M    | 7.3        |
-| 7.5 | Implement client-address masking and `getSessionsByState`                      | 📋 ToDo | P0       | M    | 7.4        |
+| 7.5 | Implement client-address masking and `getSessionsByState`                      | ✅ Done | P0       | M    | 7.4        |
 | 7.6 | Implement `describeConfig`                                                     | 📋 ToDo | P0       | M    | 7.5        |
 
 ---
@@ -769,7 +769,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 7.5 — Implement client-address masking and `getSessionsByState`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 7.4
@@ -782,23 +782,23 @@ and implement `getSessionsByState` so that no raw address leaves the method call
 
 #### Acceptance criteria
 
-- [ ] `203.0.113.47` → `203.0.113.x`; `2001:db8:12:3400::5` → `2001:db8:12:x`;
+- [x] `203.0.113.47` → `203.0.113.x`; `2001:db8:12:3400::5` → `2001:db8:12:x`;
       `::ffff:203.0.113.47` → `203.0.113.x`; an unparseable value (an empty string, a host name,
       `999.1.1.1`, a CIDR suffix) → `x`; parsing uses `node:net` `isIPv4`/`isIPv6` only (AC-45).
-- [ ] Masking precedes grouping: `203.0.113.47` with 3 sessions and `203.0.113.48` with 2 become one
+- [x] Masking precedes grouping: `203.0.113.47` with 3 sessions and `203.0.113.48` with 2 become one
       group of 5 (AC-45).
-- [ ] With `clientLimit > 0` the reader is called with `clientAddressLimit`; more than
+- [x] With `clientLimit > 0` the reader is called with `clientAddressLimit`; more than
       `clientAddressLimit` addresses → the last is dropped and `hasExactCounts: false`; at most the
       limit → `true`; groups sorted by count descending then by masked address; more than
       `clientLimit` groups → the smallest dropped and `isTruncated: true` (AC-46).
-- [ ] With `clientLimit: 0` the reader is called with `clientAddressLimit: 0` and `byClient` is
+- [x] With `clientLimit: 0` the reader is called with `clientAddressLimit: 0` and `byClient` is
       `null`; a reader `byClient: null` stays `null` (AC-46).
-- [ ] `getSessionsByState` returns `AdminReadEnvelope<SessionsByState>` with `total`, `limit`,
+- [x] `getSessionsByState` returns `AdminReadEnvelope<SessionsByState>` with `total`, `limit`,
       `byState` and `waitingOnLock` copied from the reader, records `sessions`, and accepts only
       `connection`, `signal`, `shouldBypassCache`; every case of §14.10 that needs no server and
       names no section holds on it (an extra property, `shouldBypassCache: 'true'`, a `signal`
       already aborted or aborting mid-read) (AC-28).
-- [ ] No raw address appears in the result, in a thrown error, in the recorded observation, or in
+- [x] No raw address appears in the result, in a thrown error, in the recorded observation, or in
       any object reachable from the service after the call.
 
 #### Files to create / modify
@@ -1093,5 +1093,7 @@ Completion Protocol (after the agent reports done):
 - 7.3 ✅ 2026-12-12 — added the parameter validators with no coercion, the clearable read deadline, the error translation and the runner that gives every read one envelope and exactly one tally record
 
 - 7.4 ✅ 2026-12-12 — added DatabaseAdminService with the connection list, the capabilities and pool figures, getStoreSize and listDatasets, registered in the admin module
+
+- 7.5 ✅ 2026-12-12 — added the client address masking and grouping and getSessionsByState, which returns masked groups and never a raw address
 
 <!-- entries will be added as tasks complete -->
