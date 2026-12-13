@@ -22,6 +22,7 @@ import {
   jestArguments,
   outcomeOf,
   proveEntry,
+  parseArguments,
   proveMatrix,
   runJest,
   THREAT_IDS,
@@ -308,6 +309,20 @@ describe('proveEntry', () => {
     )
     expect(asked).toHaveLength(1)
     expect(existsSync(copy[0] ?? '')).toBe(false)
+  })
+})
+
+describe('parseArguments', () => {
+  it.each([
+    [[], { rootDir: '.', only: undefined }],
+    [['/repo'], { rootDir: '/repo', only: undefined }],
+    [['/repo', '--only', 'T1,T7'], { rootDir: '/repo', only: ['T1', 'T7'] }],
+    [['--only', 'T1', '/repo'], { rootDir: '/repo', only: ['T1'] }],
+    [['--only', 'T1'], { rootDir: '.', only: ['T1'] }],
+    [['/repo', '--only'], { rootDir: '/repo', only: [''] }]
+  ])('reads %j', (args, expected) => {
+    // Act / Assert
+    expect(parseArguments(args)).toStrictEqual(expected)
   })
 })
 

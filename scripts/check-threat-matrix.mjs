@@ -388,18 +388,31 @@ export async function run(rootDir, only, shouldStop = () => false) {
   return failed === 0 ? 0 : 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2)
+/**
+ * Reads the command line: the repository root, and the ids after `--only`.
+ *
+ * @param {readonly string[]} args - The arguments after the script's path.
+ * @returns {{ rootDir: string, only: string[] | undefined }} The root, `.` when none is given, and
+ *   the ids asked for, `undefined` without `--only`.
+ */
+export function parseArguments(args) {
   const onlyIndex = args.indexOf('--only')
   const only = onlyIndex === -1 ? undefined : (args[onlyIndex + 1] ?? '').split(',')
-  const positional = args.filter((arg, index) => !arg.startsWith('--') && index !== onlyIndex + 1)
+  const positional = args.filter(
+    (arg, index) => !arg.startsWith('--') && (onlyIndex === -1 || index !== onlyIndex + 1)
+  )
+  return { rootDir: positional[0] ?? '.', only }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { rootDir, only } = parseArguments(process.argv.slice(2))
   let isInterrupted = false
   const interrupt = () => {
     isInterrupted = true
   }
   process.once('SIGINT', interrupt)
   process.once('SIGTERM', interrupt)
-  run(positional[0] ?? '.', only, () => isInterrupted).then(
+  run(rootDir, only, () => isInterrupted).then(
     (code) => {
       process.exitCode = code
     },
