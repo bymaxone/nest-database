@@ -1,6 +1,6 @@
 # Phase 11 — postgres-options-pools-and-classifier
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P11
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -54,7 +54,7 @@ statements and the readers come in P12 to P14.
 | ---- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | ✅ Done | P0       | M    | 2.6        |
 | 11.2 | Write the `pg` double and the instrumented pool                                  | ✅ Done | P0       | L    | 11.1       |
-| 11.3 | Implement the PostgreSQL outage classifier                                       | 📋 ToDo | P0       | M    | 11.1       |
+| 11.3 | Implement the PostgreSQL outage classifier                                       | ✅ Done | P0       | M    | 11.1       |
 | 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | 📋 ToDo | P0       | M    | 11.2       |
 
 ---
@@ -386,7 +386,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.3 — Implement the PostgreSQL outage classifier
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 11.1
@@ -400,16 +400,16 @@ unrecognised return `null`; the function never throws for any input.
 
 #### Acceptance criteria
 
-- [ ] Every row of the table of §8.3 classifies as stated, each with a match test and a near-miss
+- [x] Every row of the table of §8.3 classifies as stated, each with a match test and a near-miss
       test (a message that contains the text but is not equal to it, a code one character off)
       (AC-21).
-- [ ] `57014`, `28000`, `28P01`, `3D000`, `42501`, `53100`, `53200` and an unknown code return
+- [x] `57014`, `28000`, `28P01`, `3D000`, `42501`, `53100`, `53200` and an unknown code return
       `null` (AC-21).
-- [ ] Every message constant is found verbatim in the installed `pg` or `pg-pool` source and the
+- [x] Every message constant is found verbatim in the installed `pg` or `pg-pool` source and the
       file of each is cited in the pull request (U3).
-- [ ] The function never throws for `null`, `undefined`, a primitive, a frozen object, a `Proxy`
+- [x] The function never throws for `null`, `undefined`, a primitive, a frozen object, a `Proxy`
       whose traps throw, and an object with a throwing `code` or `message` getter.
-- [ ] It examines one value only; walking `cause` is the core's job (§8.2).
+- [x] It examines one value only; walking `cause` is the core's job (§8.2).
 
 #### Files to create / modify
 
@@ -706,3 +706,4 @@ Completion Protocol (after the agent reports done):
 
 - 11.1 ✅ 2026-12-13 — adapter options, validation, pg pool resolution and parsePoolParametersFromUrl
 - 11.2 ✅ 2026-12-13 — pg double, instrumented pool timing every acquisition, pool events and figures
+- 11.3 ✅ 2026-12-13 — outage classifier matching socket codes, SQLSTATE codes and exact driver messages

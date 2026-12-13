@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 11 / 19 phases done (58%) · **Tasks done**: 52 / 86
+**Overall progress**: 🔄 11 / 19 phases done (58%) · **Tasks done**: 53 / 86
 
 | ID  | Phase file                                                                                                                             | Status         | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- |
@@ -27,7 +27,7 @@ the roadmap (roadmap § "Update protocol").
 | P8  | [phase-08-admin-text-rules-slow-operations-and-sections.md](./phase-08-admin-text-rules-slow-operations-and-sections.md)               | ✅ Done        | 4/4      | M    |
 | P9  | [phase-09-admin-result-cache.md](./phase-09-admin-result-cache.md)                                                                     | ✅ Done        | 3/3      | M    |
 | P10 | [phase-10-observability.md](./phase-10-observability.md)                                                                               | ✅ Done        | 5/5      | M    |
-| P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 🔄 In Progress | 2/4      | L    |
+| P11 | [phase-11-postgres-options-pools-and-classifier.md](./phase-11-postgres-options-pools-and-classifier.md)                               | 🔄 In Progress | 3/4      | L    |
 | P12 | [phase-12-postgres-reader-common-reads.md](./phase-12-postgres-reader-common-reads.md)                                                 | 📋 ToDo        | 0/4      | L    |
 | P13 | [phase-13-postgres-constant-check-slow-operations-and-sections.md](./phase-13-postgres-constant-check-slow-operations-and-sections.md) | 📋 ToDo        | 0/4      | L    |
 | P14 | [phase-14-postgres-adapter-and-providers.md](./phase-14-postgres-adapter-and-providers.md)                                             | 📋 ToDo        | 0/4      | M    |
