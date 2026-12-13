@@ -1,6 +1,6 @@
 # Phase 11 — postgres-options-pools-and-classifier
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 1 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 2 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P11
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -53,7 +53,7 @@ statements and the readers come in P12 to P14.
 | ID   | Task                                                                             | Status  | Priority | Size | Depends on |
 | ---- | -------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
 | 11.1 | Implement the adapter options, their validation and `parsePoolParametersFromUrl` | ✅ Done | P0       | M    | 2.6        |
-| 11.2 | Write the `pg` double and the instrumented pool                                  | 📋 ToDo | P0       | L    | 11.1       |
+| 11.2 | Write the `pg` double and the instrumented pool                                  | ✅ Done | P0       | L    | 11.1       |
 | 11.3 | Implement the PostgreSQL outage classifier                                       | 📋 ToDo | P0       | M    | 11.1       |
 | 11.4 | Write the `check:sql-static` and `check:admin-readonly` gates                    | 📋 ToDo | P0       | M    | 11.2       |
 
@@ -230,7 +230,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 11.2 — Write the `pg` double and the instrumented pool
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 11.1
@@ -245,21 +245,21 @@ driver's public counters.
 
 #### Acceptance criteria
 
-- [ ] The double models the members the adapter uses — `connect` in both forms, `query` obtaining
+- [x] The double models the members the adapter uses — `connect` in both forms, `query` obtaining
       its client through `this.connect`, `end`, the events `connect`, `remove` and `error`, the
       getters `totalCount`, `idleCount`, `waitingCount`, and a client with `query` and
       `release(destroy?)` — and records every statement text and bind values sent.
-- [ ] The installed `pg-pool` source is read to confirm that `query` calls `this.connect` and that
+- [x] The installed `pg-pool` source is read to confirm that `query` calls `this.connect` and that
       `connect` accepts a callback; the file and lines are cited in the pull request (U4).
-- [ ] The subclass is built from the `Pool` class handed to it (the driver is loaded at `open`),
+- [x] The subclass is built from the `Pool` class handed to it (the driver is loaded at `open`),
       overrides `connect` only, adds no public member, and reports `acquired`, `timeout` (the
       message `timeout exceeded when trying to connect`, matched by equality) or `error` with a
       duration in milliseconds, for the promise form, the callback form and `pool.query`, on the
       double (AC-20).
-- [ ] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
+- [x] Pool events map `connect` → `connection_opened`, `remove` → `connection_closed`, `error` →
       `idle_error` with the error; an `error` listener is always attached so an idle failure is
       never an unhandled event.
-- [ ] `readPoolFigures` returns `limit` from the resolved `max`, `open` = `totalCount`, `idle` =
+- [x] `readPoolFigures` returns `limit` from the resolved `max`, `open` = `totalCount`, `idle` =
       `idleCount`, `inUse` = `totalCount - idleCount`, `waiting` = `waitingCount`, and
       `open === inUse + idle` holds.
 
@@ -705,3 +705,4 @@ Completion Protocol (after the agent reports done):
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
 
 - 11.1 ✅ 2026-12-13 — adapter options, validation, pg pool resolution and parsePoolParametersFromUrl
+- 11.2 ✅ 2026-12-13 — pg double, instrumented pool timing every acquisition, pool events and figures

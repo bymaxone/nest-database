@@ -15,9 +15,15 @@ const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: '.',
-  // `test/support` holds the helpers the specs import. It is a root so that the mutation runner,
-  // which selects the specs related to a mutated file, follows an import through a helper.
-  roots: ['<rootDir>/src', '<rootDir>/scripts/__tests__', '<rootDir>/test/support'],
+  // `test/support` holds the helpers the specs import and `test/doubles` the hand-written double of
+  // the driver, with its own spec. Both are roots so that the mutation runner, which selects the
+  // specs related to a mutated file, follows an import through them.
+  roots: [
+    '<rootDir>/src',
+    '<rootDir>/scripts/__tests__',
+    '<rootDir>/test/support',
+    '<rootDir>/test/doubles'
+  ],
   testMatch: ['**/*.spec.ts'],
   moduleFileExtensions: ['ts', 'mjs', 'js', 'json'],
   // The package specifiers resolve to the sources, so a spec imports the library the way a
