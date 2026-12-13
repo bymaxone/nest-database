@@ -27,7 +27,7 @@
 > Update this every time a phase moves status. Recompute % from the table below.
 
 **Overall progress**: 🔄 18 / 19 phases done (95%)
-**Tasks done**: 84 / 86
+**Tasks done**: 85 / 86
 **Active phase**: P18 — docs-and-release
 **Blocked**: —
 
@@ -55,7 +55,7 @@
 | P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done        | 5/5      | L    | 2026-12-13   |
 | P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | ✅ Done        | 6/6      | L    | 2026-12-13   |
 | P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | ✅ Done        | 4/4      | M    | 2026-12-13   |
-| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 🔄 In Progress | 3/5      | M    | 2026-12-13   |
+| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 🔄 In Progress | 4/5      | M    | 2026-12-13   |
 
 ---
 

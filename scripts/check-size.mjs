@@ -1,9 +1,10 @@
 /**
  * Size gate: the brotli size of each subpath bundle against its budget.
  *
- * The six budgets are a constant table. They are provisional and sized for the full design;
- * the release phase replaces them with the measured size plus headroom. The reserved subpaths
- * `./mongodb` and `./mysql` have no bundle and no entry here.
+ * The six budgets are a constant table. Each is the measured brotli size of the subpath plus 10%
+ * headroom, rounded up to the next 0.5 KiB. A budget is raised only with the reason written in the
+ * pull request that raises it. The reserved subpaths `./mongodb` and `./mysql` have no bundle and
+ * no entry here.
  *
  * Usage: `node scripts/check-size.mjs [distDir]`. Exits non-zero when a bundle is over budget or
  * missing.
@@ -15,14 +16,18 @@ import { brotliCompressSync, constants } from 'node:zlib'
 
 const BYTES_PER_KIB = 1024
 
-/** Budget in KiB of brotli-compressed `index.mjs`, keyed by the directory under `dist/`. */
+/**
+ * Budget in KiB of brotli-compressed `index.mjs`, keyed by the directory under `dist/`: the
+ * measured size plus 10%, rounded up to the next 0.5 KiB (measured: server 12.00, admin 12.96,
+ * observability 3.21, postgres 12.44, testing 12.59, shared 1.88).
+ */
 export const BUDGETS_KIB = Object.freeze({
-  server: 16,
-  admin: 16,
-  observability: 6,
-  postgres: 24,
-  testing: 16,
-  shared: 3
+  server: 13.5,
+  admin: 14.5,
+  observability: 4,
+  postgres: 14,
+  testing: 14,
+  shared: 2.5
 })
 
 /**

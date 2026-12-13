@@ -12,7 +12,7 @@ the roadmap (roadmap § "Update protocol").
 
 ## Phase files
 
-**Overall progress**: 🔄 18 / 19 phases done (95%) · **Tasks done**: 84 / 86
+**Overall progress**: 🔄 18 / 19 phases done (95%) · **Tasks done**: 85 / 86
 
 | ID  | Phase file                                                                                                                             | Status         | Progress | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | ---- |
@@ -34,7 +34,7 @@ the roadmap (roadmap § "Update protocol").
 | P15 | [phase-15-e2e-postgres-conformance-and-core.md](./phase-15-e2e-postgres-conformance-and-core.md)                                       | ✅ Done        | 5/5      | L    |
 | P16 | [phase-16-e2e-admin-reads.md](./phase-16-e2e-admin-reads.md)                                                                           | ✅ Done        | 6/6      | L    |
 | P17 | [phase-17-security-hardening.md](./phase-17-security-hardening.md)                                                                     | ✅ Done        | 4/4      | M    |
-| P18 | [phase-18-docs-and-release.md](./phase-18-docs-and-release.md)                                                                         | 🔄 In Progress | 3/5      | M    |
+| P18 | [phase-18-docs-and-release.md](./phase-18-docs-and-release.md)                                                                         | 🔄 In Progress | 4/5      | M    |
 
 ---
 

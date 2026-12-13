@@ -73,6 +73,7 @@
     "build": "pnpm clean && tsup",
     "check:api": "node scripts/check-api.mjs",
     "api:update": "node scripts/check-api.mjs --update",
+    "smoke": "node scripts/smoke/run-smoke.mjs",
     "check:exports": "attw --pack . --profile esm-only",
     "size": "node scripts/check-size.mjs",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
@@ -88,7 +89,7 @@
     "check:surface": "node scripts/check-public-surface.mjs",
     "check:threats": "node scripts/check-threat-matrix.mjs",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },
   "dependencies": {},
   "peerDependencies": {

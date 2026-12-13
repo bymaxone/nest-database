@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,7 +55,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 | 18.1 | Write the README                                                        | ✅ Done | P0       | L    | 17.4       |
 | 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | ✅ Done | P0       | M    | 18.1       |
 | 18.3 | Build the API-surface gate and commit its baseline                      | ✅ Done | P0       | M    | 18.2       |
-| 18.4 | Write the dogfood smoke test and set the final size budgets             | 📋 ToDo | P0       | M    | 18.3       |
+| 18.4 | Write the dogfood smoke test and set the final size budgets             | ✅ Done | P0       | M    | 18.3       |
 | 18.5 | Add the release workflow and audit §26                                  | 📋 ToDo | P0       | M    | 18.4       |
 
 ---
@@ -441,7 +441,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.4 — Write the dogfood smoke test and set the final size budgets
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.3
@@ -459,19 +459,19 @@ plus headroom.
 
 #### Acceptance criteria
 
-- [ ] `pnpm smoke` packs the package, installs the tarball and the required peers into a scratch
+- [x] `pnpm smoke` packs the package, installs the tarball and the required peers into a scratch
       ESM project and a scratch CommonJS project, and resolves all six subpaths in each: the ESM
       project by `import`, the CommonJS project by `require()` of the same `index.mjs` files
       (AC-03).
-- [ ] In a scratch project without `pg`, `.`, `./admin`, `./observability`, `./testing` and
+- [x] In a scratch project without `pg`, `.`, `./admin`, `./observability`, `./testing` and
       `./shared` load by `import` and by `require()`, and booting a module with `postgresAdapter` fails with
       `database.driver_missing` and `details.engine: 'postgres'` (AC-04).
-- [ ] By `import` and by `require()`, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
+- [x] By `import` and by `require()`, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
       and `BymaxDatabaseAdminModule` resolves `DatabaseAdminService` and lists the connection,
       which proves the subpaths share one copy of the core's classes and tokens (§3.2).
-- [ ] `scripts/check-size.mjs` holds the measured brotli size of each subpath plus a stated
+- [x] `scripts/check-size.mjs` holds the measured brotli size of each subpath plus a stated
       headroom, and `pnpm size` passes.
-- [ ] `smoke` is appended to `pnpm verify` after `check:api`; the scratch projects live under the
+- [x] `smoke` is appended to `pnpm verify` after `check:api`; the scratch projects live under the
       system temporary directory and are removed afterwards.
 
 #### Files to create / modify
@@ -743,5 +743,7 @@ Completion Protocol (after the agent reports done):
 - 18.2 ✅ 2026-12-13 — CHANGELOG 0.1.0 entry with Apply to a consumer, SECURITY, CONTRIBUTING, AGENTS and CLAUDE aligned with the library as built
 
 - 18.3 ✅ 2026-12-13 — API-surface gate over the six built declarations with the CHANGELOG-note rule, its tests and the committed baseline
+
+- 18.4 ✅ 2026-12-13 — dogfood smoke test of the packed tarball by import and require() with and without pg, and the final size budgets
 
 <!-- entries will be added as tasks complete -->
