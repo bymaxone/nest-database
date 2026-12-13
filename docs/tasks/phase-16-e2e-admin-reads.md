@@ -1,6 +1,6 @@
 # Phase 16 — e2e-admin-reads
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 6 / 6 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P16
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -55,12 +55,12 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 
 | ID   | Task                                                                                | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 16.1 | Prove the admin reads against known data                                            | 📋 ToDo | P0       | L    | 15.5, 9.3  |
-| 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | 📋 ToDo | P0       | M    | 16.1       |
-| 16.3 | Prove the admin-access checks role by role                                          | 📋 ToDo | P0       | L    | 16.1       |
-| 16.4 | Prove the operation-text rules and the client-address bounds                        | 📋 ToDo | P0       | L    | 16.1       |
-| 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | 📋 ToDo | P0       | L    | 16.1       |
-| 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | 📋 ToDo | P1       | M    | 16.5       |
+| 16.1 | Prove the admin reads against known data                                            | ✅ Done | P0       | L    | 15.5, 9.3  |
+| 16.2 | Prove the source and privilege states of §14.1 and §14.2                            | ✅ Done | P0       | M    | 16.1       |
+| 16.3 | Prove the admin-access checks role by role                                          | ✅ Done | P0       | L    | 16.1       |
+| 16.4 | Prove the operation-text rules and the client-address bounds                        | ✅ Done | P0       | L    | 16.1       |
+| 16.5 | Prove the cache, injection refusal, budgets, time limit and the read-only guarantee | ✅ Done | P0       | L    | 16.1       |
+| 16.6 | Prove the admin reads through PgBouncer in transaction mode                         | ✅ Done | P1       | M    | 16.5       |
 
 ---
 
@@ -68,7 +68,7 @@ the unconfirmed facts U1, U2, U7, U8, U9, U14, U15, U16, U19, U20, U21, U22, U24
 
 ### Task 16.1 — Prove the admin reads against known data
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 15.5, 9.3
@@ -83,34 +83,34 @@ statement's part) and U26, the facts these reads depend on.
 
 #### Acceptance criteria
 
-- [ ] On both versions, `getStoreSize` returns the database's name and a `totalBytes` equal to
+- [x] On both versions, `getStoreSize` returns the database's name and a `totalBytes` equal to
       `pg_database_size(current_database())` read by the test's superuser connection; `dataBytes`
       and `indexBytes` are `null` (§11.2).
-- [ ] `listDatasets` returns the seeded tables with `totalBytes`, `dataBytes` and `indexBytes` equal
+- [x] `listDatasets` returns the seeded tables with `totalBytes`, `dataBytes` and `indexBytes` equal
       to the server's size functions, `kind: 'table'`, the same order on two consecutive reads, and
       `isTruncated` set only when more tables exist than `limit`; the dataset read reports
       `isScanTruncated: false` (§11.3, §18.4, AC-31).
-- [ ] `getSessionsByState` reports a held open transaction under `idle_in_transaction`, a blocked
+- [x] `getSessionsByState` reports a held open transaction under `idle_in_transaction`, a blocked
       session in `waitingOnLock`, the admin read's own session as `active`, and `limit` equal to
       `max_connections` (§11.4).
-- [ ] `listSlowOperations` reports a statement run a known number of times with exactly that
+- [x] `listSlowOperations` reports a statement run a known number of times with exactly that
       `calls`, on a container started with `pg_stat_statements` preloaded (§11.5), with
       `hasHiddenOperations: false` for the monitoring role of §17.1.
-- [ ] Each section of §11.6 returns the shape stated there against known data (dead rows after a
+- [x] Each section of §11.6 returns the shape stated there against known data (dead rows after a
       known delete for `postgres.vacuum`, a rollback counted by `postgres.database_activity`,
       `isInRecovery: false` and the version for `postgres.server`), and no section carries a host,
       an address, a path or a role name.
-- [ ] U7: every function and clause listed in U7 (`quote_ident`, `left`, `host`, `FILTER`,
+- [x] U7: every function and clause listed in U7 (`quote_ident`, `left`, `host`, `FILTER`,
       `pg_namespace.nspname`, `current_setting('max_connections')` read by a role with no
       privilege, `ALTER ROLE … CONNECTION LIMIT`) runs on 15 and 19 inside these reads or the
       fixture, and the test fails if any of them errors.
-- [ ] U9: the suite creates a partitioned table with two partitions and a materialized view, and
+- [x] U9: the suite creates a partitioned table with two partitions and a materialized view, and
       asserts what `listDatasets` reports for each on 15 and on 19; the observed behaviour is
       written in the pull request description for the README (task 18.1).
-- [ ] `describeConfig().serverVersion` equals `postgres.server.version` and the container's
+- [x] `describeConfig().serverVersion` equals `postgres.server.version` and the container's
       `SHOW server_version`, read as the monitoring role of §17.1 and as a role without
       `pg_monitor`, on 15 and 19 (§18.4, AC-30); this settles U26.
-- [ ] U24: the slow-operation statement of §11.5 (its `LEFT JOIN … ON true` with `ORDER BY … LIMIT`
+- [x] U24: the slow-operation statement of §11.5 (its `LEFT JOIN … ON true` with `ORDER BY … LIMIT`
       over the joined rows) runs on 15 and 19 for each sort key, and the test fails if it errors.
 
 #### Files to create / modify
@@ -252,7 +252,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.2 — Prove the source and privilege states of §14.1 and §14.2
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 16.1
@@ -267,7 +267,7 @@ calling `describeConfig()` never fail because of the server's state.
 
 #### Acceptance criteria
 
-- [ ] Each row of §14.1 produces its stated outcome on 15 and 19: `source_not_installed` with
+- [x] Each row of §14.1 produces its stated outcome on 15 and 19: `source_not_installed` with
       `postgres.create_extension`, `source_not_loaded` with `postgres.preload_library`; for a role
       without `pg_read_all_stats`, `insufficient_privilege` with `postgres.grant_pg_monitor` when
       none of its own statements reaches `minCalls` and another role's are recorded, `ok` with its
@@ -277,25 +277,25 @@ calling `describeConfig()` never fail because of the server's state.
       that ran it); `ok` with no items and
       `hasHiddenOperations: false` under `pg_stat_statements.track = none` and below `minCalls`
       with nothing hidden (AC-33, AC-43).
-- [ ] Each row of §14.2 produces its stated outcome, including a role that cannot connect being
+- [x] Each row of §14.2 produces its stated outcome, including a role that cannot connect being
       reported as `database.admin_read_failed` and never `database.unavailable` (AC-33).
-- [ ] A role without `pg_monitor`, while a second role holds an open session on the database, counts
+- [x] A role without `pg_monitor`, while a second role holds an open session on the database, counts
       that session under `unknown` and in `total`, and not in `byClient`; with `pg_monitor` the same
       session is counted under its own state (AC-42).
-- [ ] The admin module wires and the application boots in every state above, and with the database
+- [x] The admin module wires and the application boots in every state above, and with the database
       stopped (AC-27).
-- [ ] `describeConfig()` reports `slowOperationSource` for each state and, with the database
+- [x] `describeConfig()` reports `slowOperationSource` for each state and, with the database
       stopped, resolves with `isReachable: false` and `serverVersion: null` instead of rejecting,
       and is not stored (AC-29, AC-30, roadmap G13).
-- [ ] U1: for a role without `pg_read_all_stats`, the extension shows another role's entries with
+- [x] U1: for a role without `pg_read_all_stats`, the extension shows another role's entries with
       a `NULL` `queryid` and the text `<insufficient privilege>`; the read counts them as hidden and
       lists none of them; what the view shows that role is recorded in the pull request.
-- [ ] U25: for a role without `pg_read_all_stats`, another role's row of `pg_stat_activity` has
+- [x] U25: for a role without `pg_read_all_stats`, another role's row of `pg_stat_activity` has
       `state`, `wait_event_type`, `client_addr` and `backend_type` `NULL` and `datname` set; the
       observed columns are recorded in the pull request.
-- [ ] U2: the extension created without the preload makes the view raise SQLSTATE `55000`, mapped
+- [x] U2: the extension created without the preload makes the view raise SQLSTATE `55000`, mapped
       to `source_not_loaded`; the SQLSTATE and message observed are recorded.
-- [ ] U8: the suite reads `SHOW compute_query_id` on the default container, asserts query
+- [x] U8: the suite reads `SHOW compute_query_id` on the default container, asserts query
       identifiers are recorded (`queryid IS NOT NULL` rows exist after a statement runs), and
       records the setting's value.
 
@@ -448,7 +448,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.3 — Prove the admin-access checks role by role
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -463,7 +463,7 @@ U16 and U24.
 
 #### Acceptance criteria
 
-- [ ] On 15 and 19, each of the nine roles of the §18.4 "Admin access" row (a superuser,
+- [x] On 15 and 19, each of the nine roles of the §18.4 "Admin access" row (a superuser,
       `CREATEROLE`, `CREATEDB`, a member of `pg_write_all_data`, a member of
       `pg_write_server_files`, `CREATE` on the database, `CREATE` on a schema, `INSERT` on one
       table, `UPDATE` on one column) reports its `PostgresAdminRole` member `true` in
@@ -472,18 +472,18 @@ U16 and U24.
       of the `pg_write_all_data` member, which is recorded and not asserted (whether
       `has_table_privilege` reports that role's implicit table access is not stated by the
       documentation).
-- [ ] The role of §17.1 reports every member `false`, `isSuperuser: false` and `canWrite: false`
+- [x] The role of §17.1 reports every member `false`, `isSuperuser: false` and `canWrite: false`
       (AC-47).
-- [ ] With more than 10000 empty, ungranted schemas, the monitoring role reports
+- [x] With more than 10000 empty, ungranted schemas, the monitoring role reports
       `canCreateInSchema: null` and `canWrite: null`, never `false` (AC-47).
-- [ ] U15: a `CREATE` on a schema granted to `PUBLIC`, a table privilege held through membership
+- [x] U15: a `CREATE` on a schema granted to `PUBLIC`, a table privilege held through membership
       of a role that holds it, and ownership of a table each answer `true`; a superuser answers
       `true` for every privilege-function check.
-- [ ] U16: `pg_write_server_files` and `pg_execute_server_program` exist on 15 and 19, so neither
+- [x] U16: `pg_write_server_files` and `pg_execute_server_program` exist on 15 and 19, so neither
       check is `null` on a supported version.
-- [ ] U24: statements A, B and C (`bool_or`, `coalesce`, `count(*)` over a subquery with
+- [x] U24: statements A, B and C (`bool_or`, `coalesce`, `count(*)` over a subquery with
       `ORDER BY … LIMIT`, `current_database()::text`) run on 15 and 19 without error.
-- [ ] U14: a table dropped concurrently with repeated admin-access reads never produces a wrong
+- [x] U14: a table dropped concurrently with repeated admin-access reads never produces a wrong
       answer: each read either resolves with the correct members or leaves `adminAccess` `null`;
       the observed behaviour is recorded.
 
@@ -601,7 +601,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.4 — Prove the operation-text rules and the client-address bounds
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -616,30 +616,30 @@ addresses.
 
 #### Acceptance criteria
 
-- [ ] A statement with a bound parameter is returned with its placeholder on both versions; a
+- [x] A statement with a bound parameter is returned with its placeholder on both versions; a
       statement with an inline constant never shows the constant: its item carries a placeholder,
       or `text: null` with `possible_literal`, and keeps its figures (AC-40, AC-41).
-- [ ] On 15, a recorded utility statement with a constant (`ALTER ROLE … PASSWORD '…'` and one
+- [x] On 15, a recorded utility statement with a constant (`ALTER ROLE … PASSWORD '…'` and one
       without a sensitive word) is withheld as `possible_literal` (AC-41).
-- [ ] On 19, a list of constants of varying length is returned with the marker `/*, ... */`
+- [x] On 19, a list of constants of varying length is returned with the marker `/*, ... */`
       (AC-40).
-- [ ] A statement whose recorded text keeps a type modifier (`numeric(10, 2)`) is withheld as
+- [x] A statement whose recorded text keeps a type modifier (`numeric(10, 2)`) is withheld as
       `possible_literal` with its figures, on both versions (AC-44).
-- [ ] A statement on a table whose name contains a built-in pattern, and one containing an
+- [x] A statement on a table whose name contains a built-in pattern, and one containing an
       additional pattern in another letter case, are withheld as `sensitive_pattern` with their
       figures (AC-37).
-- [ ] With a lowered `clientAddressLimit`, sessions from more distinct addresses than the limit
+- [x] With a lowered `clientAddressLimit`, sessions from more distinct addresses than the limit
       give `hasExactCounts: false`; from fewer, `true`, and each masked group's `count` equals the
       sessions opened from it (AC-46). The helpers sit on two networks with fixed subnets in
       different /24s, so at least two masked groups exist and `clientLimit: 1` truncates
       deterministically.
-- [ ] U19: whether the representative text keeps a statement's comment is recorded; the text is
+- [x] U19: whether the representative text keeps a statement's comment is recorded; the text is
       withheld either way.
-- [ ] U20: whether `TRUE`, `FALSE` and `NULL` are replaced is recorded; the item is returned or
+- [x] U20: whether `TRUE`, `FALSE` and `NULL` are replaced is recorded; the item is returned or
       withheld consistently with §11.5 either way.
-- [ ] U21: on 15, a plannable statement with inline constants is judged by the constant check like
+- [x] U21: on 15, a plannable statement with inline constants is judged by the constant check like
       on 19 (no version branch), and its constant never appears.
-- [ ] U22: the share of texts withheld on the fixed workload of this task is computed per version,
+- [x] U22: the share of texts withheld on the fixed workload of this task is computed per version,
       printed by the test and written in the pull request (§23.1, R11).
 
 #### Files to create / modify
@@ -790,7 +790,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.5 — Prove the cache, injection refusal, budgets, time limit and the read-only guarantee
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 16.1
@@ -806,22 +806,22 @@ planted write is refused with `25006`.
 
 #### Acceptance criteria
 
-- [ ] With `log_statement = 'all'`, every statement the admin pool sends during a full pass of the
+- [x] With `log_statement = 'all'`, every statement the admin pool sends during a full pass of the
       admin API equals one of the constants of §11 (or the audited `{schema}` completion), compared
       by text (AC-32).
-- [ ] Two identical reads within `cacheTtlMs` produce one statement in the server's log; a read
+- [x] Two identical reads within `cacheTtlMs` produce one statement in the server's log; a read
       after the lifetime produces a second; `shouldBypassCache: true` produces one more (AC-49).
-- [ ] A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string
+- [x] A quote, a backslash, a newline, a NUL, `'; DROP TABLE x; --` and a 10,000-character string
       passed through every parameter are refused by validation, and none appears in the server's
       log; a unique additional sensitive pattern never appears in a statement, a bind parameter or
       the log (AC-39).
-- [ ] With every application connection held, every supported read still answers; with the admin
+- [x] With every application connection held, every supported read still answers; with the admin
       pool held, the application's queries are unaffected (AC-34).
-- [ ] A read made slow on purpose is cancelled by the server at `readTimeoutMs` with SQLSTATE
+- [x] A read made slow on purpose is cancelled by the server at `readTimeoutMs` with SQLSTATE
       `57014` and reported as `database.read_timeout`; a read blocked on a lock past the
       envelope's `lock_timeout` is reported as `database.read_timeout` too (roadmap G18, G21)
       (AC-35).
-- [ ] The whole admin API passes under the role of §17.1 with `default_transaction_read_only` and
+- [x] The whole admin API passes under the role of §17.1 with `default_transaction_read_only` and
       no write privilege, and a writing statement sent through the read envelope by the test is
       refused by the server with `25006` (AC-52).
 
@@ -947,7 +947,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 16.6 — Prove the admin reads through PgBouncer in transaction mode
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P1
 - **Size**: M
 - **Depends on**: 16.5
@@ -961,19 +961,19 @@ the sessions read describes the pooler's server connections, as §14.8 states.
 
 #### Acceptance criteria
 
-- [ ] A PgBouncer image is pinned by digest in the same module as the PostgreSQL images, with the
+- [x] A PgBouncer image is pinned by digest in the same module as the PostgreSQL images, with the
       image's source and the documentation of every configuration key used cited in the pull
       request.
-- [ ] Through PgBouncer in transaction mode, every common read and every section resolves `ok` (or
+- [x] Through PgBouncer in transaction mode, every common read and every section resolves `ok` (or
       `not_available` with its reason) exactly as it does directly, on PostgreSQL 19.
-- [ ] Concurrent admin reads through the pooler each see their own transaction-local
+- [x] Concurrent admin reads through the pooler each see their own transaction-local
       `statement_timeout`: two admin applications on the same pooler and monitoring role, one with
       `readTimeoutMs: 100` and one with the default (`readTimeoutMs` is a module option, §10.2),
       run the same slow `listDatasets` at once on one shared server connection; the first times
       out and the second completes.
-- [ ] The sessions read through the pooler reports the pooler's server connections, and
+- [x] The sessions read through the pooler reports the pooler's server connections, and
       `byClient` holds the pooler's masked address, as §14.8 states.
-- [ ] The behaviour of `statementTimeoutMs` sent as a startup parameter through the pooler is
+- [x] The behaviour of `statementTimeoutMs` sent as a startup parameter through the pooler is
       observed and recorded in the pull request for the README (task 18.1).
 
 #### Files to create / modify
@@ -1072,5 +1072,17 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 16.1 ✅ 2026-12-13 — the admin fixture and the known-data suite: every common read, section and server-version read against the server's own figures on 15 and 19, with U7, U9, U24 and U26 settled
+
+- 16.2 ✅ 2026-12-13 — the unavailable-states suite: each case of 14.1 and 14.2 against real servers on 15 and 19, U1, U2, U8 and U25 settled, and a refused connection reported as admin_read_failed
+
+- 16.3 ✅ 2026-12-13 — the admin-access suite: one role per condition of 11.7 reports its member true, the guide's monitoring role reads harmless, a cut scan reads null, with U14, U15, U16 and U24 settled
+
+- 16.4 ✅ 2026-12-13 — the operation-text and client-address suites: what each major records and returns for bound, inline, sensitive, capped and listed statements, the measured share of withheld texts (U22), and masked address groups from two Docker networks
+
+- 16.5 ✅ 2026-12-13 — the guarantees suite: only the constants of 11 reach the server, the cache saves reads, hostile parameters are refused before the server, the pools keep their budgets, 57014 and 55P03 end slow reads as read_timeout, and the planted write is refused with 25006
+
+- 16.6 ✅ 2026-12-13 — the pooler suite: every read through PgBouncer in transaction mode answers as it does directly, two applications with different limits share one server connection, the sessions read shows the pooler's masked address, and the startup-parameter behaviour is recorded
 
 <!-- entries will be added as tasks complete -->

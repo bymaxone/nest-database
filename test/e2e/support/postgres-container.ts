@@ -43,6 +43,12 @@ export interface StartPostgresOptions {
   readonly network?: StartedNetwork
   /** The name other containers on the network reach the server by. Needs `network`. */
   readonly networkAlias?: string
+  /**
+   * Whether the server preloads `pg_stat_statements` and has the extension created. Default:
+   * `true`. With `false` the server is a stock one: no preload and no extension, so a suite can
+   * create the extension itself, or leave it absent.
+   */
+  readonly isPreloaded?: boolean
 }
 
 /** A running server and what a suite needs to reach, restart and discard it. */
@@ -69,11 +75,21 @@ export interface PostgresServer extends SetupTarget {
   unpause(): Promise<void>
   /** Runs a command inside the container. */
   exec(command: string[]): Promise<ExecResult>
+  /** The container's id, for a suite that attaches it to a network of its own. */
+  readonly containerId: string
+  /** Reads everything the server has written to its log so far. */
+  readLog(): Promise<string>
   /** Starts a stopped server again on the same host and port and waits until it accepts clients. */
   startServer(): Promise<void>
   /** Stops and removes the container. Safe to call more than once. */
   close(): Promise<void>
 }
+
+/** The size of the header of one frame of Docker's multiplexed log stream. */
+const FRAME_HEADER_BYTES = 8
+
+/** Where the payload length sits in that header. */
+const FRAME_LENGTH_OFFSET = 4
 
 /** The port PostgreSQL listens on inside the container. */
 const POSTGRES_PORT = 5432
@@ -104,7 +120,7 @@ const NOT_MODIFIED = 304
  *
  * @returns A hexadecimal string that needs no quoting in a URL or a statement.
  */
-function generateSecret(): string {
+export function generateSecret(): string {
   return randomBytes(18).toString('hex')
 }
 
@@ -168,8 +184,11 @@ export async function waitUntilAccepting(target: SetupTarget, timeoutMs: number)
  * @param settings - Extra settings.
  * @returns The command, with `postgres` as its first element.
  */
-function buildCommand(settings: Readonly<Record<string, string>>): string[] {
-  const command = ['postgres', '-c', 'shared_preload_libraries=pg_stat_statements']
+function buildCommand(settings: Readonly<Record<string, string>>, isPreloaded: boolean): string[] {
+  const command = ['postgres']
+  if (isPreloaded) {
+    command.push('-c', 'shared_preload_libraries=pg_stat_statements')
+  }
   for (const [name, value] of Object.entries(settings)) {
     command.push('-c', `${name}=${value}`)
   }
@@ -200,8 +219,14 @@ async function toleratingNotModified(call: () => Promise<unknown>): Promise<void
  * @param monitor - The monitoring role's credentials.
  * @returns Resolves when the setup is done.
  */
-async function prepareServer(target: SetupTarget, monitor: PostgresCredentials): Promise<void> {
-  await runSetup(target, 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements')
+async function prepareServer(
+  target: SetupTarget,
+  monitor: PostgresCredentials,
+  isPreloaded: boolean
+): Promise<void> {
+  if (isPreloaded) {
+    await runSetup(target, 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements')
+  }
   await withSuperuserClient(target, async (client) => {
     await client.query(`CREATE ROLE ${MONITOR_ROLE} LOGIN PASSWORD '${monitor.password}'`)
     await client.query(`GRANT CONNECT ON DATABASE ${DATABASE} TO ${MONITOR_ROLE}`)
@@ -234,7 +259,7 @@ export async function startPostgres(
       POSTGRES_PASSWORD: superuser.password,
       POSTGRES_DB: DATABASE
     })
-    .withCommand(buildCommand(settings))
+    .withCommand(buildCommand(settings, options.isPreloaded ?? true))
     .withExposedPorts({ container: POSTGRES_PORT, host: hostPort })
     // The image's entrypoint starts a temporary server to run its initialisation, then the real
     // one: the message appears twice, and only the second one means clients are accepted.
@@ -254,7 +279,7 @@ export async function startPostgres(
     superuser
   }
   try {
-    await prepareServer(target, monitor)
+    await prepareServer(target, monitor, options.isPreloaded ?? true)
   } catch (error) {
     await container.stop({ timeout: 0 })
     throw error
@@ -289,6 +314,7 @@ function buildServer(parts: ServerParts): PostgresServer {
     monitor,
     settings,
     networkAlias: alias,
+    containerId: container.getId(),
     connectionString(role: PostgresRoleName): string {
       const credentials = role === 'superuser' ? target.superuser : monitor
       return `postgres://${credentials.user}:${credentials.password}@${target.host}:${String(target.port)}/${target.database}`
@@ -315,6 +341,23 @@ function buildServer(parts: ServerParts): PostgresServer {
       }
     },
     exec: (command) => container.exec(command),
+    async readLog(): Promise<string> {
+      // Testcontainers' own log stream always follows, so it never ends while the container runs;
+      // a snapshot is read from the Docker API instead. Without a terminal the stream is
+      // multiplexed: each frame is an 8-byte header (stream, three zero bytes, big-endian length)
+      // and the payload.
+      const raw = await (
+        await runtimeContainer()
+      ).logs({ follow: false, stdout: true, stderr: true })
+      const payloads: Buffer[] = []
+      for (let offset = 0; offset + FRAME_HEADER_BYTES <= raw.length;) {
+        const length = raw.readUInt32BE(offset + FRAME_LENGTH_OFFSET)
+        const start = offset + FRAME_HEADER_BYTES
+        payloads.push(raw.subarray(start, start + length))
+        offset = start + length
+      }
+      return Buffer.concat(payloads).toString('utf8')
+    },
     async startServer(): Promise<void> {
       const docker = await runtimeContainer()
       await toleratingNotModified(() => docker.start())

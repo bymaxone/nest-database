@@ -26,9 +26,9 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 15 / 19 phases done (79%)
-**Tasks done**: 71 / 86
-**Active phase**: P15 — e2e-postgres-conformance-and-core
+**Overall progress**: 🔄 16 / 19 phases done (84%)
+**Tasks done**: 77 / 86
+**Active phase**: P16 — e2e-admin-reads
 **Blocked**: —
 
 ---
@@ -52,8 +52,8 @@
 | P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | ✅ Done   | 4/4      | L    | 2026-12-13   |
 | P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | ✅ Done   | 4/4      | L    | 2026-12-13   |
 | P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | ✅ Done   | 4/4      | M    | 2026-12-13   |
-| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | 👀 Review | 5/5      | L    | 2026-12-13   |
-| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 📋 ToDo   | 0/6      | L    | —            |
+| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done   | 5/5      | L    | 2026-12-13   |
+| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | 👀 Review | 6/6      | L    | 2026-12-13   |
 | P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | 📋 ToDo   | 0/4      | M    | —            |
 | P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 📋 ToDo   | 0/5      | M    | —            |
 
@@ -951,6 +951,8 @@ When a phase moves status:
 - P13 ✅ 2026-12-13 — postgres-constant-check-slow-operations-and-sections merged to main as #21: the constant check, slow operations, the sections and the server version
 
 - P14 ✅ 2026-12-13 — postgres-adapter-and-providers merged to main as #22: postgresAdapter, its capabilities and reader, the pool providers and the postgres entry
+
+- P15 ✅ 2026-12-13 — e2e-postgres-conformance-and-core merged to main as #23: the conformance kit, the outage reasons and the nest-core translation against real PostgreSQL 15 and 19 servers, and the CI end-to-end job
 
 <!-- entries will be added as phases complete -->
 

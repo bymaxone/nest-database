@@ -21,6 +21,17 @@ export const POSTGRES_IMAGES: Readonly<Record<PostgresMajor, string>> = Object.f
 })
 
 /**
+ * The connection pooler the pooler suite runs the admin reads through: PgBouncer 1.26.1 from the
+ * `edoburu/pgbouncer` image (source: https://github.com/edoburu/docker-pgbouncer, which builds the
+ * upstream release on Alpine; its entrypoint writes a configuration only when none is mounted, and
+ * the suite mounts its own). The version is read from `pgbouncer --version` inside the image, and
+ * the digest is the index digest printed by `docker buildx imagetools inspect
+ * edoburu/pgbouncer:v1.26.1-p0`. The `latest` tag is a different build and is not used.
+ */
+export const PGBOUNCER_IMAGE =
+  'edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624'
+
+/**
  * The reaper image Testcontainers starts beside the suites to remove their containers when the
  * process exits. Testcontainers names it by tag alone, so it is pinned here and handed to the
  * library through `RYUK_CONTAINER_IMAGE` by `pin-reaper-image.ts`, which every suite loads first.
