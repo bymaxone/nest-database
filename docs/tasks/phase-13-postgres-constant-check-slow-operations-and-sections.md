@@ -1,6 +1,6 @@
 # Phase 13 — postgres-constant-check-slow-operations-and-sections
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 3 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 4 / 4 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P13
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -59,7 +59,7 @@ that assembles the reader into an adapter is P14; no real server is used before 
 | 13.1 | Implement `hasPostgresConstant`                                 | ✅ Done | P0       | L    | 12.4       |
 | 13.2 | Implement the slow-operation source and the slow-operation read | ✅ Done | P0       | L    | 13.1       |
 | 13.3 | Implement the four PostgreSQL sections and the server version   | ✅ Done | P0       | L    | 12.4, 8.4  |
-| 13.4 | Extend the read-only gate to every statement of §11             | 📋 ToDo | P0       | S    | 13.2, 13.3 |
+| 13.4 | Extend the read-only gate to every statement of §11             | ✅ Done | P0       | S    | 13.2, 13.3 |
 
 ---
 
@@ -744,7 +744,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 13.4 — Extend the read-only gate to every statement of §11
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: S
 - **Depends on**: 13.2, 13.3
@@ -759,27 +759,27 @@ on whole tokens, and keeps a planted-violation test per rule.
 
 #### Acceptance criteria
 
-- [ ] The gate's closed literal list, as tasks 11.4, 13.2 and 13.3 left it, is audited to be
+- [x] The gate's closed literal list, as tasks 11.4, 13.2 and 13.3 left it, is audited to be
       exactly the twenty literals that appear in the statements of §11 (listed in the prompt;
       `'server_version'` serves both §11.6 and §11.8); any difference is corrected, and a literal
       outside the list fails the gate (AC-51).
-- [ ] Each constant begins with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or
+- [x] Each constant begins with `SELECT`, `WITH`, `BEGIN TRANSACTION READ ONLY`, `COMMIT` or
       `ROLLBACK`; a `WITH` statement is checked whole, so the step 2 statement of §11.5 passes and a
       data-modifying common table expression fails (§10.7) (AC-51).
-- [ ] The denylist of §10.7 is applied to each statement with its single-quoted literals removed and
+- [x] The denylist of §10.7 is applied to each statement with its single-quoted literals removed and
       matched on whole tokens, so `last_analyze`, `last_vacuum` and `autovacuum_count` pass and a
       bare `ANALYZE` or `VACUUM` fails.
-- [ ] Every statement constant of `src/postgres/sql/` and the `{schema}` statements (checked with the
+- [x] Every statement constant of `src/postgres/sql/` and the `{schema}` statements (checked with the
       placeholder in place) pass both gates; `set_config` with a third argument other than `true`
       fails (AC-51).
-- [ ] Every query call in `src/postgres/` passes `check:sql-static` through one of the three forms
+- [x] Every query call in `src/postgres/` passes `check:sql-static` through one of the three forms
       task 11.4 defined: an imported statement constant, a call of the audited completion on such
       a constant or map element, or an element of a frozen map of constants exported from
       `src/postgres/sql/`.
-- [ ] A planted violation per rule (a writing keyword, a signalling function, a literal outside the
+- [x] A planted violation per rule (a writing keyword, a signalling function, a literal outside the
       list, a non-constant string passed to a query call, a second completion site, a frozen map
       holding a non-constant value) makes the gate fail in its test suite (AC-51).
-- [ ] `pnpm mutation` on the files touched in this phase reaches 100% before the phase pull request.
+- [x] `pnpm mutation` on the files touched in this phase reaches 100% before the phase pull request.
 
 #### Files to create / modify
 
@@ -900,5 +900,7 @@ Completion Protocol (after the agent reports done):
 - 13.2 ✅ 2026-12-13 — slow-operation source and read: the six statements of §11.5, the one audited schema completion, the remedy codes and the text rules; the gates name the completion and the extension literal
 
 - 13.3 ✅ 2026-12-13 — the four PostgreSQL sections with their statements, types, typed keys and descriptors, the server-version read of §11.8 and the literals they add to the read-only gate
+
+- 13.4 ✅ 2026-12-13 — the read-only gate audited over every statement of section 11: the closed list of twenty literals pinned, the real statement constants scanned, and planted statements refused on each rule
 
 <!-- entries will be added as tasks complete -->

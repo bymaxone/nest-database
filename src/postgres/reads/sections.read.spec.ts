@@ -170,7 +170,8 @@ describe('readVacuumSection', () => {
     ['both terms zero', '0', '0', null],
     ['no dead row', '5', '0', 0],
     ['no live row', '0', '5', 1],
-    ['both terms set', '75', '25', 0.25]
+    ['both terms set', '75', '25', 0.25],
+    ['both terms equal', '5', '5', 0.5]
   ])('computes the dead ratio with %s', async (_label, live, dead, expected) => {
     // Scenario: a ratio of nothing is null, never 0 or 1; any other pair divides exactly.
     const { double, pool } = readHarness()
@@ -350,7 +351,8 @@ describe('readBufferCacheSection', () => {
     ['both terms zero', '0', '0', null],
     ['no hit', '0', '5', 0],
     ['no read', '5', '0', 1],
-    ['both terms set', '90', '10', 0.9]
+    ['both terms set', '90', '10', 0.9],
+    ['both terms equal', '5', '5', 0.5]
   ])('computes the hit ratio with %s', async (_label, hit, read, expected) => {
     // Scenario: a ratio of nothing is null, never 0 or 1.
     const { double, pool } = readHarness()

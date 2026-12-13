@@ -89,14 +89,16 @@ function ratioOf(part: number, other: number): number | null {
 }
 
 /**
- * Reads the count of backends, which the server sends as an integer and not as text.
+ * Reads the count of backends, which the driver delivers as a number and not as text.
+ *
+ * Any other value becomes text that no count matches, so the exact parser rejects it.
  *
  * @param value - The `numbackends` column.
  * @returns The count.
  * @throws DatabaseException `database.admin_read_failed` when it is not a non-negative integer.
  */
 function parseBackends(value: unknown): number {
-  return parseExactInteger(typeof value === 'number' ? String(value) : value)
+  return parseExactInteger(String(value))
 }
 
 /**

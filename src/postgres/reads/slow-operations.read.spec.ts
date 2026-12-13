@@ -609,6 +609,7 @@ describe('readSlowOperations: the text rules', () => {
 
   it.each([
     ['the last unit below the surrogates', 'a\uD7FFb', 'a\uD7FF'],
+    ['the first unit of the high surrogates', 'a\uD800b', 'a'],
     ['the last unit of the high surrogates', 'a\u{10FFFF}b', 'a'],
     ['the first unit above the high surrogates', 'a\uDC00b', 'a\uDC00']
   ])('decides a cut after %s by its unit alone', async (_label, text, expected) => {
