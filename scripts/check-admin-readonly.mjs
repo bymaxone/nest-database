@@ -141,6 +141,7 @@ const ALLOWED_FUNCTIONS = Object.freeze([
   'has_schema_privilege',
   'has_table_privilege',
   'host',
+  'left',
   'min',
   'pg_database_size',
   'pg_has_role',
@@ -171,13 +172,11 @@ const PAREN_KEYWORDS = Object.freeze([
   'inner',
   'join',
   'lateral',
-  'left',
   'materialized',
   'not',
   'on',
   'or',
   'over',
-  'right',
   'row',
   'select',
   'some',
@@ -255,13 +254,30 @@ export function splitStatement(text) {
     if (text.startsWith('--', index) || text.startsWith('/*', index)) {
       problems.add('comment')
     }
-    if (/^\$[A-Za-z_]*\$/.test(text.slice(index))) {
+    // A dollar-quote tag follows the rules of a name, so any `$` that starts a token and is not a
+    // parameter (`$1`) may open a dollar-quoted string; a `$` inside a name such as `a$b` does not.
+    if (
+      character === '$' &&
+      !/[0-9]/.test(text.charAt(index + 1)) &&
+      !isNameCharacter(text[index - 1])
+    ) {
       problems.add('dollar-quote')
     }
     code += character
     index += 1
   }
   return { code, literals, identifiers, problems: [...problems] }
+}
+
+/**
+ * Tells whether a character continues a name: an ASCII letter, digit, `_` or `$`, or any character
+ * outside ASCII, which PostgreSQL takes into a name.
+ *
+ * @param {string | undefined} character - The character, or `undefined` before the start.
+ * @returns {boolean} True when it continues a name.
+ */
+function isNameCharacter(character) {
+  return character !== undefined && (/[A-Za-z0-9_$]/.test(character) || character > '\u007f')
 }
 
 /**

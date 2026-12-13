@@ -340,6 +340,9 @@ describe('check-admin-readonly checkStatement', () => {
     ['SELECT 1 /* x */', 'comment'],
     ['SELECT $$ x $$', 'dollar-quote'],
     ['SELECT $tag$ x $tag$', 'dollar-quote'],
+    ['SELECT $a1$"$a1$, pg_terminate_backend(1), $a1$"$a1$', 'dollar-quote'],
+    ['SELECT $_1$ x $_1$', 'dollar-quote'],
+    ['SELECT $\u00e9$ x $\u00e9$', 'dollar-quote'],
     ["SELECT E'x'", 'prefixed-literal'],
     ["SELECT U&'x'", 'prefixed-literal'],
     ["SELECT 'open", 'unterminated-literal'],
@@ -536,7 +539,9 @@ describe('check-admin-readonly function allowlist', () => {
     ['SELECT count\u00A0(1)', 'count\u00A0'],
     ['SELECT public\u00A0.count(1)', 'public\u00A0.count'],
     ['SELECT "s".count(1)', '"".count'],
-    ['SELECT pg_buffercache_evict(1)', 'pg_buffercache_evict']
+    ['SELECT pg_buffercache_evict(1)', 'pg_buffercache_evict'],
+    ['SELECT right(name, 1) FROM t', 'right'],
+    ['SELECT pg_catalog.right(name, 1) FROM t', 'right']
   ])('refuses %j, which calls %s', (text, name) => {
     // Arrange / Act
     const broken = checkStatement(text)
@@ -564,7 +569,9 @@ describe('check-admin-readonly function allowlist', () => {
   it.each([
     'SELECT pg_catalog.count(*), count(1), sum(a) FILTER (WHERE a IN (1, 2)) FROM (SELECT 1 AS a) s',
     'WITH w AS MATERIALIZED (SELECT 1) SELECT coalesce(min(x), 0) FROM w LEFT JOIN (SELECT 1 AS x) y ON (true)',
-    'SELECT pg_catalog.has_table_privilege(current_user, c.oid, $1), bool_or(EXISTS (SELECT 1)) FROM t c'
+    'SELECT pg_catalog.has_table_privilege(current_user, c.oid, $1), bool_or(EXISTS (SELECT 1)) FROM t c',
+    'SELECT left(min(a$b), $3), x$ FROM t RIGHT JOIN (SELECT 1 AS a$b) s ON (true)',
+    'SELECT \u00e9$x, a$$b FROM t'
   ])('accepts %j', (text) => {
     // Arrange / Act
     const broken = checkStatement(text)
