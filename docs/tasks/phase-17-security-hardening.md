@@ -620,8 +620,8 @@ Completion Protocol (after the agent reports done):
 
 - 17.2 ✅ 2026-12-13 — the threat matrix T1-T19 with a named test and a mitigation-removal patch for each, and the check:threats gate that proves each test fails in a temporary copy without its mitigation
 
-- 17.3 ✅ 2026-12-13 — public-surface audit: check:surface gate in verify (export lists, JSDoc, no free-form parameter, reserved subpaths, packed manifest), contract type test, metric-label and admin-config-surface specs; 28 undocumented members documented
+- 17.3 ✅ 2026-12-13 — public-surface audit: check:surface gate in verify (export lists, JSDoc, no free-form parameter, reserved subpaths, packed manifest), contract type test, metric-label and admin-config-surface specs; the undocumented members documented
 
-- 17.4 ✅ 2026-12-13 — contract neutrality: the thirteen points of section 15.8 and the rows of sections 15.1 to 15.7 asserted by a type test and a runtime spec; no member only PostgreSQL can implement
+- 17.4 ✅ 2026-12-13 — contract neutrality: the points of section 15.8 and the rows of sections 15.1 to 15.7 asserted by a type test and a runtime spec; no member only PostgreSQL can implement
 
 <!-- entries will be added as tasks complete -->
