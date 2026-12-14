@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 🟡 Partial &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-14
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
