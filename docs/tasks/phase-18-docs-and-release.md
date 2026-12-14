@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 🔄 In Progress &nbsp;·&nbsp; **Progress**: 4 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -56,7 +56,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 | 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | ✅ Done | P0       | M    | 18.1       |
 | 18.3 | Build the API-surface gate and commit its baseline                      | ✅ Done | P0       | M    | 18.2       |
 | 18.4 | Write the dogfood smoke test and set the final size budgets             | ✅ Done | P0       | M    | 18.3       |
-| 18.5 | Add the release workflow and audit §26                                  | 📋 ToDo | P0       | M    | 18.4       |
+| 18.5 | Add the release workflow and audit §26                                  | ✅ Done | P0       | M    | 18.4       |
 
 ---
 
@@ -574,7 +574,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.5 — Add the release workflow and audit §26
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.4
@@ -589,7 +589,7 @@ readings G1–G60, R4-a, R7-a to R7-f, R9-a and R9-b that remain open for the ow
 
 #### Acceptance criteria
 
-- [ ] `.github/workflows/release.yml` runs on a `v*.*.*` tag push and on `workflow_dispatch`. On a
+- [x] `.github/workflows/release.yml` runs on a `v*.*.*` tag push and on `workflow_dispatch`. On a
       tag push its `guard` job refuses a tag whose commit is not on `main`, a `package.json`
       version that differs from the tag, and a CHANGELOG entry still marked "Unreleased" (roadmap
       G56); on `workflow_dispatch` the `guard` job is skipped, because a dispatch runs from a
@@ -598,19 +598,19 @@ readings G1–G60, R4-a, R7-a to R7-f, R9-a and R9-b that remain open for the ow
       `pnpm mutation:full` and `pnpm check:threats`. On a tag push the `publish` job runs
       `npm publish --provenance --access public` using `id-token: write` and no npm token secret;
       on `workflow_dispatch` it runs `npm publish --dry-run` and never publishes.
-- [ ] The `workflow_dispatch` dry run and `pnpm release:dry-run` locally run exactly the same gates
+- [x] The `workflow_dispatch` dry run and `pnpm release:dry-run` locally run exactly the same gates
       as a tag push — `pnpm verify`, `pnpm test:e2e`, `pnpm mutation:full` and
       `pnpm check:threats` — followed by `npm publish --dry-run`, and both pass; neither runs the
       `guard` checks.
-- [ ] `package.json` `version` is `0.1.0`.
-- [ ] 100% coverage on the four axes, with the report attached as evidence (AC-61).
-- [ ] `pnpm mutation:full` reports a 100% mutation score (AC-62).
-- [ ] The hygiene gate and lint report no `any` and no suppression directive (AC-63), and no
+- [x] `package.json` `version` is `0.1.0`.
+- [x] 100% coverage on the four axes, with the report attached as evidence (AC-61).
+- [x] `pnpm mutation:full` reports a 100% mutation score (AC-62).
+- [x] The hygiene gate and lint report no `any` and no suppression directive (AC-63), and no
       comment that narrates history or names a phase (AC-64).
-- [ ] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
+- [x] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
       the "Acceptance traceability (§26)" table of the roadmap; an item without evidence is a
       blocker reported to the owner, never ticked.
-- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f, R9-a and R9-b, is marked "confirmed by the owner" or "open", and the
+- [x] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f, R9-a and R9-b, is marked "confirmed by the owner" or "open", and the
       open ones are listed in the pull request for the owner's decision.
 
 #### Files to create / modify
@@ -745,5 +745,7 @@ Completion Protocol (after the agent reports done):
 - 18.3 ✅ 2026-12-13 — API-surface gate over the six built declarations with the CHANGELOG-note rule, its tests and the committed baseline
 
 - 18.4 ✅ 2026-12-13 — dogfood smoke test of the packed tarball by import and require() with and without pg, and the final size budgets
+
+- 18.5 ✅ 2026-12-13 — the release workflow (guard, gates, publish by OIDC with provenance, dry run on dispatch), version 0.1.0, the release:dry-run script, and the section 26 audit with evidence for AC-01 to AC-67
 
 <!-- entries will be added as tasks complete -->

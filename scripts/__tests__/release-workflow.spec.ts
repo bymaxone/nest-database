@@ -1,0 +1,108 @@
+/**
+ * Tests of the release workflow's invariants.
+ *
+ * Layer: unit (workflow file).
+ * Goal: the release publishes through OIDC trusted publishing and holds no long-lived token, pins
+ * every action by commit SHA, runs the guard on a tag push only, and runs the same four gates as
+ * `pnpm release:dry-run`, in the same order.
+ * Mocks: none; the files are read from the repository.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const ROOT = join(__dirname, '..', '..')
+const WORKFLOW = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')
+const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+  scripts: Record<string, string>
+}
+
+/** The `run:` command lines of the workflow, without indentation. */
+const COMMANDS = WORKFLOW.split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line.startsWith('run: pnpm '))
+  .map((line) => line.slice('run: '.length))
+
+/** The lines of the workflow that are not comments. */
+const CODE_LINES = WORKFLOW.split('\n').filter((line) => !line.trim().startsWith('#'))
+
+/** The text of a job, from its key to the next job. */
+function jobText(name: string): string {
+  const start = WORKFLOW.indexOf(`\n  ${name}:\n`)
+  const rest = WORKFLOW.slice(start + 1)
+  const next = rest.slice(1).search(/\n {2}[a-z]+:\n/)
+  return next === -1 ? rest : rest.slice(0, next + 1)
+}
+
+describe('release.yml', () => {
+  it('pins every action by commit SHA with its version in a comment', () => {
+    // Scenario: a `uses:` line names a tag or a branch instead of a 40-character SHA.
+    const uses = WORKFLOW.split('\n').filter((line) => line.trim().startsWith('uses:'))
+    expect(uses.length).toBeGreaterThan(0)
+    for (const line of uses) {
+      expect(line).toMatch(/@[0-9a-f]{40} # v\d+\.\d+\.\d+$/)
+    }
+  })
+
+  it('holds no npm token and no registry credential', () => {
+    // Scenario: publication must go through OIDC, so no secret reaches the workflow.
+    expect(WORKFLOW).not.toMatch(/^[^#\n]*(NPM_TOKEN|NODE_AUTH_TOKEN|secrets\.)/m)
+    expect(WORKFLOW).not.toMatch(/^[^#\n]*registry-url/m)
+  })
+
+  it('widens permissions to the OIDC token in the publish job only', () => {
+    // Scenario: `id-token: write` appears outside the job that publishes.
+    const grants = CODE_LINES.filter((line) => line.includes('id-token: write'))
+    expect(grants).toHaveLength(1)
+    expect(jobText('publish')).toContain('id-token: write')
+    expect(jobText('gates')).not.toContain('id-token')
+    expect(jobText('guard')).not.toContain('id-token')
+  })
+
+  it('runs on a version tag and on a manual dispatch', () => {
+    // Scenario: the triggers are a tag push and a dispatch with no input.
+    expect(WORKFLOW).toMatch(
+      /on:\n {2}workflow_dispatch:\n {2}push:\n {4}tags:\n {6}- 'v\*\.\*\.\*'/
+    )
+    expect(WORKFLOW).not.toContain('inputs:')
+  })
+
+  it('runs the guard on a tag push only and lets a skipped guard through the gates', () => {
+    // Scenario: a dispatch runs from a branch, before the tag exists.
+    expect(jobText('guard')).toContain("if: github.event_name == 'push'")
+    expect(jobText('gates')).toContain(
+      "needs.guard.result == 'success' || needs.guard.result == 'skipped'"
+    )
+    expect(jobText('gates')).toContain('!cancelled()')
+    expect(jobText('publish')).toContain("needs.gates.result == 'success'")
+  })
+
+  it('guards the commit, the version and the unreleased entry', () => {
+    // Scenario: the guard refuses a tag off main, a version mismatch and an unreleased entry.
+    const guard = jobText('guard')
+    expect(guard).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main')
+    expect(guard).toContain('${GITHUB_REF_NAME#v}')
+    expect(guard).toContain('## [$version] - Unreleased')
+  })
+
+  it('publishes with provenance on a tag push and only dry-runs on a dispatch', () => {
+    // Scenario: a dispatched run must never publish.
+    const publish = jobText('publish')
+    expect(publish).toMatch(
+      /if: github\.event_name == 'push'\n[^]*npm publish "[^"]+" --provenance --access public/
+    )
+    expect(publish).toMatch(
+      /if: github\.event_name != 'push'\n[^]*npm publish "[^"]+" --dry-run --access public/
+    )
+  })
+
+  it('runs the gates of `pnpm release:dry-run`, in the same order', () => {
+    // Scenario: the local dry run and the workflow's gates job drift apart.
+    const gates = ['verify', 'test:e2e', 'mutation:full', 'check:threats'].map(
+      (name) => `pnpm ${name}`
+    )
+    expect(COMMANDS.filter((command) => gates.includes(command))).toEqual(gates)
+    expect(MANIFEST.scripts['release:dry-run']).toBe(
+      `${gates.join(' && ')} && npm publish --dry-run --ignore-scripts`
+    )
+  })
+})

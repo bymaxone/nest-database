@@ -1,6 +1,6 @@
 {
   "name": "@bymax-one/nest-database",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Database connectivity for NestJS 12: an engine-neutral core with one adapter per engine (PostgreSQL first), managed pools, a typed outage error, readiness, pool metrics and a bounded read-only admin service. Zero runtime dependencies.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
@@ -88,6 +88,7 @@
     "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
     "check:surface": "node scripts/check-public-surface.mjs",
     "check:threats": "node scripts/check-threat-matrix.mjs",
+    "release:dry-run": "pnpm verify && pnpm test:e2e && pnpm mutation:full && pnpm check:threats && npm publish --dry-run --ignore-scripts",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },

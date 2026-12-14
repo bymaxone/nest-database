@@ -22,7 +22,7 @@ import * as shared from '@bymax-one/nest-database/shared'
 import * as testing from '@bymax-one/nest-database/testing'
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
-import { checkStatement, scanAdminReadonly } from '../../scripts/check-admin-readonly.mjs'
+import { checkStatement } from '../../scripts/check-admin-readonly.mjs'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope } from '../../src/postgres/read-envelope'
 import { PoolDouble } from '../doubles/pg.double'
 import { createMockPgModule } from '../support/pg-adapter-helpers'
@@ -256,8 +256,9 @@ describe('T7 The admin surface is used to change the database', () => {
     await runAdminPass(app)
     const texts = app.adminPool.board.statements.map(({ text }) => text)
 
-    // Act
-    const gate = scanAdminReadonly(join(REPO_ROOT, 'src'))
+    // Act: the gate's check runs on the statements the modules export, read from the loaded
+    // modules, so that the specs stay valid in the mutation runner, which instruments the sources.
+    const violations = RAW_STATEMENTS.flatMap((text) => checkStatement(text))
 
     // Assert
     const begins = texts.filter((text) => text === 'BEGIN TRANSACTION READ ONLY').length
@@ -266,8 +267,8 @@ describe('T7 The admin surface is used to change the database', () => {
     expect(
       texts.filter((text) => /^BEGIN\b/i.test(text) && text !== 'BEGIN TRANSACTION READ ONLY')
     ).toStrictEqual([])
-    expect(gate.violations).toStrictEqual([])
-    expect(gate.checked).toBeGreaterThan(15)
+    expect(violations).toStrictEqual([])
+    expect(RAW_STATEMENTS.length).toBeGreaterThan(15)
     expect(checkStatement('INSERT INTO accounts VALUES (1)')).not.toStrictEqual([])
     expect(
       checkStatement('WITH moved AS (DELETE FROM accounts RETURNING 1) SELECT 1')
