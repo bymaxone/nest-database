@@ -419,10 +419,10 @@ How one read is bounded:
 | Addresses     | A `LIMIT` of `clientAddressLimit + 1` distinct client addresses, sent as a bind parameter                               |
 | Text          | The server is asked for at most `statementTextMaxLength + 1` units of each text                                         |
 | Server time   | The engine's per-statement time limit, set to `readTimeoutMs` for that read only                                        |
-| Client time   | `AbortSignal.timeout(readTimeoutMs + deadlineGraceMs)`, combined with the caller's own `signal`                         |
+| Client time   | A timer of `readTimeoutMs + deadlineGraceMs`, combined with the caller's own `signal`                                   |
 | Connections   | The admin pool's `maxConnections`; a read that cannot get one within `readTimeoutMs` is refused (`database.admin_busy`) |
 | Concurrency   | At most `maxConnections` reads run at once per connection                                                               |
-| Response size | Follows from rows times the text cap; the largest possible response is published by `describeConfig()`                  |
+| Response size | Follows from rows times the text cap, both of which `describeConfig()` publishes                                        |
 | Server load   | An identical read within `cacheTtlMs` sends no statement; identical reads in flight share one                           |
 | Memory        | At most 128 results are held (`MAX_ADMIN_CACHE_ENTRIES`), each no larger than the largest possible response             |
 
@@ -1187,7 +1187,7 @@ append-only: a code is never renamed or removed without a release that says so.
 
 | Component               | Supported                               | Proved in CI on                      | Note                                                               |
 | ----------------------- | --------------------------------------- | ------------------------------------ | ------------------------------------------------------------------ |
-| Node.js                 | `>= 26.0.0`                             | 26 and the current release line      | `engines.node`                                                     |
+| Node.js                 | `>= 26.0.0`                             | 26                                   | `engines.node`                                                     |
 | NestJS                  | 12 (`^12.6.0`)                          | The floor and the latest 12          | NestJS 11 is not supported                                         |
 | `@bymax-one/nest-core`  | `^1.8.0`                                | The floor and the latest 1.x         | Optional; needed by `./observability` only                         |
 | `@prometheus-io/client` | `^0.16.1`                               | The floor and the latest 0.16        | Optional; `prom-client` is not supported                           |

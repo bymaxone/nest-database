@@ -742,10 +742,10 @@ Completion Protocol (after the agent reports done):
 
 - 18.2 ✅ 2026-12-13 — CHANGELOG 0.1.0 entry with Apply to a consumer, SECURITY, CONTRIBUTING, AGENTS and CLAUDE aligned with the library as built
 
-- 18.3 ✅ 2026-12-13 — API-surface gate over the six built declarations with the CHANGELOG-note rule, its tests and the committed baseline
+- 18.3 ✅ 2026-12-13 — API-surface gate over the built declarations with the CHANGELOG-note rule, its tests and the committed baseline
 
 - 18.4 ✅ 2026-12-13 — dogfood smoke test of the packed tarball by import and require() with and without pg, and the final size budgets
 
-- 18.5 ✅ 2026-12-13 — the release workflow (guard, gates, publish by OIDC with provenance, dry run on dispatch), version 0.1.0, the release:dry-run script, and the section 26 audit with evidence for AC-01 to AC-67
+- 18.5 ✅ 2026-12-13 — the release workflow (guard, gates, publish by OIDC with provenance, dry run on dispatch), version 0.1.0, the release:dry-run script, and the section 26 audit with evidence for every acceptance criterion
 
 <!-- entries will be added as tasks complete -->
