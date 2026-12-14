@@ -1,6 +1,6 @@
 {
   "name": "@bymax-one/nest-database",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Database connectivity for NestJS 12: an engine-neutral core with one adapter per engine (PostgreSQL first), managed pools, a typed outage error, readiness, pool metrics and a bounded read-only admin service. Zero runtime dependencies.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
@@ -71,6 +71,9 @@
     "prepare": "husky",
     "clean": "node -e \"const fs=require('node:fs');for(const d of ['dist','coverage','reports'])fs.rmSync(d,{recursive:true,force:true})\"",
     "build": "pnpm clean && tsup",
+    "check:api": "node scripts/check-api.mjs",
+    "api:update": "node scripts/check-api.mjs --update",
+    "smoke": "node scripts/smoke/run-smoke.mjs",
     "check:exports": "attw --pack . --profile esm-only",
     "size": "node scripts/check-size.mjs",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
@@ -85,8 +88,9 @@
     "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
     "check:surface": "node scripts/check-public-surface.mjs",
     "check:threats": "node scripts/check-threat-matrix.mjs",
+    "release:dry-run": "pnpm verify && pnpm test:e2e && pnpm mutation:full && pnpm check:threats && npm publish --dry-run --ignore-scripts",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },
   "dependencies": {},
   "peerDependencies": {
@@ -115,6 +119,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.61.0",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
     "@nestjs/platform-express": "^12.6.0",

@@ -39,6 +39,16 @@ const ADAPTER_AND_EXTENSION_FILES = [
   'src/testing/**/*.ts'
 ]
 
+/** The rules of the gate scripts, which carry no type information. */
+const SCRIPT_RULES = {
+  ...security.configs.recommended.rules,
+  'security/detect-object-injection': 'off',
+  'security/detect-non-literal-fs-filename': 'off',
+  'no-eval': 'error',
+  'no-new-func': 'error',
+  'no-restricted-imports': ['error', { paths: BANNED_CRYPTO_IMPORTS }]
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -199,14 +209,20 @@ export default tseslint.config(
       globals: { ...globals.node }
     },
     plugins: { security },
-    rules: {
-      ...security.configs.recommended.rules,
-      'security/detect-object-injection': 'off',
-      'security/detect-non-literal-fs-filename': 'off',
-      'no-eval': 'error',
-      'no-new-func': 'error',
-      'no-restricted-imports': ['error', { paths: BANNED_CRYPTO_IMPORTS }]
-    }
+    rules: SCRIPT_RULES
+  },
+
+  // The CommonJS consumer of the smoke test: it proves that a CommonJS application can load the
+  // package, so it is a CommonJS file on purpose.
+  {
+    files: ['scripts/**/*.cjs'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'commonjs',
+      globals: { ...globals.node }
+    },
+    plugins: { security },
+    rules: SCRIPT_RULES
   },
 
   // Prettier owns formatting; this entry disables every conflicting rule and stays last.

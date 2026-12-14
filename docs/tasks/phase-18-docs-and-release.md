@@ -1,6 +1,6 @@
 # Phase 18 — docs-and-release
 
-> **Status**: 📋 ToDo &nbsp;·&nbsp; **Progress**: 0 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-12
+> **Status**: 👀 Review &nbsp;·&nbsp; **Progress**: 5 / 5 tasks &nbsp;·&nbsp; **Last updated**: 2026-12-13
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md) § P18
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 
@@ -52,11 +52,11 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 
 | ID   | Task                                                                    | Status  | Priority | Size | Depends on |
 | ---- | ----------------------------------------------------------------------- | ------- | -------- | ---- | ---------- |
-| 18.1 | Write the README                                                        | 📋 ToDo | P0       | L    | 17.4       |
-| 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | 📋 ToDo | P0       | M    | 18.1       |
-| 18.3 | Build the API-surface gate and commit its baseline                      | 📋 ToDo | P0       | M    | 18.2       |
-| 18.4 | Write the dogfood smoke test and set the final size budgets             | 📋 ToDo | P0       | M    | 18.3       |
-| 18.5 | Add the release workflow and audit §26                                  | 📋 ToDo | P0       | M    | 18.4       |
+| 18.1 | Write the README                                                        | ✅ Done | P0       | L    | 17.4       |
+| 18.2 | Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md` | ✅ Done | P0       | M    | 18.1       |
+| 18.3 | Build the API-surface gate and commit its baseline                      | ✅ Done | P0       | M    | 18.2       |
+| 18.4 | Write the dogfood smoke test and set the final size budgets             | ✅ Done | P0       | M    | 18.3       |
+| 18.5 | Add the release workflow and audit §26                                  | ✅ Done | P0       | M    | 18.4       |
 
 ---
 
@@ -64,7 +64,7 @@ for the owner to tag `0.1.0`; the tag and the publication are the owner's acts.
 
 ### Task 18.1 — Write the README
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: L
 - **Depends on**: 17.4
@@ -79,21 +79,21 @@ from it.
 
 #### Acceptance criteria
 
-- [ ] The README documents: the status, every subpath, every option with its default, the bounds,
+- [x] The README documents: the status, every subpath, every option with its default, the bounds,
       the error codes, the metrics, the security model, the setup guide, the platform line, the
       automatic outage translation and what it does not reach, the warm floor of `pool.min` next to
       the option, the cache and its two markers, the withholding reasons, a controller example
       behind a guard, "What This Library Does NOT Do" (it does not authenticate, does not write,
       does not accept a query) and the planned adapters (AC-65).
-- [ ] The README states the U9 result recorded by task 16.1: how partitioned tables and
+- [x] The README states the U9 result recorded by task 16.1: how partitioned tables and
       materialized views appear in the dataset list on the supported versions (§23.2, L9).
-- [ ] The README states the PgBouncer guidance of §14.8 with the startup-parameter behaviour task
+- [x] The README states the PgBouncer guidance of §14.8 with the startup-parameter behaviour task
       16.6 observed, the supported PostgreSQL range and the behaviour on older servers (§14.3).
-- [ ] The README states, where a user meets them, the readings the code applies:
+- [x] The README states, where a user meets them, the readings the code applies:
       `statementTextMaxLength: 0` returns empty texts marked truncated (roadmap G2), `limit` is
       refused on a section that is not a list (G12), and the units of
       `parsePoolParametersFromUrl` (G19).
-- [ ] `scripts/__tests__/readme.spec.ts` fails when any option name of §4.3, §7.2 and §10.2, any
+- [x] `scripts/__tests__/readme.spec.ts` fails when any option name of §4.3, §7.2 and §10.2, any
       code of §12.2, any metric of §9.2, any remedy code of §17.4 or any member of
       `OPERATION_TEXT_WITHHELD_REASONS` is absent from the README.
 
@@ -214,7 +214,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.2 — Update `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md` and `AGENTS.md`
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.1
@@ -229,16 +229,16 @@ line and the code as built.
 
 #### Acceptance criteria
 
-- [ ] `CHANGELOG.md` has an entry `## [0.1.0] - Unreleased` listing what the first release adds,
+- [x] `CHANGELOG.md` has an entry `## [0.1.0] - Unreleased` listing what the first release adds,
       per subpath, with an "Apply to a consumer" section (AC-66).
-- [ ] `SECURITY.md` states the reporting channel, the supported versions, the threat model in
+- [x] `SECURITY.md` states the reporting channel, the supported versions, the threat model in
       summary (§13.1, §13.2), what is out of scope (a value written into an identifier, an admin
       route without a guard, a tenant seeing platform-wide figures) and that the library does not
       authenticate.
-- [ ] `CONTRIBUTING.md` lists the gates of `pnpm verify`, how to run the end-to-end suites (Docker,
+- [x] `CONTRIBUTING.md` lists the gates of `pnpm verify`, how to run the end-to-end suites (Docker,
       images pinned by digest), mutation testing, the adapter checklist of §16.1 and the release
       steps (replace "Unreleased" with the date, bump, tag on `main`).
-- [ ] `AGENTS.md` and `CLAUDE.md` name Node.js 26, NestJS 12 and `@prometheus-io/client`, and the
+- [x] `AGENTS.md` and `CLAUDE.md` name Node.js 26, NestJS 12 and `@prometheus-io/client`, and the
       status line says the package is implemented and unreleased (roadmap G16).
 
 #### Files to create / modify
@@ -329,7 +329,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.3 — Build the API-surface gate and commit its baseline
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.2
@@ -344,12 +344,12 @@ first reports as the baseline (roadmap G11).
 
 #### Acceptance criteria
 
-- [ ] `pnpm check:api` produces one API report per subpath from the built declarations and
+- [x] `pnpm check:api` produces one API report per subpath from the built declarations and
       compares it with the committed baseline under `etc/api/`.
-- [ ] A difference fails the gate unless the topmost entry of `CHANGELOG.md` has an
+- [x] A difference fails the gate unless the topmost entry of `CHANGELOG.md` has an
       `### Apply to a consumer` section; the failure names the subpath and prints the diff.
-- [ ] `pnpm api:update` regenerates the baseline; the baseline for `0.1.0` is committed (G11).
-- [ ] `check:api` is appended to `pnpm verify` after `build`, and the gate's script has a test with
+- [x] `pnpm api:update` regenerates the baseline; the baseline for `0.1.0` is committed (G11).
+- [x] `check:api` is appended to `pnpm verify` after `build`, and the gate's script has a test with
       a planted declaration change, with and without the CHANGELOG note.
 
 #### Files to create / modify
@@ -441,7 +441,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.4 — Write the dogfood smoke test and set the final size budgets
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.3
@@ -459,19 +459,19 @@ plus headroom.
 
 #### Acceptance criteria
 
-- [ ] `pnpm smoke` packs the package, installs the tarball and the required peers into a scratch
+- [x] `pnpm smoke` packs the package, installs the tarball and the required peers into a scratch
       ESM project and a scratch CommonJS project, and resolves all six subpaths in each: the ESM
       project by `import`, the CommonJS project by `require()` of the same `index.mjs` files
       (AC-03).
-- [ ] In a scratch project without `pg`, `.`, `./admin`, `./observability`, `./testing` and
+- [x] In a scratch project without `pg`, `.`, `./admin`, `./observability`, `./testing` and
       `./shared` load by `import` and by `require()`, and booting a module with `postgresAdapter` fails with
       `database.driver_missing` and `details.engine: 'postgres'` (AC-04).
-- [ ] By `import` and by `require()`, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
+- [x] By `import` and by `require()`, a Nest application wiring `BymaxDatabaseModule` (with `createFakeAdapter`)
       and `BymaxDatabaseAdminModule` resolves `DatabaseAdminService` and lists the connection,
       which proves the subpaths share one copy of the core's classes and tokens (§3.2).
-- [ ] `scripts/check-size.mjs` holds the measured brotli size of each subpath plus a stated
+- [x] `scripts/check-size.mjs` holds the measured brotli size of each subpath plus a stated
       headroom, and `pnpm size` passes.
-- [ ] `smoke` is appended to `pnpm verify` after `check:api`; the scratch projects live under the
+- [x] `smoke` is appended to `pnpm verify` after `check:api`; the scratch projects live under the
       system temporary directory and are removed afterwards.
 
 #### Files to create / modify
@@ -574,7 +574,7 @@ Completion Protocol (after the agent reports done):
 
 ### Task 18.5 — Add the release workflow and audit §26
 
-- **Status**: 📋 ToDo
+- **Status**: ✅ Done
 - **Priority**: P0
 - **Size**: M
 - **Depends on**: 18.4
@@ -589,7 +589,7 @@ readings G1–G60, R4-a, R7-a to R7-f, R9-a and R9-b that remain open for the ow
 
 #### Acceptance criteria
 
-- [ ] `.github/workflows/release.yml` runs on a `v*.*.*` tag push and on `workflow_dispatch`. On a
+- [x] `.github/workflows/release.yml` runs on a `v*.*.*` tag push and on `workflow_dispatch`. On a
       tag push its `guard` job refuses a tag whose commit is not on `main`, a `package.json`
       version that differs from the tag, and a CHANGELOG entry still marked "Unreleased" (roadmap
       G56); on `workflow_dispatch` the `guard` job is skipped, because a dispatch runs from a
@@ -598,19 +598,19 @@ readings G1–G60, R4-a, R7-a to R7-f, R9-a and R9-b that remain open for the ow
       `pnpm mutation:full` and `pnpm check:threats`. On a tag push the `publish` job runs
       `npm publish --provenance --access public` using `id-token: write` and no npm token secret;
       on `workflow_dispatch` it runs `npm publish --dry-run` and never publishes.
-- [ ] The `workflow_dispatch` dry run and `pnpm release:dry-run` locally run exactly the same gates
+- [x] The `workflow_dispatch` dry run and `pnpm release:dry-run` locally run exactly the same gates
       as a tag push — `pnpm verify`, `pnpm test:e2e`, `pnpm mutation:full` and
       `pnpm check:threats` — followed by `npm publish --dry-run`, and both pass; neither runs the
       `guard` checks.
-- [ ] `package.json` `version` is `0.1.0`.
-- [ ] 100% coverage on the four axes, with the report attached as evidence (AC-61).
-- [ ] `pnpm mutation:full` reports a 100% mutation score (AC-62).
-- [ ] The hygiene gate and lint report no `any` and no suppression directive (AC-63), and no
+- [x] `package.json` `version` is `0.1.0`.
+- [x] 100% coverage on the four axes, with the report attached as evidence (AC-61).
+- [x] `pnpm mutation:full` reports a 100% mutation score (AC-62).
+- [x] The hygiene gate and lint report no `any` and no suppression directive (AC-63), and no
       comment that narrates history or names a phase (AC-64).
-- [ ] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
+- [x] Every one of the 67 items of §26 (AC-01 to AC-67) has a status and a link to its evidence in
       the "Acceptance traceability (§26)" table of the roadmap; an item without evidence is a
       blocker reported to the owner, never ticked.
-- [ ] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f, R9-a and R9-b, is marked "confirmed by the owner" or "open", and the
+- [x] Each reading G1–G60 of the roadmap, and each phase-local reading R4-a, R7-a to R7-f, R9-a and R9-b, is marked "confirmed by the owner" or "open", and the
       open ones are listed in the pull request for the owner's decision.
 
 #### Files to create / modify
@@ -737,5 +737,15 @@ Completion Protocol (after the agent reports done):
 ## Completion log
 
 > Append-only. One line per task completion. Format: `- <task-id> ✅ YYYY-MM-DD — <summary>`.
+
+- 18.1 ✅ 2026-12-13 — README rewritten for the release (every option, code, metric, remedy and withholding reason, the PgBouncer and partitioned-table findings, the limitations) with a completeness test
+
+- 18.2 ✅ 2026-12-13 — CHANGELOG 0.1.0 entry with Apply to a consumer, SECURITY, CONTRIBUTING, AGENTS and CLAUDE aligned with the library as built
+
+- 18.3 ✅ 2026-12-13 — API-surface gate over the built declarations with the CHANGELOG-note rule, its tests and the committed baseline
+
+- 18.4 ✅ 2026-12-13 — dogfood smoke test of the packed tarball by import and require() with and without pg, and the final size budgets
+
+- 18.5 ✅ 2026-12-13 — the release workflow (guard, gates, publish by OIDC with provenance, dry run on dispatch), version 0.1.0, the release:dry-run script, and the section 26 audit with evidence for every acceptance criterion
 
 <!-- entries will be added as tasks complete -->

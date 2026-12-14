@@ -23,8 +23,8 @@ permissions:
 
 jobs:
   # Formatting, lint, type check, hygiene, unit tests at 100% coverage, type tests, the build, the
-  # packed-exports check, the size budgets and the driver-free proof, in the order `pnpm verify`
-  # runs them.
+  # API-surface comparison, the smoke test of the packed tarball, the packed-exports check, the size
+  # budgets and the driver-free proof, in the order `pnpm verify` runs them.
   verify:
     name: Verify
     runs-on: ubuntu-latest

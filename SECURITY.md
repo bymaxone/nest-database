@@ -3,17 +3,16 @@
 `@bymax-one/nest-database` is designed to hold an application's database credentials, build its connection pools and expose a read-only administration surface over server statistics. Downstream applications will rely on it for the boundary between their data and their operators. We take vulnerability reports seriously and triage them ahead of feature work.
 
 > [!NOTE]
-> The library is at the **specification stage**: there is no published version yet. Until the first release, a report is a report against the design in [docs/technical_specification.md](docs/technical_specification.md), and it is just as welcome.
+> The library **does not authenticate** and ships **no route**: `./admin` is a service, and the controller and the guard that protect it are the application's. Read [the security model in the README](README.md#-security-model) before you expose it.
 
 ## Supported versions
 
-No version has been published. Once the first one is, only the most recent minor receives security fixes.
+Only the most recent minor receives security fixes.
 
-| Version               | Status                                           |
-| --------------------- | ------------------------------------------------ |
-| Latest minor          | ✅ Will receive security fixes once published    |
-| Any earlier minor     | ❌ Not supported — update                        |
-| Specification (today) | 📝 Design flaws are accepted as security reports |
+| Version           | Status                     |
+| ----------------- | -------------------------- |
+| `0.1.x`           | ✅ Receives security fixes |
+| Any earlier minor | ❌ Not supported — update  |
 
 ## Reporting a vulnerability
 
@@ -49,6 +48,15 @@ We follow [coordinated vulnerability disclosure](https://en.wikipedia.org/wiki/C
 
 Reporters are credited in the GitHub Security Advisory and CHANGELOG entry unless they request anonymity.
 
+## Threat model in summary
+
+The full analysis is [section 13 of the specification](docs/technical_specification.md#13-security-model-and-threat-analysis); the README's [security model](README.md#-security-model) states what an application must do. In summary:
+
+- **Trusted:** the application's own process (it holds the credentials, the native handle and the original error on `cause`) and an adapter running in it. An adapter is not trusted to enforce the admin bounds alone: the core re-applies the row limit, the text cap, the sensitive patterns and the address masking.
+- **Not trusted:** a caller of `./admin` (it may send typed parameters within the bounds, never statement text, an identifier, a host or an unbounded read), a reader of an admin response (it sees aggregated figures, capped text proved free of constants and masked addresses, never credentials, hosts, literal values or full addresses), a reader of an error response (a code, a connection name and a reason from a closed set, nothing the driver or the server said) and the database server (it returns rows, and does not choose identifiers that reach statement text unquoted).
+- **Mitigations:** every statement is a module-level constant and caller values are bind parameters; `./admin` is read-only by a build gate, a read-only transaction and a run under a role that cannot write; reads run on a separate admin pool with a server-side time limit and a client deadline; metric labels come from closed sets; the admin cache holds finished results only.
+- **Operator-only:** the admin reads describe a whole database, not one tenant's part of it.
+
 ## In-scope vulnerabilities
 
 The following classes are explicitly in scope:
@@ -69,9 +77,11 @@ The following classes are explicitly in scope:
 
 These are not vulnerabilities in `@bymax-one/nest-database` itself:
 
-- **A missing guard on the application's admin controller.** The library ships a service and no route; authorization is the application's, and the documentation says so
+- **An admin route mounted without the application's guard.** The library does not authenticate and ships a service and no route; authorization is the application's, and the documentation says so
+- **A tenant reading platform-wide figures** through an application that exposed the operator-only admin surface to tenants. The reads are platform-wide by nature and cannot be narrowed to a tenant
+- **A value the application writes into an identifier, an alias or a table name.** It is not a constant to any parser and is returned with the identifier; it is the application's defect
 - Misconfigurations in the **consuming application** (an over-privileged monitoring role, TLS verification switched off by the application, credentials in a public repository)
-- Values the application concatenates into its own SQL instead of binding them, which the server then records as part of a statement
+- Values the application concatenates into its own SQL instead of binding them, which the server then records as part of a statement (a value written into an identifier, an alias or a table name is out of scope for the same reason)
 - Issues in optional peer dependencies (the database drivers, `@prometheus-io/client`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
 - Vulnerabilities of the database server itself
 - Denial of service through legitimate authenticated load on the application's own routes
@@ -92,7 +102,7 @@ Code that runs in the same process as the library (your application, its depende
 
 The full threat analysis is [section 13 of the specification](docs/technical_specification.md#13-security-model-and-threat-analysis).
 
-Once the package is published: pin it to an exact version in production, verify the publish provenance (`npm audit signatures`), and subscribe to the repository's security advisories.
+Pin the package to an exact version in production, verify its publish provenance (`npm audit signatures`), and subscribe to the repository's security advisories.
 
 ## Acknowledgements
 
