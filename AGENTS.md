@@ -3,7 +3,7 @@
 > Architecture and working agreement for agents and human contributors. The dense quick rules
 > live in [CLAUDE.md](./CLAUDE.md); the authoritative design lives in
 > [docs/technical_specification.md](./docs/technical_specification.md). The package is
-> published on npm at version `0.1.0`.
+> published on npm.
 
 ## Table of Contents
 

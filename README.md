@@ -27,7 +27,7 @@
 ---
 
 > [!NOTE]
-> **Version `0.1.0` — pre-stable.** While the API is pre-stable, breaking changes ship in minor and
+> **Version `1.0.0` — pre-stable.** While the API is pre-stable, breaking changes ship in minor and
 > patch releases, so the version number carries no compatibility information. The **Apply to a
 > consumer** note of each [`CHANGELOG.md`](./CHANGELOG.md) entry is the compatibility contract: read
 > it before you upgrade. Error codes are append-only; metric names, label names, log event codes,
