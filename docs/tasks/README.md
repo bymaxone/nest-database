@@ -2,7 +2,7 @@
 
 > **Source roadmap**: [`docs/plans/nest-database-plan.md`](../plans/nest-database-plan.md)
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
-> **Last updated**: 2026-12-13
+> **Last updated**: 2026-12-16
 
 This index mirrors the roadmap's dashboard. Each phase has one task file; each task carries its
 acceptance criteria, its files and a self-contained agent prompt. Update this file together with

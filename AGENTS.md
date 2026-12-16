@@ -3,7 +3,7 @@
 > Architecture and working agreement for agents and human contributors. The dense quick rules
 > live in [CLAUDE.md](./CLAUDE.md); the authoritative design lives in
 > [docs/technical_specification.md](./docs/technical_specification.md). The package is
-> implemented at version `0.1.0` and is not yet published.
+> published on npm.
 
 ## Table of Contents
 
@@ -107,7 +107,8 @@ Commands (the scripts of `package.json` are the truth):
   a patch release.
 - Publishing uses provenance through OIDC trusted publishing; no long-lived token.
 - A release is a tag on `main`: the release workflow runs the full gate set and publishes. The
-  tag and the first publication are the owner's act.
+  tag is the owner's act, and the `publish` job waits for the owner's approval in the
+  `npm-publish` environment.
 - `pnpm release` publishes from the working tree; `prepublishOnly` runs `pnpm verify` and
   `pnpm check:threats` first. From a developer machine it needs `--provenance=false`, because
   provenance is generated only on a CI runner. Never add `--dry-run` to it: npm passes the flag to

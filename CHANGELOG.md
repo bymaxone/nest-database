@@ -5,6 +5,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
+## [1.0.0] - 2026-12-16
+
+The first version published by the release workflow, with an npm provenance attestation. The public API and the behaviour are those of `0.1.0`: no export, option, error code, metric, section or remedy changed, and the published `dist` is built from the same source.
+
+### Changed
+
+- The version is `1.0.0`. The versioning policy above still applies: the number carries no compatibility information while the API is pre-stable.
+
 ## [0.1.0] - 2026-12-16
 
 First release: the engine-neutral core, the PostgreSQL adapter, the read-only admin service, readiness and pool metrics, and the adapter conformance kit. The package is published as ECMAScript modules only, with `"dependencies": {}`; every other package is a peer.
