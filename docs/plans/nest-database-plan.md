@@ -269,7 +269,7 @@ open. Each is applied as stated below and stays open until the owner decides; no
    - The owner published `0.1.0` by hand from `a61b18c` with `pnpm release --provenance=false`, so
      it has no provenance attestation. The published `dist` is identical to the build of that commit.
    - `v0.1.0` is tagged on that commit, with a GitHub release. The run the tag started passed
-     `guard`, then was cancelled, because the version was already on npm.
+     `guard`, then was cancelled before `gates` ran: the version was already on npm.
 
    Still open: the first run of the workflow's `gates`, `mutation` and `publish` jobs on GitHub,
    which the `v1.0.0` tag proves. The checklist of the specification's §26 is the owner's to
