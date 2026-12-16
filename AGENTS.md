@@ -108,6 +108,11 @@ Commands (the scripts of `package.json` are the truth):
 - Publishing uses provenance through OIDC trusted publishing; no long-lived token.
 - A release is a tag on `main`: the release workflow runs the full gate set and publishes. The
   tag and the first publication are the owner's act.
+- `pnpm release` publishes from the working tree; `prepublishOnly` runs `pnpm verify` and
+  `pnpm check:threats` first. From a developer machine it needs `--provenance=false`, because
+  provenance is generated only on a CI runner. Never add `--dry-run` to it: npm passes the flag to
+  the gates, and those that pack or install write nothing and fail. Rehearse with
+  `npm publish --dry-run --ignore-scripts` after the gates.
 
 ## 7. Common Pitfalls
 

@@ -50,6 +50,20 @@ Outside `verify`:
 - `pnpm api:update` rewrites the API reports under `etc/api/` after an intended change to a public
   declaration (see below).
 - `pnpm release:dry-run` runs the release gates and `npm publish --dry-run`.
+- `pnpm release` publishes from the working tree. npm runs `prepublishOnly` first, which runs
+  `pnpm verify` and `pnpm check:threats`. Provenance is generated only on a CI runner, so a
+  publish from a developer machine adds `--provenance=false`. A release from the tag runs the
+  release workflow instead.
+- `pnpm release --dry-run` fails: npm hands `--dry-run` to `prepublishOnly` as
+  `npm_config_dry_run`, and the gates that pack or install then write nothing. To rehearse a
+  publish, run the gates first and then the dry run without lifecycle scripts:
+
+  ```bash
+  pnpm verify && pnpm check:threats
+  npm publish --dry-run --ignore-scripts --provenance=false
+  ```
+
+  `pnpm release:dry-run` does the same with the end-to-end suites and the full mutation run.
 
 Jest and Stryker run through `node --experimental-vm-modules
 --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js` (the package scripts do this),

@@ -88,6 +88,8 @@
     "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
     "check:surface": "node scripts/check-public-surface.mjs",
     "check:threats": "node scripts/check-threat-matrix.mjs",
+    "prepublishOnly": "pnpm verify && pnpm check:threats",
+    "release": "npm publish --provenance --access public",
     "release:dry-run": "pnpm verify && pnpm test:e2e && pnpm mutation:full && pnpm check:threats && npm publish --dry-run --ignore-scripts",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
