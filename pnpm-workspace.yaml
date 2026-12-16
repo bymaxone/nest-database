@@ -18,3 +18,20 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+
+# Floors for advisories in packages reached only through test, mutation, lint and container tooling
+# (jest, Stryker, typescript-eslint, testcontainers); none is in the published package, which has no
+# dependency. Each entry floors the package rather than a window of it, so it cannot fall out of
+# scope as the resolved version moves. Drop an entry once its parents' own ranges are above the floor.
+overrides:
+  # glob up to 14.0.5 carries GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c.
+  'glob@10': '^14.0.6'
+  'glob@13': '^14.0.6'
+  # minimatch from 7.0.0 to 11.0.7 carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. The 11 line
+  # needs its own entry: parents that ask for ^11 are not matched by the selectors for older majors.
+  'minimatch@9': '^11.0.10'
+  'minimatch@10': '^11.0.10'
+  'minimatch@11': '^11.0.10'
+  # qs up to 6.16.0 carries GHSA-q8mj-m7cp-5q26 and GHSA-6pq8-jhm2-2vcw, reached through supertest and
+  # @stryker-mutator/core.
+  'qs': '^6.16.1'

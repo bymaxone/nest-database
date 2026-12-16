@@ -78,16 +78,42 @@ jobs:
       - name: Run the end-to-end suites
         run: pnpm test:e2e
 
+  # A pull request and a push scan the commits they add, so they need the history. A manual run scans
+  # the checked-out tree.
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && 1 || 0 }}
+          persist-credentials: false
+      - name: Scan for secrets
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          # The action runs the scanner image tagged by this input, which defaults to `latest`.
+          version: 3.100.1
+
+  security:
+    # Dependency review needs a GitHub Code Security license on a repository that is not public.
+    if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public'
+    uses: bymaxone/.github/.github/workflows/security.yml@v1
+    with:
+      fail-on-severity: high
+
   # The one check a branch rule requires, under one name in every repository.
   #
   # `always()` is what makes this a gate rather than decoration: without it the job is skipped the
   # moment a dependency fails, and a skipped job reports success to a required check, so the pull
-  # request would look unblocked precisely when it is broken. Every job it needs must have
-  # succeeded: a failed or cancelled dependency fails the check.
+  # request would look unblocked precisely when it is broken. Every unconditional job it needs must
+  # have succeeded: a failed or cancelled dependency fails the check. `security`, conditional on the
+  # event and the repository visibility, may skip.
   ci-pass:
     name: CI passed
     if: always()
-    needs: [verify, e2e]
+    needs: [verify, e2e, secret-scan, security]
     runs-on: ubuntu-latest
     # The job is one comparison; a short ceiling bounds how long a hung runner can hold a merge.
     timeout-minutes: 5
@@ -102,11 +128,11 @@ jobs:
             echo "| --- | --- |"
             echo "$NEEDS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' | sort
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Fail unless every dependency succeeded
+      - name: Fail unless every required job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          failed=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | .key')
+          failed=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | select(.key != "security" or .value.result != "skipped") | .key')
           if [ -n "$failed" ]; then
             echo "Not successful: $failed"
             exit 1
