@@ -87,8 +87,7 @@ because NestJS 12 ships ECMAScript modules only. Never start them another way.
   the new `etc/api/*.api.md` and add an "Apply to a consumer" section to the topmost `CHANGELOG.md`
   entry. Error codes are append-only.
 - **Tests:** every change to behaviour adds or updates tests. Unit tests are co-located `*.spec.ts`
-  in the arrange-act-assert shape, each with a scenario comment. The core is tested against the fake
-  adapter, and no unit test opens a socket.
+  in the arrange-act-assert shape. The core is tested against the fake adapter.
 
 ## Proposing a new adapter
 
