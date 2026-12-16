@@ -35,3 +35,6 @@ overrides:
   # qs up to 6.16.0 carries GHSA-q8mj-m7cp-5q26 and GHSA-6pq8-jhm2-2vcw, reached through supertest and
   # @stryker-mutator/core.
   'qs': '^6.16.1'
+  # semver up to 7.8.5 carries GHSA-rfgr-cjwv-66j6. @microsoft/api-extractor and
+  # @rushstack/node-core-library ask for ~7.7.4, so their range never admits the fix.
+  'semver@7': '^7.8.6'
