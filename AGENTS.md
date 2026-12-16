@@ -112,7 +112,7 @@ Commands (the scripts of `package.json` are the truth):
   `pnpm check:threats` first. From a developer machine it needs `--provenance=false`, because
   provenance is generated only on a CI runner. Never add `--dry-run` to it: npm passes the flag to
   the gates, and those that pack or install write nothing and fail. Rehearse with
-  `npm publish --dry-run --ignore-scripts` after the gates.
+  `npm publish --dry-run --ignore-scripts --provenance=false` after the gates.
 
 ## 7. Common Pitfalls
 
