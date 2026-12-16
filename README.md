@@ -10,7 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bymaxone/nest-database/blob/main/docs/technical_specification.md"><img src="https://img.shields.io/badge/status-pre--stable-orange?style=flat-square&colorA=000000" alt="status: pre-stable" /></a>
+  <a href="https://www.npmjs.com/package/@bymax-one/nest-database"><img src="https://img.shields.io/npm/v/@bymax-one/nest-database?style=flat-square&colorA=000000&colorB=000000" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/@bymax-one/nest-database"><img src="https://img.shields.io/npm/dm/@bymax-one/nest-database?style=flat-square&colorA=000000&colorB=000000" alt="npm downloads" /></a>
+  <a href="https://github.com/bymaxone/nest-database/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bymaxone/nest-database/ci.yml?branch=main&style=flat-square&colorA=000000&label=CI" alt="CI status" /></a>
+  <a href="https://github.com/bymaxone/nest-database/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square&colorA=000000" alt="coverage" /></a>
+  <a href="https://github.com/bymaxone/nest-database/actions/workflows/mutation.yml"><img src="https://img.shields.io/badge/mutation-100%25-brightgreen?style=flat-square&colorA=000000" alt="mutation score" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/bymaxone/nest-database"><img src="https://api.scorecard.dev/projects/github.com/bymaxone/nest-database/badge?style=flat-square" alt="OpenSSF Scorecard" /></a>
   <a href="https://github.com/bymaxone/nest-database/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-database?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
@@ -21,17 +26,8 @@
   <a href="https://github.com/bymaxone/nest-database/issues">Issues</a> ·
   <a href="#-quick-start">Quick Start</a> ·
   <a href="#-api-reference">API Reference</a> ·
-  <a href="./docs/technical_specification.md">Technical Specification</a>
+  <a href="https://github.com/bymaxone/nest-database/blob/main/docs/technical_specification.md">Technical Specification</a>
 </p>
-
----
-
-> [!NOTE]
-> **Version `1.0.0` — pre-stable.** While the API is pre-stable, breaking changes ship in minor and
-> patch releases, so the version number carries no compatibility information. The **Apply to a
-> consumer** note of each [`CHANGELOG.md`](./CHANGELOG.md) entry is the compatibility contract: read
-> it before you upgrade. Error codes are append-only; metric names, label names, log event codes,
-> section ids and remedy codes are public contracts.
 
 ---
 
@@ -922,7 +918,9 @@ When integrating `@bymax-one/nest-database` in production, verify each of the fo
 - A guard or a middleware that queries the database wraps that work in `guard()`
 - `pg_stat_statements.track_utility` is `off` if utility statements must never be recorded
 
-### Security Table
+---
+
+## 🛡️ Security Table
 
 | Layer               | Implementation                                                                                                                                                                          |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -938,6 +936,7 @@ When integrating `@bymax-one/nest-database` in production, verify each of the fo
 | Error responses     | A code, a connection name and a reason from a closed set; the original error stays on `cause`                                                                                           |
 | Metric labels       | Closed sets only                                                                                                                                                                        |
 | TLS                 | `ssl` goes to the driver unchanged; the library adds no default, never sets `rejectUnauthorized: false`, and never copies a certificate or key into a description, an error or an event |
+| Supply chain        | `"dependencies": {}`: every package is a peer you pin. From `1.0.0` the release workflow publishes with npm provenance; `0.1.0` has a registry signature only                           |
 
 ---
 
@@ -1184,6 +1183,13 @@ append-only: a code is never renamed or removed without a release that says so.
 ---
 
 ## ✅ Compatibility
+
+> [!NOTE]
+> **Version `1.0.0` — pre-stable.** While the API is pre-stable, breaking changes ship in minor and
+> patch releases, so the version number carries no compatibility information. The **Apply to a
+> consumer** note of each [`CHANGELOG.md`](./CHANGELOG.md) entry is the compatibility contract: read
+> it before you upgrade. Error codes are append-only; metric names, label names, log event codes,
+> section ids and remedy codes are public contracts.
 
 | Component               | Supported                               | Proved in CI on                      | Note                                                               |
 | ----------------------- | --------------------------------------- | ------------------------------------ | ------------------------------------------------------------------ |
