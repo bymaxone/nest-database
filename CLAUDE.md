@@ -3,7 +3,7 @@
 > **Type:** npm public library (NOT an application)
 > **Package:** `@bymax-one/nest-database` — database connectivity for NestJS: an engine-neutral core with one adapter per engine (PostgreSQL first; MongoDB and MySQL planned)
 > **Runtime:** Node.js 26+ | NestJS 12 | Zero direct dependencies (functionality via peer deps)
-> **Status:** Implemented, version `0.1.0`, not yet published. Every rule below binds every change.
+> **Status:** Published: version `0.1.0` is on npm. Every rule below binds every change.
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 > **Tasks index**: [`docs/tasks/README.md`](../tasks/README.md)
-> **Last updated**: 2026-12-13
+> **Last updated**: 2026-12-16
 > **Scope**: the first version — the core (`.`), `./shared`, `./postgres`, `./admin`,
 > `./observability` and `./testing`. `./mongodb` and `./mysql` stay reserved and out of scope
 > (§1.6 N6, §15).
@@ -28,8 +28,8 @@
 
 **Overall progress**: 🔄 18 / 19 phases done (95%)
 **Tasks done**: 86 / 86
-**Active phase**: P18 — docs-and-release, 🟡 Partial: the release workflow has run only locally, and its
-first GitHub run is the owner's dispatch or tag
+**Active phase**: P18 — docs-and-release, 🟡 Partial: `0.1.0` is on npm, published by hand; the release
+workflow's `gates` and `publish` jobs have not yet run on GitHub
 **Blocked**: —
 
 ---
@@ -56,7 +56,7 @@ first GitHub run is the owner's dispatch or tag
 | P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done    | 5/5      | L    | 2026-12-13   |
 | P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | ✅ Done    | 6/6      | L    | 2026-12-13   |
 | P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | ✅ Done    | 4/4      | M    | 2026-12-13   |
-| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 🟡 Partial | 5/5      | M    | 2026-12-14   |
+| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 🟡 Partial | 5/5      | M    | 2026-12-16   |
 
 ---
 
@@ -261,17 +261,25 @@ open. Each is applied as stated below and stays open until the owner decides; no
    and no adapter of this release uses it.
 4. **The cut prefix of `<insufficient privilege>` (§11.5).** A text cut at the cap that is a prefix
    of the marker is treated as `server_withheld`; §11.5 says an exact match only.
-5. **Release steps that are the owner's:** configure `@bymax-one/nest-database` as a trusted
-   publisher on npm (repository `bymaxone/nest-database`, workflow `release.yml`, environment
-   `npm-publish`, the `npm publish` action allowed); create the `npm-publish` environment with a
-   reviewer and a tag ruleset on `v*.*.*`; replace "Unreleased" with the date in `CHANGELOG.md`;
-   tag `v0.1.0` on `main`. The release workflow has been proved by a local dry run only: its first
-   run on GitHub is the tag. The checklist of the specification's §26 is the owner's to tick (G55).
+5. **Release steps.** Done on 2026-12-16:
+   - The owner configured the npm trusted publisher.
+   - The `npm-publish` environment exists, with the owner as required reviewer, for `main` and
+     `v*.*.*` tags. Rulesets on `v*.*.*` restrict who creates a tag and forbid deleting or moving one.
+   - The `0.1.0` entry of `CHANGELOG.md` is dated.
+   - The owner published `0.1.0` by hand from `a61b18c` with `pnpm release --provenance=false`, so
+     it has no provenance attestation. The published `dist` is identical to the build of that commit.
+   - `v0.1.0` is tagged on that commit, with a GitHub release. The run the tag started passed
+     `guard`, then was cancelled, because the version was already on npm.
+
+   Still open: the first run of the workflow's `gates` and `publish` jobs on GitHub, which a
+   `workflow_dispatch` dry run proves. The checklist of the specification's §26 is the owner's to
+   tick (G55).
+
 6. **Length of the cold mutation run.** `pnpm mutation:full` took 394 minutes on a loaded laptop
    (5205 mutants, score 100.00), which is more than the 360 minutes a GitHub-hosted job may run.
    The `gates` job of `release.yml` and `mutation.yml` both carry `timeout-minutes: 360`. The first
-   tag may need the cold run to be proved on a runner, or a split of the run, before it can
-   complete there; the owner decides.
+   full run of `gates` may need the cold run to be proved on a runner, or a split of the run,
+   before it can complete there; the owner decides.
 
 ### Open questions of §25.1
 
@@ -1005,6 +1013,8 @@ When a phase moves status:
 - P17 ✅ 2026-12-13 — security-hardening merged to main as #25: the secrets test, the threat matrix with its check:threats gate, the public-surface audit and the contract-neutrality review
 
 - P18 🟡 2026-12-14 — docs-and-release merged to main as #26: the release README, the 0.1.0 changelog entry, the API-surface gate, the dogfood smoke test, the release workflow and the section 26 audit; partial because the release workflow's dry run has run only locally, and its first GitHub run, with provenance, is the owner's
+
+- P18 🟡 2026-12-16 — 0.1.0 published to npm by the owner from a61b18c, tagged v0.1.0 with a GitHub release, and the tag's run passed guard; still partial because the release workflow's gates and publish jobs have not run on GitHub
 
 <!-- entries will be added as phases complete -->
 

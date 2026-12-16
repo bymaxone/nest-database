@@ -102,7 +102,7 @@ Code that runs in the same process as the library (your application, its depende
 
 The full threat analysis is [section 13 of the specification](docs/technical_specification.md#13-security-model-and-threat-analysis).
 
-Pin the package to an exact version in production, verify its publish provenance (`npm audit signatures`), and subscribe to the repository's security advisories.
+Pin the package to an exact version in production, verify its publish provenance (`npm audit signatures`), and subscribe to the repository's security advisories. Version `0.1.0` was published from a developer machine: it carries the registry signature but no provenance attestation. Versions published by the release workflow carry both.
 
 ## Acknowledgements
 
