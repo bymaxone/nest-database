@@ -29,7 +29,7 @@
 **Overall progress**: 🔄 18 / 19 phases done (95%)
 **Tasks done**: 86 / 86
 **Active phase**: P18 — docs-and-release, 🟡 Partial: `0.1.0` is on npm, published by hand; the release
-workflow's `gates` and `publish` jobs have not yet run on GitHub
+workflow's `gates`, `mutation` and `publish` jobs first run on GitHub with the `v1.0.0` tag
 **Blocked**: —
 
 ---
@@ -271,15 +271,16 @@ open. Each is applied as stated below and stays open until the owner decides; no
    - `v0.1.0` is tagged on that commit, with a GitHub release. The run the tag started passed
      `guard`, then was cancelled, because the version was already on npm.
 
-   Still open: the first run of the workflow's `gates` and `publish` jobs on GitHub, which a
-   `workflow_dispatch` dry run proves. The checklist of the specification's §26 is the owner's to
+   Still open: the first run of the workflow's `gates`, `mutation` and `publish` jobs on GitHub,
+   which the `v1.0.0` tag proves. The checklist of the specification's §26 is the owner's to
    tick (G55).
 
 6. **Length of the cold mutation run.** `pnpm mutation:full` took 394 minutes on a loaded laptop
    (5205 mutants, score 100.00), which is more than the 360 minutes a GitHub-hosted job may run.
-   The `gates` job of `release.yml` and `mutation.yml` both carry `timeout-minutes: 360`. The first
-   full run of `gates` may need the cold run to be proved on a runner, or a split of the run,
-   before it can complete there; the owner decides.
+   `release.yml` therefore runs the cold run in shards, one job each, listed in
+   `scripts/mutation-shards.mjs`; a test proves the shards together mutate every file the Stryker
+   configuration does. The weekly cold run of `mutation.yml` is not sharded and still carries
+   `timeout-minutes: 360`; the owner decides whether to shard it too.
 
 ### Open questions of §25.1
 

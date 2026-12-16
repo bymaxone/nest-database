@@ -1,20 +1,23 @@
 # Release: a tag on `main` runs the full gate set and publishes to npm through OIDC trusted
 # publishing, with provenance and no long-lived token. The file name matters, see below.
 #
-# Three jobs
+# Four jobs
 #   `guard`    runs on a tag push only. It refuses a tag whose commit is not on `main`, a
 #              `package.json` version that differs from the tag, and a CHANGELOG entry for the
 #              version that is missing or still marked "Unreleased".
-#   `gates`    runs `pnpm verify`, `pnpm test:e2e`, `pnpm mutation:full` and `pnpm check:threats`,
-#              then packs the package ONCE and records the tarball's sha256. It holds
-#              `contents: read` and nothing else: it runs the dependency tree and the toolchain.
+#   `gates`    runs `pnpm verify`, `pnpm test:e2e` and `pnpm check:threats`, then packs the
+#              package ONCE and records the tarball's sha256. It holds `contents: read` and
+#              nothing else: it runs the dependency tree and the toolchain.
+#   `mutation` runs `pnpm mutation:full` cold, one job per shard of `scripts/mutation-shards.mjs`:
+#              the whole run takes longer than one hosted job may. The shards together mutate
+#              every file the Stryker configuration does, and each must score 100.
 #   `publish`  holds the OIDC token (`id-token: write`) and installs nothing: it checks the tarball
 #              against the digest `gates` reported and hands that exact file to `npm publish`.
 #
 # A manual run (`workflow_dispatch`) is always a dry run. It runs from a branch, before the tag
-# exists and while the CHANGELOG entry is still unreleased, so `guard` is skipped; `gates` run
-# exactly as on a tag push, and `publish` runs `npm publish --dry-run` and never publishes.
-# `pnpm release:dry-run` runs the same gates locally, in the same order.
+# exists and while the CHANGELOG entry is still unreleased, so `guard` is skipped; `gates` and
+# `mutation` run exactly as on a tag push, and `publish` runs `npm publish --dry-run` and never
+# publishes. `pnpm release:dry-run` runs the same gates locally, the mutation run unsharded.
 #
 # npm trusted publishing (configured on npmjs.com by the package owner before the first tag;
 # nothing in this file is a secret)
@@ -108,8 +111,7 @@ jobs:
     # A skipped guard (a manual run) does not skip the gates; a failed guard stops them.
     if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.guard.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # `pnpm mutation:full` re-runs the suite for every mutant.
-    timeout-minutes: 360
+    timeout-minutes: 120
     permissions:
       contents: read
     outputs:
@@ -141,8 +143,6 @@ jobs:
         run: pnpm verify
       - name: End-to-end suites
         run: pnpm test:e2e
-      - name: Mutation, cold
-        run: pnpm mutation:full
       - name: Threat matrix
         run: pnpm check:threats
       - name: Pack once
@@ -184,10 +184,54 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  mutation:
+    name: Mutation, cold (${{ matrix.shard }})
+    needs: guard
+    # A skipped guard (a manual run) does not skip the mutation run; a failed guard stops it.
+    if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.guard.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    # One shard re-runs the related tests for every mutant of its directories.
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        shard: [server, admin, postgres, testing-cases, support]
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes: no credential is left in .git/config for the install to read.
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          # A release restores no cache: what it publishes is built from a clean install.
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mutation, cold
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          # An unknown shard fails here, never as a run that mutates nothing.
+          mutate=$(node scripts/mutation-shards.mjs "$SHARD")
+          pnpm mutation:full --mutate "$mutate"
+
   publish:
     name: Publish to npm
-    needs: gates
-    if: ${{ !cancelled() && needs.gates.result == 'success' }}
+    needs: [gates, mutation]
+    if: ${{ !cancelled() && needs.gates.result == 'success' && needs.mutation.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The reviewer approves here, after the gates have passed.

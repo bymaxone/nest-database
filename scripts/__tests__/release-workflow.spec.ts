@@ -4,7 +4,7 @@
  * Layer: unit (workflow file).
  * Goal: the release publishes through OIDC trusted publishing and holds no long-lived token, pins
  * every action by commit SHA, runs the guard on a tag push only, and runs the same four gates as
- * `pnpm release:dry-run`, in the same order. A publish from the working tree runs the gates
+ * `pnpm release:dry-run`, the cold mutation run split into shards that all must pass. A publish from the working tree runs the gates
  * `prepublishOnly` names; the workflow publishes a packed tarball, which runs no lifecycle script.
  * Mocks: none; the files are read from the repository.
  */
@@ -56,6 +56,7 @@ describe('release.yml', () => {
     expect(grants).toHaveLength(1)
     expect(jobText('publish')).toContain('id-token: write')
     expect(jobText('gates')).not.toContain('id-token')
+    expect(jobText('mutation')).not.toContain('id-token')
     expect(jobText('guard')).not.toContain('id-token')
   })
 
@@ -74,7 +75,19 @@ describe('release.yml', () => {
       "needs.guard.result == 'success' || needs.guard.result == 'skipped'"
     )
     expect(jobText('gates')).toContain('!cancelled()')
-    expect(jobText('publish')).toContain("needs.gates.result == 'success'")
+    expect(jobText('mutation')).toContain(
+      "needs.guard.result == 'success' || needs.guard.result == 'skipped'"
+    )
+    expect(jobText('mutation')).toContain('!cancelled()')
+  })
+
+  it('publishes only after the gates and every mutation shard have passed', () => {
+    // Scenario: a failed or skipped shard lets the publish job run.
+    const publish = jobText('publish')
+    expect(publish).toContain('needs: [gates, mutation]')
+    expect(publish).toContain(
+      "if: ${{ !cancelled() && needs.gates.result == 'success' && needs.mutation.result == 'success' }}"
+    )
   })
 
   it('guards the commit, the version and the unreleased entry', () => {
@@ -96,12 +109,18 @@ describe('release.yml', () => {
     )
   })
 
-  it('runs the gates of `pnpm release:dry-run`, in the same order', () => {
-    // Scenario: the local dry run and the workflow's gates job drift apart.
+  it('runs the gates of `pnpm release:dry-run`, in the same order, the mutation run in shards', () => {
+    // Scenario: the local dry run and the workflow's gates drift apart, or a shard runs a
+    // narrower mutation than `pnpm mutation:full`.
     const gates = ['verify', 'test:e2e', 'mutation:full', 'check:threats'].map(
       (name) => `pnpm ${name}`
     )
-    expect(COMMANDS.filter((command) => gates.includes(command))).toEqual(gates)
+    const unsharded = gates.filter((command) => command !== 'pnpm mutation:full')
+    expect(COMMANDS.filter((command) => gates.includes(command))).toEqual(unsharded)
+    expect(jobText('gates')).not.toContain('mutation')
+    expect(jobText('mutation')).toContain('mutate=$(node scripts/mutation-shards.mjs "$SHARD")')
+    expect(jobText('mutation')).toContain('pnpm mutation:full --mutate "$mutate"')
+    expect(jobText('mutation')).toContain('set -euo pipefail')
     expect(MANIFEST.scripts['release:dry-run']).toBe(
       `${gates.join(' && ')} && npm publish --dry-run --ignore-scripts`
     )
