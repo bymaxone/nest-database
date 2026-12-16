@@ -4,7 +4,8 @@
  * Layer: unit (workflow file).
  * Goal: the release publishes through OIDC trusted publishing and holds no long-lived token, pins
  * every action by commit SHA, runs the guard on a tag push only, and runs the same four gates as
- * `pnpm release:dry-run`, in the same order.
+ * `pnpm release:dry-run`, in the same order. A publish from the working tree runs the gates
+ * `prepublishOnly` names; the workflow publishes a packed tarball, which runs no lifecycle script.
  * Mocks: none; the files are read from the repository.
  */
 import { readFileSync } from 'node:fs'
@@ -104,5 +105,23 @@ describe('release.yml', () => {
     expect(MANIFEST.scripts['release:dry-run']).toBe(
       `${gates.join(' && ')} && npm publish --dry-run --ignore-scripts`
     )
+  })
+
+  it('runs `pnpm verify` and `pnpm check:threats` before a publish from the working tree', () => {
+    // Scenario: `pnpm release` from a checkout publishes a package no gate has checked.
+    expect(MANIFEST.scripts.prepublishOnly).toBe('pnpm verify && pnpm check:threats')
+    expect(MANIFEST.scripts.release).toBe('npm publish --provenance --access public')
+  })
+
+  it('publishes a packed tarball, so the publish job never runs `prepublishOnly`', () => {
+    // Scenario: the publish job, which installs nothing, publishes the working tree and npm starts
+    // `prepublishOnly`, which needs the dependencies `gates` installed.
+    const publishes = CODE_LINES.map((line) => line.trim()).filter((line) =>
+      line.startsWith('npm publish')
+    )
+    expect(publishes).toHaveLength(2)
+    for (const line of publishes) {
+      expect(line).toMatch(/^npm publish "\$RUNNER_TEMP\/package\/\$TARBALL" /)
+    }
   })
 })
