@@ -86,8 +86,9 @@ because NestJS 12 ships ECMAScript modules only. Never start them another way.
   section id or a remedy code) changes the API report: run `pnpm build && pnpm api:update`, commit
   the new `etc/api/*.api.md` and add an "Apply to a consumer" section to the topmost `CHANGELOG.md`
   entry. Error codes are append-only.
-- **Tests:** co-located `*.spec.ts` in the arrange-act-assert shape, each with a scenario comment.
-  The core is tested against the fake adapter, and no unit test opens a socket.
+- **Tests:** every change to behaviour adds or updates tests. Unit tests are co-located `*.spec.ts`
+  in the arrange-act-assert shape, each with a scenario comment. The core is tested against the fake
+  adapter, and no unit test opens a socket.
 
 ## Proposing a new adapter
 
