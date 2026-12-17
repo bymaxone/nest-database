@@ -7,17 +7,17 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [1.0.3] - 2026-12-17
 
-Hardening of the admin reads. One new option and a stricter session: **Apply to a consumer** below.
+Hardening of the admin reads: see **Apply to a consumer** below.
 
 ### Added
 
-- `PostgresAdminOptions.shouldRefuseWritableRole`: when `true`, the boot reads the admin role's access and is refused with `database.invalid_options` if the role is a superuser or can write. The pools are closed before the error is thrown. A role whose access cannot be read is not refused.
+- `PostgresAdminOptions.shouldRefuseWritableRole`: when `true`, the boot reads the admin role's access and is refused with `database.invalid_options` if the role is a superuser or can write. The pools are closed before the error is thrown. Only a `true` answer refuses: an answer that is `null`, or refused for privilege, does not.
 
 ### Changed
 
 - Every admin session starts with `default_transaction_read_only = on` (the `options` startup parameter), in addition to the read-only transaction of each read.
 - A read aborted by the caller's `signal`, or past its deadline, sends the server a cancel request, so the statement stops on the server and not only on the client. Destroying the socket alone left it running.
-- The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means. The audit of the statements now requires every dotted call to be `pg_catalog.`-qualified.
+- The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means. The test of the statements now flags a call qualified by a schema other than `pg_catalog`.
 - The statement text of a utility statement that names a role (`SET ROLE`, `SET SESSION AUTHORIZATION`, `ALTER ROLE … SET`, `GRANT … TO`, `CREATE`/`ALTER`/`DROP` of a role, user or group) is withheld with `textWithheldReason: 'sensitive_pattern'`.
 
 ### Apply to a consumer
