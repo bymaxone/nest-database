@@ -43,7 +43,8 @@ describe('readServerVersion', () => {
     ['a version with text appended after the number', '18.1 (Debian 18.1-1.pgdg120+2)'],
     ['a version with a leading and trailing space', ' 15.4 '],
     ['a development version', '19devel'],
-    ['an empty string', '']
+    ['an empty string', ''],
+    ['a number that does not lead the string', 'build 14.2']
   ])('returns %s unchanged', async (_label, version) => {
     // Scenario: the string is never parsed or trimmed; whatever a build appends is part of it.
     const { double, pool } = readHarness()

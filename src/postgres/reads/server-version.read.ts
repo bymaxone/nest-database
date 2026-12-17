@@ -49,8 +49,8 @@ export function readServerVersion(pool: Pool, context: DatabaseReadContext): Pro
     if (typeof version !== 'string') {
       throw new DatabaseException(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
     }
-    const major = LEADING_MAJOR.exec(version)?.[1]
-    if (major !== undefined && Number(major) < MINIMUM_MAJOR_VERSION) {
+    // No leading number gives NaN, and NaN is below nothing: a string that is not a version is not judged.
+    if (Number(LEADING_MAJOR.exec(version)?.[1]) < MINIMUM_MAJOR_VERSION) {
       throw new DatabaseException(DATABASE_ERROR_CODES.ADMIN_READ_FAILED, {
         reason: 'server_version_unsupported'
       })

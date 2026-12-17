@@ -1034,6 +1034,10 @@ describe('resolvePostgresOptions', () => {
       ['nul\u0000', false],
       ['del\u007f', false],
       ['c1\u0085', false],
+      ['unit separator\u001f', false],
+      ['last c1\u009f', false],
+      ['first printable\u0020', true],
+      ['first after c1\u00a0', true],
       ['tab\t', false],
       [42, false],
       [null, false]
@@ -1051,7 +1055,10 @@ describe('resolvePostgresOptions', () => {
         expect(refusal).toBeInstanceOf(DatabaseException)
         expect(refusal).toMatchObject({
           code: DATABASE_ERROR_CODES.INVALID_OPTIONS,
-          details: { option: 'applicationName' }
+          details: {
+            option: 'applicationName',
+            rule: 'must be a string of at most 57 bytes without control characters'
+          }
         })
       }
     })
