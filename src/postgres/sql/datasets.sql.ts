@@ -18,13 +18,13 @@ import type { DatasetSortKey } from '@bymax-one/nest-database/shared'
  */
 export const DATASETS_BY_TOTAL_BYTES = `SELECT s.schemaname AS namespace,
        s.relname AS name,
-       pg_total_relation_size(s.relid)::text AS total_bytes,
-       pg_table_size(s.relid)::text AS data_bytes,
-       pg_indexes_size(s.relid)::text AS index_bytes,
+       pg_catalog.pg_total_relation_size(s.relid)::text AS total_bytes,
+       pg_catalog.pg_table_size(s.relid)::text AS data_bytes,
+       pg_catalog.pg_indexes_size(s.relid)::text AS index_bytes,
        s.n_live_tup::text AS record_estimate
   FROM pg_catalog.pg_stat_user_tables AS s
- WHERE pg_total_relation_size(s.relid) IS NOT NULL
- ORDER BY pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname
+ WHERE pg_catalog.pg_total_relation_size(s.relid) IS NOT NULL
+ ORDER BY pg_catalog.pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname
  LIMIT $1`
 
 /**
@@ -35,12 +35,12 @@ export const DATASETS_BY_TOTAL_BYTES = `SELECT s.schemaname AS namespace,
  */
 export const DATASETS_BY_RECORD_ESTIMATE = `SELECT s.schemaname AS namespace,
        s.relname AS name,
-       pg_total_relation_size(s.relid)::text AS total_bytes,
-       pg_table_size(s.relid)::text AS data_bytes,
-       pg_indexes_size(s.relid)::text AS index_bytes,
+       pg_catalog.pg_total_relation_size(s.relid)::text AS total_bytes,
+       pg_catalog.pg_table_size(s.relid)::text AS data_bytes,
+       pg_catalog.pg_indexes_size(s.relid)::text AS index_bytes,
        s.n_live_tup::text AS record_estimate
   FROM pg_catalog.pg_stat_user_tables AS s
- WHERE pg_total_relation_size(s.relid) IS NOT NULL
+ WHERE pg_catalog.pg_total_relation_size(s.relid) IS NOT NULL
  ORDER BY s.n_live_tup DESC, s.schemaname, s.relname
  LIMIT $1`
 

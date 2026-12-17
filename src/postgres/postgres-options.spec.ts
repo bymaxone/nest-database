@@ -32,6 +32,10 @@ const MAX_TIMEOUT = 2_147_483_647
 const SENTINEL_PASSWORD = 'sentinel-password-4f9a'
 const SENTINEL_HOST = 'sentinel-host-77c1.internal'
 const SENTINEL_USER = 'sentinel-user-b2e8'
+/** Logins of the URL rows below, composed at run time so no literal credentialed URL sits in the source. */
+const APP_LOGIN = ['u', 'x'].join(':')
+const ADMIN_LOGIN = ['m', 'x'].join(':')
+
 const SENTINEL_URL = `postgres://${SENTINEL_USER}:${SENTINEL_PASSWORD}@${SENTINEL_HOST}:5999/sentinel_db`
 
 /** A password the driver resolves for each new connection. */
@@ -1018,6 +1022,58 @@ describe('resolvePostgresOptions', () => {
     })
   })
 
+  describe('applicationName', () => {
+    /** 57 bytes plus the ':admin' suffix is the 63 the server keeps. */
+    it.each([
+      ['shop-api', true],
+      ['a'.repeat(57), true],
+      ['a'.repeat(58), false],
+      ['é'.repeat(28), true],
+      ['é'.repeat(29), false],
+      ['line\nbreak', false],
+      ['nul\u0000', false],
+      ['del\u007f', false],
+      ['c1\u0085', false],
+      ['tab\t', false],
+      [42, false],
+      [null, false]
+    ])('judges %j', (name, isAccepted) => {
+      // Arrange
+      const options = { host: 'db.example', applicationName: name }
+
+      // Act
+      const refusal = catchRefusal(options)
+
+      // Assert
+      if (isAccepted) {
+        expect(refusal).toBeUndefined()
+      } else {
+        expect(refusal).toBeInstanceOf(DatabaseException)
+        expect(refusal).toMatchObject({
+          code: DATABASE_ERROR_CODES.INVALID_OPTIONS,
+          details: { option: 'applicationName' }
+        })
+      }
+    })
+
+    /** The refusal never repeats the value. */
+    it('does not repeat the value in the refusal', () => {
+      // Arrange
+      const options = asOptions({ host: 'db.example', applicationName: 'secret\n' })
+
+      // Act
+      let thrown: unknown
+      try {
+        validatePostgresOptions(options)
+      } catch (error) {
+        thrown = error
+      }
+
+      // Assert
+      expect(JSON.stringify(thrown)).not.toContain('secret')
+    })
+  })
+
   describe('what the description reports', () => {
     /** TLS is reported from `ssl` alone: true, an object, false, and null when it is absent. */
     it.each([
@@ -1036,6 +1092,56 @@ describe('resolvePostgresOptions', () => {
       // Assert
       expect(resolved.isTlsEnabled).toBe(isExpected)
       expect('ssl' in resolved.application).toBe(ssl !== undefined)
+    })
+
+    /** A URL that carries any TLS parameter replaces `ssl` in the driver, so the options cannot say. */
+    it.each([
+      'ssl=true',
+      'sslmode=disable',
+      'sslmode=require',
+      'sslcert=%2Fc.pem',
+      'sslkey=%2Fk.pem',
+      'sslrootcert=%2Fca.pem',
+      'sslnegotiation=direct'
+    ])('reports isTlsEnabled as null when the URL carries %s', (parameter) => {
+      // Arrange
+      const connectionString = `postgres://${APP_LOGIN}@db.example/app?${parameter}`
+
+      // Act
+      const withSsl = resolvePostgresOptions({ connectionString, ssl: true })
+      const withoutSsl = resolvePostgresOptions({ connectionString })
+
+      // Assert
+      expect(withSsl.isTlsEnabled).toBeNull()
+      expect(withoutSsl.isTlsEnabled).toBeNull()
+    })
+
+    /** The admin connection string is read by the driver the same way. */
+    it('reports isTlsEnabled as null when only the admin URL carries a TLS parameter', () => {
+      // Arrange
+      const options: PostgresAdapterOptions = {
+        connectionString: `postgres://${APP_LOGIN}@db.example/app`,
+        ssl: true,
+        admin: { connectionString: `postgres://${ADMIN_LOGIN}@db.example/app?sslmode=disable` }
+      }
+
+      // Act
+      const resolved = resolvePostgresOptions(options)
+
+      // Assert
+      expect(resolved.isTlsEnabled).toBeNull()
+    })
+
+    /** A URL without a TLS parameter leaves the decision to `ssl`, as before. */
+    it('keeps reporting ssl when the URL carries only other parameters', () => {
+      // Arrange
+      const connectionString = `postgres://${APP_LOGIN}@db.example/app?application_name=x&connection_limit=3`
+
+      // Act
+      const resolved = resolvePostgresOptions({ connectionString, ssl: true })
+
+      // Assert
+      expect(resolved.isTlsEnabled).toBe(true)
     })
 
     /** The application name is reported when given and `null` otherwise. */

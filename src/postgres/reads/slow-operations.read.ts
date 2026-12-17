@@ -20,7 +20,7 @@ import {
   SLOW_OPERATION_STATEMENTS,
   SLOW_OPERATIONS_INFO
 } from '../sql/slow-operations.sql'
-import { onlyRow } from './read-outcome'
+import { onlyRow, ownKey } from './read-outcome'
 import { refusalOf } from './slow-operation-source.read'
 
 import type { SourceRow } from './slow-operation-source.read'
@@ -167,6 +167,7 @@ async function rank(
   client: PoolClient,
   params: SlowOperationReadParams
 ): Promise<AdminReadOutcome<RawSlowOperations>> {
+  const sortKey = ownKey(SLOW_OPERATION_STATEMENTS, params.sortBy)
   const [source] = (await client.query<SourceRow>(SLOW_OPERATION_SOURCE)).rows
   if (source === undefined) {
     return {
@@ -176,7 +177,7 @@ async function rank(
     }
   }
   const { rows } = await client.query<OperationRow>(
-    completeWithSchema(SLOW_OPERATION_STATEMENTS[params.sortBy], source.quoted_schema),
+    completeWithSchema(SLOW_OPERATION_STATEMENTS[sortKey], source.quoted_schema),
     [params.limit + 1, params.minCalls, params.textMaxLength + 1]
   )
   const hiddenEntries = parseExactInteger(onlyRow(rows).hidden_entries)

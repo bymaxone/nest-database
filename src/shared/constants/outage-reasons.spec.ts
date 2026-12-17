@@ -10,7 +10,8 @@ import { DATABASE_OUTAGE_REASONS } from './outage-reasons'
 
 describe('outage reason set', () => {
   /**
-   * The outage reasons are the eight of the specification; none names a configuration defect.
+   * The outage reasons are the ten of the specification: eight for a database that cannot be
+   * used right now, then the two a refused connection reports.
    */
   it('DATABASE_OUTAGE_REASONS holds its members in order and is frozen', () => {
     // Arrange
@@ -22,7 +23,9 @@ describe('outage reason set', () => {
       'server_unavailable',
       'too_many_connections',
       'read_only',
-      'closed'
+      'closed',
+      'authentication_failed',
+      'store_not_found'
     ]
 
     // Act

@@ -65,7 +65,11 @@ describe('createBootVerification', () => {
       'pool_opened:a',
       'pool_opened:b',
       'ready:a',
-      'unavailable:b'
+      'unavailable:b',
+      'closing:b',
+      'closed:b',
+      'closing:a',
+      'closed:a'
     ])
   })
 
@@ -92,6 +96,7 @@ describe('createBootVerification', () => {
     // Assert
     expect(error).toBe(translated)
     expect(eventNames(events)).not.toContain('unavailable')
+    expect(eventNames(events)).toContain('closed')
   })
 
   /**
@@ -113,7 +118,7 @@ describe('createBootVerification', () => {
 
     // Assert
     expect(error).toBe(original)
-    expect(eventNames(events)).toStrictEqual(['pool_opened'])
+    expect(eventNames(events)).toStrictEqual(['pool_opened', 'closing', 'closed'])
   })
 
   /**

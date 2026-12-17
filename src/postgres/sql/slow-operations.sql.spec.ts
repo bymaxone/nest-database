@@ -33,7 +33,7 @@ function ranking(orderBy: string): string {
     '    FROM {schema}.pg_stat_statements AS p',
     '   WHERE p.dbid = (SELECT d.datid',
     '                     FROM pg_catalog.pg_stat_database AS d',
-    '                    WHERE d.datname = current_database())',
+    '                    WHERE d.datname = pg_catalog.current_database())',
     ')',
     'SELECT h.hidden_entries::text AS hidden_entries,',
     '       r.queryid::text AS id,',
@@ -42,18 +42,18 @@ function ranking(orderBy: string): string {
     '       r.total_time_ms,',
     '       r.total_time_ms / r.calls AS mean_time_ms,',
     '       r.records::text AS records',
-    '  FROM (SELECT count(*) AS hidden_entries',
+    '  FROM (SELECT pg_catalog.count(*) AS hidden_entries',
     '          FROM s',
     '         WHERE s.queryid IS NULL) AS h',
     '  LEFT JOIN (SELECT s.queryid,',
-    '                    left(min(s.query), $3) AS text,',
-    '                    sum(s.calls) AS calls,',
-    '                    sum(s.total_exec_time) AS total_time_ms,',
-    '                    sum(s.rows) AS records',
+    '                    pg_catalog.left(pg_catalog.min(s.query), $3) AS text,',
+    '                    pg_catalog.sum(s.calls) AS calls,',
+    '                    pg_catalog.sum(s.total_exec_time) AS total_time_ms,',
+    '                    pg_catalog.sum(s.rows) AS records',
     '               FROM s',
     '              WHERE s.queryid IS NOT NULL',
     '              GROUP BY s.queryid',
-    '             HAVING sum(s.calls) >= $2) AS r ON true',
+    '             HAVING pg_catalog.sum(s.calls) >= $2) AS r ON true',
     ` ORDER BY ${orderBy}`,
     ' LIMIT $1'
   ].join('\n')
@@ -82,7 +82,7 @@ describe('the slow-operation statements', () => {
     expect(SLOW_OPERATION_SOURCE).toBe(
       [
         'SELECT e.extversion AS version,',
-        '       quote_ident(n.nspname) AS quoted_schema',
+        '       pg_catalog.quote_ident(n.nspname) AS quoted_schema',
         '  FROM pg_catalog.pg_extension AS e',
         '  JOIN pg_catalog.pg_namespace AS n ON n.oid = e.extnamespace',
         " WHERE e.extname = 'pg_stat_statements'"
@@ -150,8 +150,8 @@ describe('the slow-operation statements', () => {
   ])('binds the limit, the call floor and the text cap in %s', (_name, text) => {
     // Scenario: the three caller values are bind parameters; none is spelled in the text.
     expect(text).toContain(' LIMIT $1')
-    expect(text).toContain('HAVING sum(s.calls) >= $2')
-    expect(text).toContain('left(min(s.query), $3)')
+    expect(text).toContain('HAVING pg_catalog.sum(s.calls) >= $2')
+    expect(text).toContain('pg_catalog.left(pg_catalog.min(s.query), $3)')
   })
 
   it.each([

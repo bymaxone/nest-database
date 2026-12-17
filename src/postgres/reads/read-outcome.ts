@@ -50,3 +50,34 @@ export function onlyRow<R>(rows: readonly R[]): R {
   }
   return row
 }
+
+/**
+ * Returns a key only when the map holds it as its own member.
+ *
+ * A plain lookup also answers for the members every object inherits (`constructor`, `toString`,
+ * `__proto__`), so a sort key that is not one of the map's would select a function instead of a
+ * statement.
+ *
+ * @param map - The frozen map of statement constants.
+ * @param key - The key as the caller gave it.
+ * @returns The key, typed as a member of the map.
+ * @throws DatabaseException `database.admin_read_failed`, with no details, when the map has no
+ * such own member; the key is never repeated.
+ */
+export function ownKey<K extends string>(map: Readonly<Record<K, unknown>>, key: unknown): K {
+  if (!isOwnKey(map, key)) {
+    throw new DatabaseException(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+  }
+  return key
+}
+
+/**
+ * Tells whether a value is a string the map holds as its own member.
+ *
+ * @param map - The map to look in.
+ * @param key - The value to test.
+ * @returns `true` when `key` is an own key of `map`.
+ */
+function isOwnKey<K extends string>(map: Readonly<Record<K, unknown>>, key: unknown): key is K {
+  return typeof key === 'string' && Object.hasOwn(map, key)
+}

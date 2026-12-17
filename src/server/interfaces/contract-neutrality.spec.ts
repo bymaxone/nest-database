@@ -80,7 +80,7 @@ function refusalOf(
 }
 
 describe('contract neutrality: the closed sets', () => {
-  it('has the eight outage reasons of the three engines, read_only among them (point 4)', () => {
+  it('has the ten outage reasons of the three engines, read_only among them (point 4)', () => {
     // Assert
     expect([...DATABASE_OUTAGE_REASONS]).toStrictEqual([
       'unreachable',
@@ -90,7 +90,9 @@ describe('contract neutrality: the closed sets', () => {
       'server_unavailable',
       'too_many_connections',
       'read_only',
-      'closed'
+      'closed',
+      'authentication_failed',
+      'store_not_found'
     ])
     expect(DATABASE_OUTAGE_REASONS).toContain('read_only')
   })

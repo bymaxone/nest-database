@@ -48,7 +48,9 @@ export type TupleChecks = [
         'server_unavailable',
         'too_many_connections',
         'read_only',
-        'closed'
+        'closed',
+        'authentication_failed',
+        'store_not_found'
       ]
     >
   >,
@@ -125,6 +127,8 @@ export type UnionChecks = [
       | 'too_many_connections'
       | 'read_only'
       | 'closed'
+      | 'authentication_failed'
+      | 'store_not_found'
     >
   >,
   Expect<

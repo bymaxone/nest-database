@@ -43,7 +43,7 @@ describe('the section statements', () => {
         '       d.blks_read::text AS blocks_read,',
         '       d.stats_reset',
         '  FROM pg_catalog.pg_stat_database AS d',
-        ' WHERE d.datname = current_database()'
+        ' WHERE d.datname = pg_catalog.current_database()'
       ].join('\n')
     )
   })
@@ -58,7 +58,7 @@ describe('the section statements', () => {
         '       d.temp_files::text, d.temp_bytes::text,',
         '       d.stats_reset',
         '  FROM pg_catalog.pg_stat_database AS d',
-        ' WHERE d.datname = current_database()'
+        ' WHERE d.datname = pg_catalog.current_database()'
       ].join('\n')
     )
   })
@@ -67,10 +67,10 @@ describe('the section statements', () => {
     // Scenario: `postgres.server` reads the two version settings, the recovery flag and the start.
     expect(SECTION_SERVER).toBe(
       [
-        "SELECT current_setting('server_version') AS version,",
-        "       current_setting('server_version_num') AS version_number,",
-        '       pg_is_in_recovery() AS is_in_recovery,',
-        '       pg_postmaster_start_time() AS started_at'
+        "SELECT pg_catalog.current_setting('server_version') AS version,",
+        "       pg_catalog.current_setting('server_version_num') AS version_number,",
+        '       pg_catalog.pg_is_in_recovery() AS is_in_recovery,',
+        '       pg_catalog.pg_postmaster_start_time() AS started_at'
       ].join('\n')
     )
   })

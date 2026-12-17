@@ -12,4 +12,4 @@
  * it carries no `LIMIT`. `version()` is not used: its documentation sends the reader to this
  * setting.
  */
-export const SERVER_VERSION = `SELECT current_setting('server_version') AS server_version`
+export const SERVER_VERSION = `SELECT pg_catalog.current_setting('server_version') AS server_version`

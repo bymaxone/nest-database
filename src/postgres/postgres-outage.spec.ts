@@ -42,7 +42,10 @@ const SQLSTATE_CODES: readonly Row[] = [
   ['57P02', 'server_unavailable'],
   ['57P03', 'server_unavailable'],
   ['53300', 'too_many_connections'],
-  ['25006', 'read_only']
+  ['25006', 'read_only'],
+  ['28000', 'authentication_failed'],
+  ['28P01', 'authentication_failed'],
+  ['3D000', 'store_not_found']
 ]
 
 /** The driver's messages. */
@@ -60,9 +63,6 @@ const MESSAGES: readonly Row[] = [
 /** The codes the specification names as deliberately not classified. */
 const EXCLUDED_CODES: readonly (readonly [code: string, meaning: string])[] = [
   ['57014', 'query_canceled'],
-  ['28000', 'invalid_authorization_specification'],
-  ['28P01', 'invalid_password'],
-  ['3D000', 'invalid_catalog_name'],
   ['42501', 'insufficient_privilege'],
   ['53100', 'disk_full'],
   ['53200', 'out_of_memory']

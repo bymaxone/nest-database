@@ -16,10 +16,10 @@ describe('the session statements', () => {
     expect(SESSIONS_BY_STATE).toBe(
       [
         'SELECT a.state AS state,',
-        '       count(*)::text AS sessions,',
-        "       count(*) FILTER (WHERE a.wait_event_type = 'Lock')::text AS waiting_on_lock",
+        '       pg_catalog.count(*)::text AS sessions,',
+        "       pg_catalog.count(*) FILTER (WHERE a.wait_event_type = 'Lock')::text AS waiting_on_lock",
         '  FROM pg_catalog.pg_stat_activity AS a',
-        ' WHERE a.datname = current_database()',
+        ' WHERE a.datname = pg_catalog.current_database()',
         "   AND (a.backend_type = 'client backend' OR a.backend_type IS NULL)",
         ' GROUP BY a.state'
       ].join('\n')
@@ -28,7 +28,9 @@ describe('the session statements', () => {
 
   it('reads the connection ceiling as the setting text', () => {
     // Scenario: `max_connections` is the server's ceiling for all databases and roles together.
-    expect(SESSION_LIMIT).toBe("SELECT current_setting('max_connections') AS session_limit")
+    expect(SESSION_LIMIT).toBe(
+      "SELECT pg_catalog.current_setting('max_connections') AS session_limit"
+    )
   })
 
   it('groups the client backends by address with the plain type comparison', () => {
@@ -36,14 +38,14 @@ describe('the session statements', () => {
     // inspect has no address; the count order is broken by the address.
     expect(SESSIONS_BY_CLIENT).toBe(
       [
-        'SELECT host(a.client_addr) AS address,',
-        '       count(*)::text AS sessions',
+        'SELECT pg_catalog.host(a.client_addr) AS address,',
+        '       pg_catalog.count(*)::text AS sessions',
         '  FROM pg_catalog.pg_stat_activity AS a',
-        ' WHERE a.datname = current_database()',
+        ' WHERE a.datname = pg_catalog.current_database()',
         "   AND a.backend_type = 'client backend'",
         '   AND a.client_addr IS NOT NULL',
         ' GROUP BY a.client_addr',
-        ' ORDER BY count(*) DESC, host(a.client_addr)',
+        ' ORDER BY pg_catalog.count(*) DESC, pg_catalog.host(a.client_addr)',
         ' LIMIT $1'
       ].join('\n')
     )

@@ -37,7 +37,7 @@ export const SECTION_BUFFER_CACHE = `SELECT d.blks_hit::text AS blocks_hit,
        d.blks_read::text AS blocks_read,
        d.stats_reset
   FROM pg_catalog.pg_stat_database AS d
- WHERE d.datname = current_database()`
+ WHERE d.datname = pg_catalog.current_database()`
 
 /**
  * The cumulative counters of this database (`postgres.database_activity`). No bind values.
@@ -51,7 +51,7 @@ export const SECTION_DATABASE_ACTIVITY = `SELECT d.numbackends,
        d.temp_files::text, d.temp_bytes::text,
        d.stats_reset
   FROM pg_catalog.pg_stat_database AS d
- WHERE d.datname = current_database()`
+ WHERE d.datname = pg_catalog.current_database()`
 
 /**
  * What kind of server answered (`postgres.server`). No bind values.
@@ -59,7 +59,7 @@ export const SECTION_DATABASE_ACTIVITY = `SELECT d.numbackends,
  * `version` is the setting `readServerVersion` reads, by the same expression; the section then
  * runs the three statements of the admin-access read in the same envelope.
  */
-export const SECTION_SERVER = `SELECT current_setting('server_version') AS version,
-       current_setting('server_version_num') AS version_number,
-       pg_is_in_recovery() AS is_in_recovery,
-       pg_postmaster_start_time() AS started_at`
+export const SECTION_SERVER = `SELECT pg_catalog.current_setting('server_version') AS version,
+       pg_catalog.current_setting('server_version_num') AS version_number,
+       pg_catalog.pg_is_in_recovery() AS is_in_recovery,
+       pg_catalog.pg_postmaster_start_time() AS started_at`

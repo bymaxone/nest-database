@@ -1311,13 +1311,18 @@ export const DATABASE_OUTAGE_REASONS = [
   'server_unavailable', // the server said it is starting up, shutting down or recovering
   'too_many_connections', // the server refused a new connection for lack of slots
   'read_only', // a write reached a server that accepts reads only (a failover in progress)
-  'closed' // the pool was used after shutdown began
+  'closed', // the pool was used after shutdown began
+  'authentication_failed', // the server refused the credentials (the operator's to fix)
+  'store_not_found' // the server has no database of that name (the operator's to fix)
 ] as const
 export type DatabaseOutageReason = (typeof DATABASE_OUTAGE_REASONS)[number]
 ```
 
-Authentication failure, a missing database and a permission error are **not** outage reasons. They
-are defects of configuration, and reporting them as "try again later" would hide them.
+The last two are not "try again later": they are a connection the server refuses for a reason only
+an operator can cure. They are reasons of the same typed error, `database.unavailable` (HTTP 503:
+from the caller's side the service cannot reach its store), because the driver's own message names
+the user or the database and would otherwise reach a response. The driver's error stays on `cause`
+and in the raw `error` of the event; a permission error stays what it is.
 
 ### 6.3 Capabilities
 
@@ -1828,7 +1833,9 @@ The admin pool is built with `max: admin.maxConnections`, `min: 0`, `idleTimeout
 `connectionTimeoutMillis: 30000` (the upper bound of an admin read's time limit, as a backstop), and
 `application_name` set to the connection's `applicationName` followed by `:admin` (or
 `nest-database:admin` when unset), so an operator can tell the library's own sessions apart in the
-session list. The wait for an admin connection is bounded per read, because the read's time limit
+session list. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
+(C0, DEL, C1), so that the name and the suffix fit the 63 bytes the server keeps; any other value
+is refused with `database.invalid_options` naming `applicationName`. The wait for an admin connection is bounded per read, because the read's time limit
 reaches the adapter only in its `DatabaseReadContext`: the reader stops waiting at `timeoutMs`,
 rejects with `database.admin_busy`, and returns to the pool a connection that arrives later.
 
@@ -1987,21 +1994,22 @@ export type DatabaseOutageClassifier = (error: unknown) => DatabaseOutageReason 
 Socket codes are Node's; SQLSTATE codes are PostgreSQL's (Appendix C); messages are the driver's own
 and were read in its source (they are not part of its documented API — see §23, R4).
 
-| Matched on                                                                                                                                                                            | Reason                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `code` `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND`, `EAI_AGAIN`                                                                                                        | `unreachable`          |
-| `code` `ETIMEDOUT`; message `Connection terminated due to connection timeout`; message `timeout expired`                                                                              | `timeout`              |
-| message `timeout exceeded when trying to connect`                                                                                                                                     | `pool_exhausted`       |
-| `code` `ECONNRESET`, `EPIPE`; message `Connection terminated unexpectedly`; message `Connection terminated`; message `Client has encountered a connection error and is not queryable` | `connection_lost`      |
-| SQLSTATE class `08` (`08000`, `08001`, `08003`, `08004`, `08006`, `08007`, `08P01`)                                                                                                   | `connection_lost`      |
-| SQLSTATE `57P01` (admin_shutdown), `57P02` (crash_shutdown), `57P03` (cannot_connect_now)                                                                                             | `server_unavailable`   |
-| SQLSTATE `53300` (too_many_connections)                                                                                                                                               | `too_many_connections` |
-| SQLSTATE `25006` (read_only_sql_transaction)                                                                                                                                          | `read_only`            |
-| message `Cannot use a pool after calling end on the pool`; message `Client was closed and is not queryable`                                                                           | `closed`               |
+| Matched on                                                                                                                                                                            | Reason                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `code` `ECONNREFUSED`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND`, `EAI_AGAIN`                                                                                                        | `unreachable`           |
+| `code` `ETIMEDOUT`; message `Connection terminated due to connection timeout`; message `timeout expired`                                                                              | `timeout`               |
+| message `timeout exceeded when trying to connect`                                                                                                                                     | `pool_exhausted`        |
+| `code` `ECONNRESET`, `EPIPE`; message `Connection terminated unexpectedly`; message `Connection terminated`; message `Client has encountered a connection error and is not queryable` | `connection_lost`       |
+| SQLSTATE class `08` (`08000`, `08001`, `08003`, `08004`, `08006`, `08007`, `08P01`)                                                                                                   | `connection_lost`       |
+| SQLSTATE `57P01` (admin_shutdown), `57P02` (crash_shutdown), `57P03` (cannot_connect_now)                                                                                             | `server_unavailable`    |
+| SQLSTATE `53300` (too_many_connections)                                                                                                                                               | `too_many_connections`  |
+| SQLSTATE `25006` (read_only_sql_transaction)                                                                                                                                          | `read_only`             |
+| SQLSTATE `28000` (invalid_authorization_specification), `28P01` (invalid_password)                                                                                                    | `authentication_failed` |
+| SQLSTATE `3D000` (invalid_catalog_name)                                                                                                                                               | `store_not_found`       |
+| message `Cannot use a pool after calling end on the pool`; message `Client was closed and is not queryable`                                                                           | `closed`                |
 
 Deliberately **not** classified: `57014` (query_canceled — a statement timeout is the caller's slow
-work, not an outage), `28000` / `28P01` (authentication), `3D000` (no such database), `42501`
-(insufficient privilege), `53100` / `53200` (disk full, out of memory: real incidents, but retrying
+work, not an outage), `42501` (insufficient privilege), `53100` / `53200` (disk full, out of memory: real incidents, but retrying
 the same request does not help and hiding them behind "unavailable" would), and anything
 unrecognised. Those keep their original behaviour, so a real defect is still a 500.
 
@@ -2729,9 +2737,9 @@ Every admin read runs on one connection of the admin pool as:
 ```sql
 BEGIN TRANSACTION READ ONLY;
 
-SELECT set_config('statement_timeout', $1, true),
-       set_config('lock_timeout', $2, true),
-       set_config('idle_in_transaction_session_timeout', $3, true);
+SELECT pg_catalog.set_config('statement_timeout', $1, true),
+       pg_catalog.set_config('lock_timeout', $2, true),
+       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true);
 
 -- the read itself
 
@@ -2754,8 +2762,8 @@ COMMIT;
 ### 11.2 Store Size
 
 ```sql
-SELECT current_database() AS store,
-       pg_database_size(current_database())::text AS total_bytes;
+SELECT pg_catalog.current_database() AS store,
+       pg_catalog.pg_database_size(pg_catalog.current_database())::text AS total_bytes;
 ```
 
 `pg_database_size` requires `CONNECT` on the database (granted by default) or the privileges of
@@ -2770,13 +2778,13 @@ Two constants, one per sort key; `$1` is `limit + 1`.
 -- sortBy = 'total_bytes'
 SELECT s.schemaname AS namespace,
        s.relname AS name,
-       pg_total_relation_size(s.relid)::text AS total_bytes,
-       pg_table_size(s.relid)::text AS data_bytes,
-       pg_indexes_size(s.relid)::text AS index_bytes,
+       pg_catalog.pg_total_relation_size(s.relid)::text AS total_bytes,
+       pg_catalog.pg_table_size(s.relid)::text AS data_bytes,
+       pg_catalog.pg_indexes_size(s.relid)::text AS index_bytes,
        s.n_live_tup::text AS record_estimate
   FROM pg_catalog.pg_stat_user_tables AS s
- WHERE pg_total_relation_size(s.relid) IS NOT NULL
- ORDER BY pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname
+ WHERE pg_catalog.pg_total_relation_size(s.relid) IS NOT NULL
+ ORDER BY pg_catalog.pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname
  LIMIT $1;
 ```
 
@@ -2784,12 +2792,12 @@ SELECT s.schemaname AS namespace,
 -- sortBy = 'record_estimate'
 SELECT s.schemaname AS namespace,
        s.relname AS name,
-       pg_total_relation_size(s.relid)::text AS total_bytes,
-       pg_table_size(s.relid)::text AS data_bytes,
-       pg_indexes_size(s.relid)::text AS index_bytes,
+       pg_catalog.pg_total_relation_size(s.relid)::text AS total_bytes,
+       pg_catalog.pg_table_size(s.relid)::text AS data_bytes,
+       pg_catalog.pg_indexes_size(s.relid)::text AS index_bytes,
        s.n_live_tup::text AS record_estimate
   FROM pg_catalog.pg_stat_user_tables AS s
- WHERE pg_total_relation_size(s.relid) IS NOT NULL
+ WHERE pg_catalog.pg_total_relation_size(s.relid) IS NOT NULL
  ORDER BY s.n_live_tup DESC, s.schemaname, s.relname
  LIMIT $1;
 ```
@@ -2816,10 +2824,10 @@ By state:
 
 ```sql
 SELECT a.state AS state,
-       count(*)::text AS sessions,
-       count(*) FILTER (WHERE a.wait_event_type = 'Lock')::text AS waiting_on_lock
+       pg_catalog.count(*)::text AS sessions,
+       pg_catalog.count(*) FILTER (WHERE a.wait_event_type = 'Lock')::text AS waiting_on_lock
   FROM pg_catalog.pg_stat_activity AS a
- WHERE a.datname = current_database()
+ WHERE a.datname = pg_catalog.current_database()
    AND (a.backend_type = 'client backend' OR a.backend_type IS NULL)
  GROUP BY a.state;
 ```
@@ -2827,21 +2835,21 @@ SELECT a.state AS state,
 The ceiling:
 
 ```sql
-SELECT current_setting('max_connections') AS session_limit;
+SELECT pg_catalog.current_setting('max_connections') AS session_limit;
 ```
 
 By client, with `$1` = `clientAddressLimit + 1` (skipped entirely when `clientLimit` is `0`, in
 which case the reader is called with `clientAddressLimit: 0`):
 
 ```sql
-SELECT host(a.client_addr) AS address,
-       count(*)::text AS sessions
+SELECT pg_catalog.host(a.client_addr) AS address,
+       pg_catalog.count(*)::text AS sessions
   FROM pg_catalog.pg_stat_activity AS a
- WHERE a.datname = current_database()
+ WHERE a.datname = pg_catalog.current_database()
    AND a.backend_type = 'client backend'
    AND a.client_addr IS NOT NULL
  GROUP BY a.client_addr
- ORDER BY count(*) DESC, host(a.client_addr)
+ ORDER BY pg_catalog.count(*) DESC, pg_catalog.host(a.client_addr)
  LIMIT $1;
 ```
 
@@ -2929,7 +2937,7 @@ WITH s AS MATERIALIZED (
     FROM {schema}.pg_stat_statements AS p
    WHERE p.dbid = (SELECT d.datid
                      FROM pg_catalog.pg_stat_database AS d
-                    WHERE d.datname = current_database())
+                    WHERE d.datname = pg_catalog.current_database())
 )
 SELECT h.hidden_entries::text AS hidden_entries,
        r.queryid::text AS id,
@@ -2938,18 +2946,18 @@ SELECT h.hidden_entries::text AS hidden_entries,
        r.total_time_ms,
        r.total_time_ms / r.calls AS mean_time_ms,
        r.records::text AS records
-  FROM (SELECT count(*) AS hidden_entries
+  FROM (SELECT pg_catalog.count(*) AS hidden_entries
           FROM s
          WHERE s.queryid IS NULL) AS h
   LEFT JOIN (SELECT s.queryid,
-                    left(min(s.query), $3) AS text,
-                    sum(s.calls) AS calls,
-                    sum(s.total_exec_time) AS total_time_ms,
-                    sum(s.rows) AS records
+                    pg_catalog.left(pg_catalog.min(s.query), $3) AS text,
+                    pg_catalog.sum(s.calls) AS calls,
+                    pg_catalog.sum(s.total_exec_time) AS total_time_ms,
+                    pg_catalog.sum(s.rows) AS records
                FROM s
               WHERE s.queryid IS NOT NULL
               GROUP BY s.queryid
-             HAVING sum(s.calls) >= $2) AS r ON true
+             HAVING pg_catalog.sum(s.calls) >= $2) AS r ON true
  ORDER BY r.total_time_ms DESC, r.queryid
  LIMIT $1;
 ```
@@ -3177,7 +3185,7 @@ SELECT d.blks_hit::text AS blocks_hit,
        d.blks_read::text AS blocks_read,
        d.stats_reset
   FROM pg_catalog.pg_stat_database AS d
- WHERE d.datname = current_database();
+ WHERE d.datname = pg_catalog.current_database();
 ```
 
 ```typescript
@@ -3206,7 +3214,7 @@ SELECT d.numbackends,
        d.temp_files::text, d.temp_bytes::text,
        d.stats_reset
   FROM pg_catalog.pg_stat_database AS d
- WHERE d.datname = current_database();
+ WHERE d.datname = pg_catalog.current_database();
 ```
 
 ```typescript
@@ -3227,10 +3235,10 @@ export interface PostgresDatabaseActivitySection {
 **`postgres.server`** — what kind of server answered.
 
 ```sql
-SELECT current_setting('server_version') AS version,
-       current_setting('server_version_num') AS version_number,
-       pg_is_in_recovery() AS is_in_recovery,
-       pg_postmaster_start_time() AS started_at;
+SELECT pg_catalog.current_setting('server_version') AS version,
+       pg_catalog.current_setting('server_version_num') AS version_number,
+       pg_catalog.pg_is_in_recovery() AS is_in_recovery,
+       pg_catalog.pg_postmaster_start_time() AS started_at;
 ```
 
 The section then runs the three statements of §11.7 in the same envelope and reports their
@@ -3317,7 +3325,7 @@ SELECT r.rolsuper AS is_superuser,
        (SELECT bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'USAGE'))
           FROM pg_catalog.pg_roles AS f
          WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,
-       pg_catalog.has_database_privilege(current_database()::text, 'CREATE') AS can_create_in_database
+       pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database
   FROM pg_catalog.pg_roles AS r
  WHERE r.rolname = current_user;
 ```
@@ -3325,12 +3333,12 @@ SELECT r.rolsuper AS is_superuser,
 **Statement B — schemas.** `$1` is the scan limit plus one.
 
 ```sql
-SELECT count(*)::text AS examined,
+SELECT pg_catalog.count(*)::text AS examined,
        coalesce(bool_or(pg_catalog.has_schema_privilege(n.oid, 'CREATE')), false) AS can_create
   FROM (SELECT s.oid
           FROM pg_catalog.pg_namespace AS s
          WHERE s.nspname <> 'information_schema'
-           AND left(s.nspname, 3) <> 'pg_'
+           AND pg_catalog.left(s.nspname, 3) <> 'pg_'
          ORDER BY s.oid
          LIMIT $1) AS n;
 ```
@@ -3338,7 +3346,7 @@ SELECT count(*)::text AS examined,
 **Statement C — tables.** `$1` is the scan limit plus one.
 
 ```sql
-SELECT count(*)::text AS examined,
+SELECT pg_catalog.count(*)::text AS examined,
        coalesce(bool_or(pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')
                         OR pg_catalog.has_any_column_privilege(t.oid, 'INSERT, UPDATE')),
                 false) AS can_write
@@ -3347,7 +3355,7 @@ SELECT count(*)::text AS examined,
           JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace
          WHERE c.relkind IN ('r', 'p')
            AND s.nspname <> 'information_schema'
-           AND left(s.nspname, 3) <> 'pg_'
+           AND pg_catalog.left(s.nspname, 3) <> 'pg_'
          ORDER BY c.oid
          LIMIT $1) AS t;
 ```
@@ -3413,7 +3421,7 @@ cut scan.
 `readServerVersion` runs one constant in the envelope of §11.1:
 
 ```sql
-SELECT current_setting('server_version') AS server_version;
+SELECT pg_catalog.current_setting('server_version') AS server_version;
 ```
 
 - `server_version` "Reports the version number of the server. It is determined by the value of
@@ -3481,21 +3489,21 @@ The original error is on `cause`, which a logger reads and the serializer does n
 
 ### 12.2 Code Table
 
-| Code                            | HTTP | When                                                                                                                                                                                                                    |
-| ------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path                                                                                   |
-| `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                                                                                        |
-| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                                                                                               |
-| `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                                                                                     |
-| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the connection was opened or after shutdown began (`reason: 'not_open'` or `'closed'`)                                                                                  |
-| `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause`                                                                      |
-| `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support), for `ping`'s `timeoutMs`, and for an observation outside its closed set given to `recordAdminRead` |
-| `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                                                                                          |
-| `database.unknown_section`      | 404  | `./admin`: the connection's adapter declares no section with that id                                                                                                                                                    |
-| `database.read_timeout`         | 503  | `./admin`: the read reached its server-side time limit or its client deadline                                                                                                                                           |
-| `database.admin_busy`           | 503  | `./admin`: no connection of the admin pool became free within the read's time limit                                                                                                                                     |
-| `database.admin_read_failed`    | 500  | `./admin`: the read failed for a cause that is neither an outage nor a timeout (a defect, or a value out of the safe integer range)                                                                                     |
-| `database.shutdown_timeout`     | 500  | Closing the pools exceeded `shutdownTimeoutMs`; handled internally by destroying the connections, reported through `events.onEvent`, never thrown                                                                       |
+| Code                            | HTTP | When                                                                                                                                                                                                                              |
+| ------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database.invalid_options`      | 500  | An option of the module, of an adapter or of the admin module is malformed (refused at registration); `details.option` names the path                                                                                             |
+| `database.adapter_incompatible` | 500  | An adapter's `contractVersion` is not the core's                                                                                                                                                                                  |
+| `database.driver_missing`       | 500  | The driver peer of the chosen adapter is not installed; `details.engine` names the engine                                                                                                                                         |
+| `database.connection_not_found` | 404  | No connection is registered under the given name (or none is named `default` and no name was given)                                                                                                                               |
+| `database.not_ready`            | 503  | A handle, a ping or a read was requested before the connection was opened or after shutdown began (`reason: 'not_open'` or `'closed'`)                                                                                            |
+| `database.unavailable`          | 503  | The database could not be reached or did not answer: `details.reason` is one of `DATABASE_OUTAGE_REASONS` (§6.2); the original error is on `cause`                                                                                |
+| `database.invalid_query`        | 400  | A parameter failed validation: in `./admin` (type, range, unknown property, a sort key the engine does not support), for `ping`'s `timeoutMs`, and for an observation outside its closed set given to `recordAdminRead`           |
+| `database.limit_exceeded`       | 400  | `./admin`: `limit` is above `maxLimit`; `details` carries both                                                                                                                                                                    |
+| `database.unknown_section`      | 404  | `./admin`: the connection's adapter declares no section with that id                                                                                                                                                              |
+| `database.read_timeout`         | 503  | `./admin`: the read reached its server-side time limit or its client deadline                                                                                                                                                     |
+| `database.admin_busy`           | 503  | `./admin`: no connection of the admin pool became free within the read's time limit                                                                                                                                               |
+| `database.admin_read_failed`    | 500  | `./admin`: the read failed for a cause that is neither an outage nor a timeout (a defect, or a value out of the safe integer range); `details.reason` is `server_version_unsupported` when the server is older than PostgreSQL 15 |
+| `database.shutdown_timeout`     | 500  | Closing the pools exceeded `shutdownTimeoutMs`; handled internally by destroying the connections, reported through `events.onEvent`, never thrown                                                                                 |
 
 Not in this table, on purpose: "not supported by this engine" and "not available on this server".
 They are `status` values of a successful response (§10.4), because a dashboard must render them as
@@ -3764,7 +3772,7 @@ Each case below is a testable statement. "Read" means an admin read unless state
 | Case                                                           | Behaviour                                                                                                                                                                                                                                                 |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Role without `pg_read_all_stats` reads sessions                | `ok`; every row of this database the role may not inspect (another role's session, an autovacuum worker, a parallel worker of another role) is counted under `unknown` and in `total`; `waitingOnLock` and `byClient` count only what was visible (§11.4) |
-| Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: `database.unavailable` is **not** used (an authentication or permission failure is not an outage); the read rejects with `database.admin_read_failed`                                                                              |
+| Role without `CONNECT` and without `pg_read_all_stats`         | Cannot connect at all: the refusal is `database.unavailable` with reason `authentication_failed` (`28000`, `28P01`); a permission failure after connecting rejects with `database.admin_read_failed`                                                      |
 | Role may not read `pg_stat_user_tables` rows of a schema       | Those tables are absent from the list; the list does not claim to be complete (`isTruncated` speaks only of the limit and of a scan the adapter cut, §10.5, never of rows the server hides)                                                               |
 | SQLSTATE `42501` on any common read other than slow operations | `not_available` / `insufficient_privilege`                                                                                                                                                                                                                |
 
@@ -3844,8 +3852,11 @@ connection older than it is replaced at its next return to the pool.
 - The library never sets `rejectUnauthorized: false` and has no option that does it on the
   application's behalf.
 - `describe().isTlsEnabled` is `true` when `ssl` is `true` or an object, `false` when it is `false`,
-  and `null` when it is absent and the decision is left to the connection string, which the adapter
-  does not parse for it.
+  and `null` when it is absent or when a connection string, the application's or the admin's,
+  carries `ssl`, `sslmode`, `sslcert`, `sslkey`, `sslrootcert` or `sslnegotiation`: the driver lets
+  such a parameter replace `ssl` entirely, so the options cannot say what the connection does. The
+  adapter reads only the names of the parameters, never their values. When neither the options nor
+  the URL say, the driver's environment (`PGSSLMODE`) applies.
 - Certificates and keys given in `ssl` are never copied into a description, an error or an event.
 
 ### 14.8 A Pooler in Transaction Mode (PgBouncer)
@@ -4330,8 +4341,9 @@ and the tests are the same.
 6. **Report acquisition** to the observer, with a duration and an outcome, for the application pool
    and the admin pool.
 7. **Implement `classifyError`** from the driver's and the server's documented error identifiers.
-   Match exactly (a code, a class, a name, a whole message), never by substring. Return `null` for
-   authentication, permission and "no such database".
+   Match exactly (a code, a class, a name, a whole message), never by substring. Return
+   `authentication_failed` for a refused login and `store_not_found` for "no such database", and
+   `null` for a permission error.
 8. **Declare capabilities honestly.** A read the engine cannot answer is `false` in `commonReads`; a
    figure it does not report is `false` in `datasetFigures`; a state it cannot tell apart is absent
    from `sessionStates`.

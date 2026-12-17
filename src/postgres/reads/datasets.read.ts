@@ -7,7 +7,7 @@
 import { parseExactInteger, parseExactIntegerOrNull } from '../postgres-numbers'
 import { runInReadEnvelope } from '../read-envelope'
 import { DATASET_STATEMENTS } from '../sql/datasets.sql'
-import { toOutcome } from './read-outcome'
+import { ownKey, toOutcome } from './read-outcome'
 
 import type { AdminReadOutcome, DatabaseReadContext, DatasetStats } from '@bymax-one/nest-database'
 import type { DatasetSortKey, RawDatasets } from '@bymax-one/nest-database/shared'
@@ -72,9 +72,10 @@ export function readDatasets(
 ): Promise<AdminReadOutcome<RawDatasets>> {
   return toOutcome(() =>
     runInReadEnvelope(pool, context, async (client): Promise<RawDatasets> => {
-      const result = await client.query<DatasetRow>(DATASET_STATEMENTS[params.sortBy], [
-        params.limit + 1
-      ])
+      const result = await client.query<DatasetRow>(
+        DATASET_STATEMENTS[ownKey(DATASET_STATEMENTS, params.sortBy)],
+        [params.limit + 1]
+      )
       return { items: result.rows.map(toDatasetStats), isScanTruncated: false }
     })
   )
