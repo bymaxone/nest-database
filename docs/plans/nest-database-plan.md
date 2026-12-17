@@ -2,7 +2,7 @@
 
 > **Source spec**: [`docs/technical_specification.md`](../technical_specification.md)
 > **Tasks index**: [`docs/tasks/README.md`](../tasks/README.md)
-> **Last updated**: 2026-12-16
+> **Last updated**: 2026-12-17
 > **Scope**: the first version — the core (`.`), `./shared`, `./postgres`, `./admin`,
 > `./observability` and `./testing`. `./mongodb` and `./mysql` stay reserved and out of scope
 > (§1.6 N6, §15).
@@ -26,37 +26,36 @@
 
 > Update this every time a phase moves status. Recompute % from the table below.
 
-**Overall progress**: 🔄 18 / 19 phases done (95%)
+**Overall progress**: ✅ 19 / 19 phases done (100%)
 **Tasks done**: 86 / 86
-**Active phase**: P18 — docs-and-release, 🟡 Partial: `0.1.0` is on npm, published by hand; the release
-workflow's `gates`, `mutation` and `publish` jobs first run on GitHub with the `v1.0.0` tag
+**Active phase**: — (every phase is done; `1.0.0` was published by the release workflow with npm provenance)
 **Blocked**: —
 
 ---
 
 ## Phase dashboard
 
-| ID  | Phase                                                                                                       | Status     | Progress | Size | Last updated |
-| --- | ----------------------------------------------------------------------------------------------------------- | ---------- | -------- | ---- | ------------ |
-| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done    | 6/6      | L    | 2026-12-12   |
-| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done    | 4/4      | S    | 2026-12-12   |
-| P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done    | 6/6      | L    | 2026-12-12   |
-| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done    | 4/4      | M    | 2026-12-12   |
-| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done    | 4/4      | L    | 2026-12-12   |
-| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done    | 3/3      | M    | 2026-12-12   |
-| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done    | 5/5      | L    | 2026-12-12   |
-| P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done    | 6/6      | L    | 2026-12-12   |
-| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done    | 4/4      | M    | 2026-12-12   |
-| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | ✅ Done    | 3/3      | M    | 2026-12-13   |
-| P10 | observability — readiness indicator, pool metrics, log event codes                                          | ✅ Done    | 5/5      | M    | 2026-12-13   |
-| P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | ✅ Done    | 4/4      | L    | 2026-12-13   |
-| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | ✅ Done    | 4/4      | L    | 2026-12-13   |
-| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | ✅ Done    | 4/4      | L    | 2026-12-13   |
-| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | ✅ Done    | 4/4      | M    | 2026-12-13   |
-| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done    | 5/5      | L    | 2026-12-13   |
-| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | ✅ Done    | 6/6      | L    | 2026-12-13   |
-| P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | ✅ Done    | 4/4      | M    | 2026-12-13   |
-| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | 🟡 Partial | 5/5      | M    | 2026-12-16   |
+| ID  | Phase                                                                                                       | Status  | Progress | Size | Last updated |
+| --- | ----------------------------------------------------------------------------------------------------------- | ------- | -------- | ---- | ------------ |
+| P0  | scaffold-and-gates — tooling, ESM-only build, test tooling, the driver-free gate and CI on an empty package | ✅ Done | 6/6      | L    | 2026-12-12   |
+| P1  | shared-types-and-constants — the closed sets, the error-code catalog and the read-model types               | ✅ Done | 4/4      | S    | 2026-12-12   |
+| P2  | core-contract-errors-and-fake-adapter — exception, tokens, option types, contract, pool validation          | ✅ Done | 6/6      | L    | 2026-12-12   |
+| P3  | core-registry-lifecycle-and-tally — option validation, event hook, tally, registry and lifecycle            | ✅ Done | 4/4      | M    | 2026-12-12   |
+| P4  | database-service-and-module — outage translation, `DatabaseService`, `BymaxDatabaseModule`                  | ✅ Done | 4/4      | L    | 2026-12-12   |
+| P5  | outage-interceptor — `DatabaseOutageInterceptor` bound under `APP_INTERCEPTOR`                              | ✅ Done | 3/3      | M    | 2026-12-12   |
+| P6  | conformance-kit — `ADAPTER_CONFORMANCE_CASES`, written before any real adapter                              | ✅ Done | 5/5      | L    | 2026-12-12   |
+| P7  | admin-module-and-common-reads — options, read pipeline, masking, `describeConfig`                           | ✅ Done | 6/6      | L    | 2026-12-12   |
+| P8  | admin-text-rules-slow-operations-and-sections — text cap, sensitive patterns, section keys                  | ✅ Done | 4/4      | M    | 2026-12-12   |
+| P9  | admin-result-cache — the bounded in-memory cache and shared reads in flight                                 | ✅ Done | 3/3      | M    | 2026-12-13   |
+| P10 | observability — readiness indicator, pool metrics, log event codes                                          | ✅ Done | 5/5      | M    | 2026-12-13   |
+| P11 | postgres-options-pools-and-classifier — options, instrumented pool, classifier, statement gates             | ✅ Done | 4/4      | L    | 2026-12-13   |
+| P12 | postgres-reader-common-reads — read envelope, store size, datasets, sessions, admin access                  | ✅ Done | 4/4      | L    | 2026-12-13   |
+| P13 | postgres-constant-check-slow-operations-and-sections — `hasPostgresConstant`, slow operations, sections     | ✅ Done | 4/4      | L    | 2026-12-13   |
+| P14 | postgres-adapter-and-providers — `postgresAdapter`, lifecycle, ping, pool providers                         | ✅ Done | 4/4      | M    | 2026-12-13   |
+| P15 | e2e-postgres-conformance-and-core — containers pinned by digest, conformance, outage, translation           | ✅ Done | 5/5      | L    | 2026-12-13   |
+| P16 | e2e-admin-reads — every admin read, privilege and text rule against a real server and a pooler              | ✅ Done | 6/6      | L    | 2026-12-13   |
+| P17 | security-hardening — the secrets test, the threat matrix, the public-surface audit                          | ✅ Done | 4/4      | M    | 2026-12-13   |
+| P18 | docs-and-release — README, CHANGELOG, API-surface gate, dogfood smoke test, release workflow                | ✅ Done | 5/5      | M    | 2026-12-17   |
 
 ---
 
@@ -271,9 +270,9 @@ open. Each is applied as stated below and stays open until the owner decides; no
    - `v0.1.0` is tagged on that commit, with a GitHub release. The run the tag started passed
      `guard`, then was cancelled before `gates` ran: the version was already on npm.
 
-   Still open: the first run of the workflow's `gates`, `mutation` and `publish` jobs on GitHub,
-   which the `v1.0.0` tag proves. The checklist of the specification's §26 is the owner's to
-   tick (G55).
+   On 2026-12-17 the `v1.0.0` tag ran the whole workflow on GitHub (run 50009245588): `gates`, the
+   cold mutation shards at 100% and `publish`, approved in `npm-publish`. `1.0.0` is on npm with a provenance attestation for
+   `0150da4`. The checklist of the specification's §26 is the owner's to tick (G55).
 
 6. **Length of the cold mutation run.** `pnpm mutation:full` took 394 minutes on a loaded laptop
    (5205 mutants, score 100.00), which is more than the 360 minutes a GitHub-hosted job may run.
@@ -1016,6 +1015,8 @@ When a phase moves status:
 - P18 🟡 2026-12-14 — docs-and-release merged to main as #26: the release README, the 0.1.0 changelog entry, the API-surface gate, the dogfood smoke test, the release workflow and the section 26 audit; partial because the release workflow's dry run has run only locally, and its first GitHub run, with provenance, is the owner's
 
 - P18 🟡 2026-12-16 — 0.1.0 published to npm by the owner from a61b18c, tagged v0.1.0 with a GitHub release, and the tag's run passed guard; still partial because the release workflow's gates and publish jobs have not run on GitHub
+
+- P18 ✅ 2026-12-17 — the release workflow ran on GitHub from the v1.0.0 tag (run 50009245588): guard, gates and pack, the cold mutation shards at 100%, and a publish approved in the npm-publish environment; 1.0.0 is on npm with an npm provenance attestation (SLSA v1) for commit 0150da4, with a GitHub release
 
 <!-- entries will be added as phases complete -->
 
