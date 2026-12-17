@@ -5,7 +5,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
-## [1.0.0] - 2026-12-16
+## [1.0.1] - 2026-12-17
+
+The public API and the behaviour are those of `1.0.0`: no export, option, error code, metric, section or remedy changed, and the published `dist` is built from the same source.
+
+### Fixed
+
+- The `1.0.0` entry carries the date that version was published, 2026-12-17.
+
+## [1.0.0] - 2026-12-17
 
 The first version published by the release workflow, with an npm provenance attestation. The public API and the behaviour are those of `0.1.0`: no export, option, error code, metric, section or remedy changed, and the published `dist` is built from the same source.
 
