@@ -24,9 +24,9 @@ describe('the read envelope statements', () => {
     // nothing is set at session level.
     expect(READ_ENVELOPE_SET_LIMITS).toBe(
       [
-        "SELECT set_config('statement_timeout', $1, true),",
-        "       set_config('lock_timeout', $2, true),",
-        "       set_config('idle_in_transaction_session_timeout', $3, true)"
+        "SELECT pg_catalog.set_config('statement_timeout', $1, true),",
+        "       pg_catalog.set_config('lock_timeout', $2, true),",
+        "       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true)"
       ].join('\n')
     )
   })

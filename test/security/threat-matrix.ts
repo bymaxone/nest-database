@@ -45,9 +45,9 @@ export const THREAT_MATRIX: readonly ThreatEntry[] = Object.freeze([
       'T1 SQL injection through an admin parameter sends only statement constants and carries every caller value as a bind value',
     removal: {
       file: 'src/postgres/reads/datasets.read.ts',
-      find: 'await client.query<DatasetRow>(DATASET_STATEMENTS[params.sortBy], [',
+      find: '        DATASET_STATEMENTS[ownKey(DATASET_STATEMENTS, params.sortBy)],',
       replace:
-        'await client.query<DatasetRow>(`${DATASET_STATEMENTS[params.sortBy]} -- ${params.sortBy}`, ['
+        '        `${DATASET_STATEMENTS[ownKey(DATASET_STATEMENTS, params.sortBy)]} -- ${params.sortBy}`,'
     }
   },
   {
@@ -130,7 +130,7 @@ export const THREAT_MATRIX: readonly ThreatEntry[] = Object.freeze([
       'T8 The admin role reads application data names only pg_catalog relations and the extension views in every statement',
     removal: {
       file: 'src/postgres/sql/store-size.sql.ts',
-      find: 'pg_database_size(current_database())::text AS total_bytes',
+      find: 'pg_catalog.pg_database_size(pg_catalog.current_database())::text AS total_bytes',
       replace: '(SELECT count(*) FROM public.orders)::text AS total_bytes'
     }
   },

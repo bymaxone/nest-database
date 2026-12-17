@@ -43,7 +43,8 @@ describe('readServerVersion', () => {
     ['a version with text appended after the number', '18.1 (Debian 18.1-1.pgdg120+2)'],
     ['a version with a leading and trailing space', ' 15.4 '],
     ['a development version', '19devel'],
-    ['an empty string', '']
+    ['an empty string', ''],
+    ['a number that does not lead the string', 'build 14.2']
   ])('returns %s unchanged', async (_label, version) => {
     // Scenario: the string is never parsed or trimmed; whatever a build appends is part of it.
     const { double, pool } = readHarness()
@@ -51,6 +52,38 @@ describe('readServerVersion', () => {
 
     await expect(readServerVersion(pool, readContext())).resolves.toBe(version)
   })
+
+  it.each([
+    ['14.0', '14.0'],
+    ['14.17', '14.17'],
+    ['9.6.24', '9.6.24'],
+    ['a version with a leading space', ' 14.5'],
+    ['a version with text appended', '14.17 (Debian 14.17-1)']
+  ])('rejects %s with server_version_unsupported', async (_label, version) => {
+    // Scenario: below 15 the reads would fail on a missing column; the cause is named instead.
+    const { double, pool } = readHarness()
+    double.scriptStatement(SERVER_VERSION, { rows: [{ server_version: version }] })
+
+    const failure = await rejectionOf(readServerVersion(pool, readContext()))
+
+    expect(failure).toBeInstanceOf(DatabaseException)
+    expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+    expect((failure as DatabaseException).details).toStrictEqual({
+      reason: 'server_version_unsupported'
+    })
+    expect(JSON.stringify(failure)).not.toContain(version.trim())
+  })
+
+  it.each(['15.0', '15beta1', '15', '16.3', '100.1'])(
+    'accepts %s, the oldest supported major and above',
+    async (version) => {
+      // Scenario: the boundary is the major number, so 15.0 passes and 14.x does not.
+      const { double, pool } = readHarness()
+      double.scriptStatement(SERVER_VERSION, { rows: [{ server_version: version }] })
+
+      await expect(readServerVersion(pool, readContext())).resolves.toBe(version)
+    }
+  )
 
   it('rejects with admin_read_failed when the statement returns no row', async () => {
     // Scenario: the setting exists on every server; no row is a failure, never a null version.

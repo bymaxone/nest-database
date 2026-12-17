@@ -441,7 +441,11 @@ describe('every outage reason against PostgreSQL 19', () => {
         const error = await rejectionOf(service.pool.connect())
 
         expect(codeOf(error)).toBe('28P01')
-        expectNotAnOutage(service, error)
+        expectOutage(service, error, 'authentication_failed', [
+          server().superuser.user,
+          'not-the-password',
+          server().database
+        ])
       },
       TEST_TIMEOUT_MS
     )
@@ -454,7 +458,10 @@ describe('every outage reason against PostgreSQL 19', () => {
         const error = await rejectionOf(service.pool.connect())
 
         expect(codeOf(error)).toBe('3D000')
-        expectNotAnOutage(service, error)
+        expectOutage(service, error, 'store_not_found', [
+          'no_such_database',
+          server().superuser.user
+        ])
       },
       TEST_TIMEOUT_MS
     )

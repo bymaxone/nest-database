@@ -22,12 +22,12 @@ function expectedText(orderBy: string): string {
   return [
     'SELECT s.schemaname AS namespace,',
     '       s.relname AS name,',
-    '       pg_total_relation_size(s.relid)::text AS total_bytes,',
-    '       pg_table_size(s.relid)::text AS data_bytes,',
-    '       pg_indexes_size(s.relid)::text AS index_bytes,',
+    '       pg_catalog.pg_total_relation_size(s.relid)::text AS total_bytes,',
+    '       pg_catalog.pg_table_size(s.relid)::text AS data_bytes,',
+    '       pg_catalog.pg_indexes_size(s.relid)::text AS index_bytes,',
     '       s.n_live_tup::text AS record_estimate',
     '  FROM pg_catalog.pg_stat_user_tables AS s',
-    ' WHERE pg_total_relation_size(s.relid) IS NOT NULL',
+    ' WHERE pg_catalog.pg_total_relation_size(s.relid) IS NOT NULL',
     orderBy,
     ' LIMIT $1'
   ].join('\n')
@@ -37,7 +37,9 @@ describe('the dataset statements', () => {
   it('ranks by total size, then by schema and name', () => {
     // Scenario: the largest tables first, and two reads of an unchanged database agree.
     expect(DATASETS_BY_TOTAL_BYTES).toBe(
-      expectedText(' ORDER BY pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname')
+      expectedText(
+        ' ORDER BY pg_catalog.pg_total_relation_size(s.relid) DESC, s.schemaname, s.relname'
+      )
     )
   })
 

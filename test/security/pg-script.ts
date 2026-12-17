@@ -264,7 +264,7 @@ export function armFailure(
 ): void {
   for (let copy = 0; copy < copies; copy += 1) {
     const error = Object.assign(new Error(message), {
-      code: kind === 'timeout' ? QUERY_CANCELED : kind === 'outage' ? 'ECONNREFUSED' : '28P01'
+      code: kind === 'timeout' ? QUERY_CANCELED : kind === 'outage' ? 'ECONNREFUSED' : '42P01'
     })
     onError(error)
     switch (kind) {

@@ -13,6 +13,7 @@ import 'reflect-metadata'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { Test } from '@nestjs/testing'
 import { Registry } from '@prometheus-io/client'
 
 import {
@@ -20,11 +21,13 @@ import {
   DATABASE_ERROR_CODES,
   DATABASE_OUTAGE_REASONS,
   DATABASE_POOL_EVENT_NAMES,
+  DatabaseService,
   DEFAULT_DATABASE_CONNECTION,
   MAX_DATABASE_CONNECTIONS
 } from '@bymax-one/nest-database'
 import { engineSectionKey } from '@bymax-one/nest-database/admin'
 import { DatabasePoolMetrics } from '@bymax-one/nest-database/observability'
+import { postgresAdapter } from '@bymax-one/nest-database/postgres'
 import {
   DATABASE_ACQUIRE_OUTCOMES,
   DATABASE_ADMIN_READ_NAMES,
@@ -112,11 +115,69 @@ describe('T12 Error messages aid reconnaissance', () => {
     expect(exception?.cause).toBe(refused)
   })
 
+  /** A refused login names the user and the database in the driver's message; only `cause` keeps it. */
+  it.each([
+    ['28P01', 'authentication_failed'],
+    ['28000', 'authentication_failed'],
+    ['3D000', 'store_not_found']
+  ])(
+    'translates %s into %s without the user or database name outside cause',
+    async (code, reason) => {
+      // Arrange
+      const message = `password authentication failed for user "role_x7" (database "db_y9", 10.9.8.7)`
+      const refusal = Object.assign(new Error(message), { code })
+      const events: unknown[] = []
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          BymaxDatabaseModule.forRoot({
+            connections: [
+              {
+                adapter: postgresAdapter({
+                  host: 'threat-db.invalid',
+                  user: 'role_x7',
+                  password: 'threat-password',
+                  database: 'db_y9'
+                })
+              }
+            ],
+            events: { onEvent: (event, data): number => events.push({ event, ...data }) }
+          })
+        ]
+      }).compile()
+      await moduleRef.init()
+      const database = moduleRef.get(DatabaseService)
+
+      // Act
+      const exception = database.translateOutage(refusal)
+      const unavailable = events.filter(
+        (entry) => (entry as { event: string }).event === 'unavailable'
+      )
+      await moduleRef.close()
+
+      // Assert
+      expect(exception?.code).toBe(DATABASE_ERROR_CODES.UNAVAILABLE)
+      expect(exception?.details).toStrictEqual({ connection: 'default', reason })
+      const visible = JSON.stringify([
+        exception?.getResponse(),
+        exception?.message,
+        exception?.details
+      ])
+      expect(visible).not.toMatch(/role_x7|db_y9|10\.9\.8\.7|threat-password/)
+      expect(exception?.cause).toBe(refusal)
+      expect(unavailable).toHaveLength(1)
+      const { error, ...withoutRawError } = unavailable[0] as Record<string, unknown>
+      expect(error).toBe(refusal)
+      expect(JSON.stringify(withoutRawError)).not.toMatch(
+        /role_x7|db_y9|10\.9\.8\.7|threat-password/
+      )
+    }
+  )
+
   /** A statement the server refuses becomes a read failure whose response says only that. */
   it('answers a refused statement with a response that names no server message', async () => {
     // Arrange
     const app = await startPostgresApp()
-    const refusal = Object.assign(new Error(DRIVER_MESSAGE), { code: '28P01' })
+    const refusal = Object.assign(new Error(DRIVER_MESSAGE), { code: '42P01' })
     app.adminPool.scriptStatement(STORE_SIZE, { error: refusal })
 
     // Act

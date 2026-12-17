@@ -82,6 +82,26 @@ describe('readDatasets', () => {
     })
   })
 
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'bytes', '', 42, null])(
+    'refuses the sort key %p that is not an own key, sending no statement',
+    async (sortBy) => {
+      // Scenario: an inherited member is not a statement; the key is never repeated in the error.
+      const { double, pool } = readHarness()
+
+      const failure = await rejectionOf(
+        readDatasets(pool, { limit: 5, sortBy: sortBy as unknown as DatasetSortKey }, readContext())
+      )
+
+      expect(failure).toBeInstanceOf(DatabaseException)
+      expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+      expect(JSON.stringify(failure)).not.toContain('hasOwnProperty')
+      const texts = sentStatements(double).map(([text]) => text)
+      expect(texts).not.toContain(DATASETS_BY_TOTAL_BYTES)
+      expect(texts).not.toContain(DATASETS_BY_RECORD_ESTIMATE)
+      expect(texts).not.toContain(undefined)
+    }
+  )
+
   it('returns no item for an empty database', async () => {
     // Scenario: no user table is an empty list, not a failure.
     const { pool } = readHarness()

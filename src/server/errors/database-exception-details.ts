@@ -23,10 +23,11 @@ export interface DatabaseExceptionDetails {
   /** The engine of the adapter involved, one of `DATABASE_ENGINES`. */
   engine?: DatabaseEngine
   /**
-   * Why the database could not be used: a member of the closed `DATABASE_OUTAGE_REASONS` set, or
-   * `'not_open'` for a connection that is not open yet.
+   * Why the database could not be used: a member of the closed `DATABASE_OUTAGE_REASONS` set,
+   * `'not_open'` for a connection that is not open yet, or `'server_version_unsupported'` for a
+   * server older than the oldest version the admin reads support.
    */
-  reason?: DatabaseOutageReason | 'not_open'
+  reason?: DatabaseOutageReason | 'not_open' | 'server_version_unsupported'
   /** The path of the option that failed validation, such as `pool.max`. Never the option's value. */
   option?: string
   /** A fixed sentence naming the rule an option or a parameter broke. Never a caller's value. */

@@ -91,7 +91,7 @@ export interface ResolvedPostgresOptions {
   readonly adminMaxConnections: number
   /** Whether the admin pool has credentials of its own. */
   readonly hasDedicatedAdminCredentials: boolean
-  /** Whether transport encryption is requested, or `null` when the options do not say. */
+  /** Whether transport encryption is requested, or `null` when the options do not say or a URL parameter overrides `ssl`. */
   readonly isTlsEnabled: boolean | null
   /** The application name the options carry, or `null`. */
   readonly applicationName: string | null
@@ -124,6 +124,22 @@ const DEFAULT_APPLICATION_NAME = 'nest-database'
 /** The suffix that tells the admin pool's sessions apart in the server's session list. */
 const ADMIN_APPLICATION_NAME_SUFFIX = ':admin'
 
+/**
+ * The query parameters through which `pg` lets a connection string take over the transport
+ * encryption: when one is present the URL, not the `ssl` option, decides.
+ */
+const URL_TLS_PARAMETERS: readonly string[] = Object.freeze([
+  'ssl',
+  'sslmode',
+  'sslcert',
+  'sslkey',
+  'sslrootcert',
+  'sslnegotiation'
+])
+
+/** The longest `application_name` the server keeps: its identifier length minus the terminator. */
+const MAX_APPLICATION_NAME_BYTES = 63
+
 /** The URL schemes a connection string may carry. */
 const CONNECTION_STRING_PROTOCOLS: ReadonlySet<string> = new Set(['postgres:', 'postgresql:'])
 
@@ -134,6 +150,7 @@ const RULES = Object.freeze({
   url: 'must be a postgres:// or postgresql:// URL',
   timeout: `must be an integer from 0 to ${String(MAX_TIMEOUT_MS)}`,
   maxUses: 'must be an integer from 1',
+  applicationName: `must be a string of at most ${String(MAX_APPLICATION_NAME_BYTES - ADMIN_APPLICATION_NAME_SUFFIX.length)} bytes without control characters`,
   maxConnections: `must be an integer from 1 to ${String(MAX_ADMIN_CONNECTIONS)}`,
   needsPassword: 'requires admin.password when admin.connectionString is not given',
   needsUser: 'requires admin.user when admin.connectionString is not given',
@@ -241,6 +258,37 @@ function parseConnectionUrl(value: unknown): URL | null {
 }
 
 /**
+ * Tells whether a connection string carries a parameter that replaces the `ssl` option.
+ *
+ * @param value - A connection string, or `undefined`.
+ * @returns `true` when the value is a PostgreSQL URL with any TLS parameter; `false` otherwise.
+ */
+function carriesTlsParameter(value: string | undefined): boolean {
+  const url = parseConnectionUrl(value)
+  return url !== null && URL_TLS_PARAMETERS.some((name) => url.searchParams.has(name))
+}
+
+/**
+ * Reports whether transport encryption is requested.
+ *
+ * `pg` lets a parameter of the connection string replace `ssl` entirely, so `ssl: true` beside
+ * `sslmode=disable` connects in plaintext. When either connection string carries such a parameter
+ * the options cannot say what the connection does, and the answer is `null`.
+ *
+ * @param options - The adapter options.
+ * @returns `true` or `false` from `ssl`, or `null` when `ssl` is absent or a URL overrides it.
+ */
+function tlsRequested(options: PostgresAdapterOptions): boolean | null {
+  if (
+    carriesTlsParameter(options.connectionString) ||
+    carriesTlsParameter(options.admin?.connectionString)
+  ) {
+    return null
+  }
+  return options.ssl === undefined ? null : Boolean(options.ssl)
+}
+
+/**
  * Refuses a connection string that is not a PostgreSQL URL.
  *
  * @param value - The connection string as the caller gave it.
@@ -254,6 +302,46 @@ function requireConnectionUrl(value: unknown, option: string): URL {
     throw refuse(option, RULES.url)
   }
   return url
+}
+
+/**
+ * Tells whether a string holds a control character: C0, DEL or C1.
+ *
+ * @param value - The string to scan.
+ * @returns `true` when one is present.
+ */
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.charCodeAt(0)
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Refuses an application name the server would cut, or that could forge a log line.
+ *
+ * The server keeps 63 bytes, and the admin pool appends its suffix to the name, so the name and the
+ * suffix together must fit.
+ *
+ * @param options - The adapter options.
+ * @throws DatabaseException `database.invalid_options` naming `applicationName`.
+ */
+function validateApplicationName(options: PostgresAdapterOptions): void {
+  const name: unknown = options.applicationName
+  if (name === undefined) {
+    return
+  }
+  if (
+    typeof name !== 'string' ||
+    hasControlCharacter(name) ||
+    Buffer.byteLength(name, 'utf8') + ADMIN_APPLICATION_NAME_SUFFIX.length >
+      MAX_APPLICATION_NAME_BYTES
+  ) {
+    throw refuse('applicationName', RULES.applicationName)
+  }
 }
 
 /**
@@ -367,6 +455,7 @@ export function validatePostgresOptions(options: PostgresAdapterOptions): void {
   validateConnection(options)
   validatePoolOptions(options.pool)
   validateNumbers(options)
+  validateApplicationName(options)
   validateAdmin(options)
 }
 
@@ -536,7 +625,7 @@ export function resolvePostgresOptions(options: PostgresAdapterOptions): Resolve
     admin: Object.freeze(adminConfig(options, application)),
     adminMaxConnections: admin.maxConnections ?? DEFAULT_ADMIN_MAX_CONNECTIONS,
     hasDedicatedAdminCredentials: admin.connectionString !== undefined || admin.user !== undefined,
-    isTlsEnabled: options.ssl === undefined ? null : Boolean(options.ssl),
+    isTlsEnabled: tlsRequested(options),
     applicationName: options.applicationName ?? null
   })
 }

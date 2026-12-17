@@ -23,9 +23,9 @@ export const READ_ENVELOPE_BEGIN = 'BEGIN TRANSACTION READ ONLY'
  * applies "only … during the current transaction", so nothing is set at session level and the
  * envelope is correct behind a transaction-mode pooler.
  */
-export const READ_ENVELOPE_SET_LIMITS = `SELECT set_config('statement_timeout', $1, true),
-       set_config('lock_timeout', $2, true),
-       set_config('idle_in_transaction_session_timeout', $3, true)`
+export const READ_ENVELOPE_SET_LIMITS = `SELECT pg_catalog.set_config('statement_timeout', $1, true),
+       pg_catalog.set_config('lock_timeout', $2, true),
+       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true)`
 
 /** Ends the transaction of a successful admin read (§11.1). */
 export const READ_ENVELOPE_COMMIT = 'COMMIT'

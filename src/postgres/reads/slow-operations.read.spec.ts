@@ -138,6 +138,34 @@ async function dataOf(
 }
 
 describe('readSlowOperations: the statements', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'calls_', '', 42, null])(
+    'refuses the sort key %p that is not an own key before any statement of the ranking',
+    async (sortBy) => {
+      // Scenario: an inherited member is not a statement; the source query is not even sent.
+      const harness = readHarness()
+
+      const failure = await rejectionOf(
+        readSlowOperations(
+          harness.pool,
+          {
+            limit: 5,
+            sortBy: sortBy as unknown as SlowOperationSortKey,
+            minCalls: 1,
+            textMaxLength: 200
+          },
+          readContext()
+        )
+      )
+
+      expect(failure).toBeInstanceOf(DatabaseException)
+      expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
+      expect(JSON.stringify(failure)).not.toContain('hasOwnProperty')
+      expect(sentStatements(harness.double).map(([text]) => text)).not.toContain(
+        SLOW_OPERATION_SOURCE
+      )
+    }
+  )
+
   it.each<SlowOperationSortKey>(['total_time', 'mean_time', 'calls'])(
     'selects the constant of the sort key %s and completes it with the schema of step 1',
     async (sortBy) => {

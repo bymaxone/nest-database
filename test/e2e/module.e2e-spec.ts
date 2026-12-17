@@ -283,9 +283,9 @@ describe('the module against PostgreSQL 19', () => {
   )
 
   it(
-    'fails the boot with the driver authentication error unchanged for a wrong password',
+    'fails the boot with database.unavailable and the authentication error on cause for a wrong password',
     async () => {
-      // Scenario: a misconfiguration is not an outage; the original error reaches the caller.
+      // Scenario: the typed reason is the signal; the driver's message names the user and stays on cause.
       moduleRef = await Test.createTestingModule({
         imports: [
           BymaxDatabaseModule.forRoot({
@@ -300,9 +300,18 @@ describe('the module against PostgreSQL 19', () => {
 
       const failure = await rejectionOf(moduleRef.init())
 
-      expect(failure).toBeInstanceOf(DatabaseError)
-      expect(failure).not.toBeInstanceOf(DatabaseException)
-      expect((failure as DatabaseError).code).toBe('28P01')
+      expect(failure).toBeInstanceOf(DatabaseException)
+      const exception = failure as DatabaseException
+      expect(exception.code).toBe(DATABASE_ERROR_CODES.UNAVAILABLE)
+      expect(exception.details).toStrictEqual({
+        connection: 'default',
+        reason: 'authentication_failed'
+      })
+      expect(exception.cause).toBeInstanceOf(DatabaseError)
+      expect((exception.cause as DatabaseError).code).toBe('28P01')
+      expect(JSON.stringify([exception.message, exception.details])).not.toContain(
+        server().superuser.user
+      )
     },
     TEST_TIMEOUT_MS
   )

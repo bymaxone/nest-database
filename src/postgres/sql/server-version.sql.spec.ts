@@ -11,7 +11,9 @@ import { SERVER_VERSION } from './server-version.sql'
 describe('SERVER_VERSION', () => {
   it('reads the server_version setting', () => {
     // Scenario: one row with the setting's text, no bind value and no LIMIT.
-    expect(SERVER_VERSION).toBe("SELECT current_setting('server_version') AS server_version")
+    expect(SERVER_VERSION).toBe(
+      "SELECT pg_catalog.current_setting('server_version') AS server_version"
+    )
   })
 
   it('does not call version()', () => {

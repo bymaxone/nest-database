@@ -50,7 +50,8 @@ const SOCKET_CODE_REASONS: ReasonTable = new Map<string, DatabaseOutageReason>([
  * (admin_shutdown), `57P02` (crash_shutdown) and `57P03` (cannot_connect_now) mean the server is
  * going away or not yet ready; `53300` (too_many_connections) means no slot was free; `25006`
  * (read_only_sql_transaction) means a write reached a server that accepts reads only, as during a
- * failover.
+ * failover; `28000` and `28P01` mean the credentials were refused and `3D000` that the database
+ * does not exist.
  */
 const SQLSTATE_REASONS: ReasonTable = new Map<string, DatabaseOutageReason>([
   ['08000', 'connection_lost'],
@@ -64,7 +65,10 @@ const SQLSTATE_REASONS: ReasonTable = new Map<string, DatabaseOutageReason>([
   ['57P02', 'server_unavailable'],
   ['57P03', 'server_unavailable'],
   ['53300', 'too_many_connections'],
-  ['25006', 'read_only']
+  ['25006', 'read_only'],
+  ['28000', 'authentication_failed'],
+  ['28P01', 'authentication_failed'],
+  ['3D000', 'store_not_found']
 ])
 
 /**
@@ -102,11 +106,15 @@ function lookup(table: ReasonTable, value: unknown): DatabaseOutageReason | unde
  * a `Proxy` whose traps throw and an object with a throwing getter all yield `null`, so the
  * function never throws.
  *
+ * `28000` and `28P01` (authentication) and `3D000` (no such database) are classified as
+ * `authentication_failed` and `store_not_found`: the server's message names the user or the
+ * database, and as a bare driver error it would reach a response. They surface as the typed
+ * `database.unavailable` with the closed reason, the driver's error only on `cause`.
+ *
  * Deliberately not classified, so a real defect is still a defect: `57014` (query_canceled: a
- * statement timeout is the caller's slow work), `28000` and `28P01` (authentication), `3D000`
- * (no such database), `42501` (insufficient privilege), `53100` and `53200` (disk full and out of
- * memory: real incidents that a retry does not cure and that "unavailable" would hide), a class
- * `08` code that is not listed, and anything unrecognised.
+ * statement timeout is the caller's slow work), `42501` (insufficient privilege), `53100` and
+ * `53200` (disk full and out of memory: real incidents that a retry does not cure and that
+ * "unavailable" would hide), a class `08` code that is not listed, and anything unrecognised.
  *
  * @param error - The value to classify.
  * @returns The outage reason, or `null` when the error is not a recognised outage.

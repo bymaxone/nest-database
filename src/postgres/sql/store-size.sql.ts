@@ -12,5 +12,5 @@
  * `pg_read_all_stats`. The size is cast to `text` so the driver hands over every digit of a 64-bit
  * figure. PostgreSQL reports no data/index split for a whole database.
  */
-export const STORE_SIZE = `SELECT current_database() AS store,
-       pg_database_size(current_database())::text AS total_bytes`
+export const STORE_SIZE = `SELECT pg_catalog.current_database() AS store,
+       pg_catalog.pg_database_size(pg_catalog.current_database())::text AS total_bytes`

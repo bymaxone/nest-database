@@ -171,8 +171,9 @@ export async function openConnections(registry: ConnectionRegistry): Promise<voi
  * Pings every connection that is not lazy, in declaration order.
  *
  * `ready` is emitted after each success. The first failure stops the boot: no later connection is
- * pinged, and the error thrown is the translated exception when `translate` gives one, the
- * original error otherwise.
+ * pinged, every connection is closed (the application does not start, so nothing else would close
+ * them), and the error thrown is the translated exception when `translate` gives one, the original
+ * error otherwise.
  *
  * @param registry - The registry, already open.
  * @param verification - How to ping a connection and how to translate a failure.
@@ -190,7 +191,9 @@ export async function verifyConnectionsAtBoot(
     try {
       await verification.ping(entry.name)
     } catch (error) {
-      throw translated(verification, error, entry.name) ?? error
+      const failure = translated(verification, error, entry.name) ?? error
+      await closeConnections(registry)
+      throw failure
     }
     registry.hook.emit('ready', originOf(entry))
   }

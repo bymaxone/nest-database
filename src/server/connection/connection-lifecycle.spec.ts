@@ -334,7 +334,50 @@ describe('verifyConnectionsAtBoot', () => {
     expect(error).toBe(outage)
     expect(translate.mock.calls).toStrictEqual([[original, 'b']])
     expect(ping.mock.calls).toStrictEqual([['a'], ['b']])
-    expect(eventLabels(events)).toStrictEqual(['ready:a'])
+    expect(eventLabels(events)).toStrictEqual([
+      'ready:a',
+      'closing:c',
+      'closed:c',
+      'closing:b',
+      'closed:b',
+      'closing:a',
+      'closed:a'
+    ])
+  })
+
+  /**
+   * The pools the boot opened.
+   *
+   * A failed ping stops the application from starting, so no shutdown hook follows: every adapter
+   * is closed once, in reverse order, before the error is thrown.
+   */
+  it('closes every opened adapter, in reverse order, when a ping fails', async () => {
+    // Arrange
+    const closed: string[] = []
+    const adapterFor = (name: string): ReturnType<typeof createFakeAdapter> =>
+      createFakeAdapter({
+        close: () => {
+          closed.push(name)
+          return Promise.resolve({ isGraceful: true, destroyedConnections: 0 })
+        }
+      })
+    const { registry } = buildRegistry([
+      { name: 'a', adapter: adapterFor('a') },
+      { name: 'b', adapter: adapterFor('b') }
+    ])
+    await openConnections(registry)
+    const original = new Error('boot ping failed')
+
+    // Act
+    const error = await verifyConnectionsAtBoot(registry, {
+      ping: (name) => (name === 'b' ? Promise.reject(original) : Promise.resolve()),
+      translate: NO_TRANSLATION
+    }).catch((caught: unknown) => caught)
+
+    // Assert
+    expect(error).toBe(original)
+    expect(closed).toStrictEqual(['b', 'a'])
+    expect(registry.state).toBe('closed')
   })
 
   /**

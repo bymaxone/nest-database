@@ -76,7 +76,7 @@ export const DATABASE_ERROR_CODES: Readonly<{
 export const DATABASE_EVENT_NAMES: readonly ["pool_opened", "ready", "connection_opened", "connection_closed", "idle_error", "unavailable", "closing", "closed", "shutdown_timeout", "hook_failed"];
 
 // @public
-export const DATABASE_OUTAGE_REASONS: readonly ["unreachable", "timeout", "pool_exhausted", "connection_lost", "server_unavailable", "too_many_connections", "read_only", "closed"];
+export const DATABASE_OUTAGE_REASONS: readonly ["unreachable", "timeout", "pool_exhausted", "connection_lost", "server_unavailable", "too_many_connections", "read_only", "closed", "authentication_failed", "store_not_found"];
 
 // @public
 export const DATABASE_POOL_EVENT_NAMES: readonly ["connection_opened", "connection_closed", "idle_error"];

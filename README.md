@@ -69,10 +69,10 @@ on top.
 
 ### 🚨 Outage Translation
 
-- **One typed error** — `database.unavailable`, HTTP 503, with a reason: `unreachable`, `timeout`, `pool_exhausted`, `connection_lost`, `server_unavailable`, `too_many_connections`, `read_only`, `closed`
+- **One typed error** — `database.unavailable`, HTTP 503, with a reason: `unreachable`, `timeout`, `pool_exhausted`, `connection_lost`, `server_unavailable`, `too_many_connections`, `read_only`, `closed`, `authentication_failed`, `store_not_found`
 - **Automatic for every route handler** — The module registers a global interceptor, so a handler whose query hits a database that is down answers 503 with nothing to wire; `guard()` covers the code no interceptor wraps
 - **Original error on `cause`** — Your logger reads it; the HTTP serializer never writes it
-- **Not everything is an outage** — Authentication, permission and "no such database" stay what they are, so a misconfiguration does not look transient
+- **A refused connection is named, not leaked** — A wrong password and "no such database" are `database.unavailable` too, with the reason `authentication_failed` or `store_not_found`, so the driver's message (which names the user or the database) stays on `cause`; a permission error stays what it is
 - **ORM-aware by extension** — Your own classifiers cover the error classes an ORM wraps around the driver's
 
 ### 📊 Observability
@@ -369,7 +369,9 @@ outage nobody can see), `idleTimeoutMs` → `idleTimeoutMillis`, `maxLifetimeMs`
 The admin pool is built with `min: 0`, `idleTimeoutMillis: 10000` and `connectionTimeoutMillis:
 30000`, and its sessions carry `application_name` set to your `applicationName` followed by
 `:admin` (`nest-database:admin` when unset), so an operator can tell the library's own sessions
-apart in the session list.
+apart in the session list. `applicationName` must be a string of at most 57 bytes (UTF-8) without
+control characters, so that the name and `:admin` fit the 63 bytes the server keeps; anything else is
+refused at boot with `database.invalid_options`.
 
 ### Pool parameters in a connection URL
 
@@ -1060,8 +1062,12 @@ dashboard's next refresh retries.
 
 `ssl` is passed to the driver, which hands it to Node's TLS layer. The library adds no default and
 removes none, and it never sets `rejectUnauthorized: false`. `describe().isTlsEnabled` is `true` when
-`ssl` is `true` or an object, `false` when it is `false`, and `null` when the decision is left to the
-connection string.
+`ssl` is `true` or an object, `false` when it is `false`, and `null` when the options do not decide:
+`ssl` is absent, or a connection string (the application's or the admin's) carries `ssl`, `sslmode`,
+`sslcert`, `sslkey`, `sslrootcert` or `sslnegotiation`. The driver lets those URL parameters replace
+`ssl` entirely, so `ssl: true` beside `sslmode=disable` connects in plaintext; the URL wins, and the
+library does not claim a value it cannot prove. When neither the options nor the URL say, the
+driver's environment applies (`PGSSLMODE`).
 
 ### Shutdown
 

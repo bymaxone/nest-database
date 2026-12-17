@@ -13,8 +13,8 @@ describe('the store-size statement', () => {
     // Scenario: the size is cast to text so a 64-bit figure keeps every digit.
     expect(STORE_SIZE).toBe(
       [
-        'SELECT current_database() AS store,',
-        '       pg_database_size(current_database())::text AS total_bytes'
+        'SELECT pg_catalog.current_database() AS store,',
+        '       pg_catalog.pg_database_size(pg_catalog.current_database())::text AS total_bytes'
       ].join('\n')
     )
   })

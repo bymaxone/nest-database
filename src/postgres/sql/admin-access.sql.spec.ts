@@ -28,10 +28,10 @@ describe('the admin-access statements', () => {
         "       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')",
         '          FROM pg_catalog.pg_roles AS w',
         "         WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,",
-        "       (SELECT bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'USAGE'))",
+        "       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'USAGE'))",
         '          FROM pg_catalog.pg_roles AS f',
         "         WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,",
-        "       pg_catalog.has_database_privilege(current_database()::text, 'CREATE') AS can_create_in_database",
+        "       pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database",
         '  FROM pg_catalog.pg_roles AS r',
         ' WHERE r.rolname = current_user'
       ].join('\n')
@@ -42,12 +42,12 @@ describe('the admin-access statements', () => {
     // Scenario: the scan is bounded by `$1` and `examined` tells whether it was cut.
     expect(ADMIN_ACCESS_SCHEMAS).toBe(
       [
-        'SELECT count(*)::text AS examined,',
-        "       coalesce(bool_or(pg_catalog.has_schema_privilege(n.oid, 'CREATE')), false) AS can_create",
+        'SELECT pg_catalog.count(*)::text AS examined,',
+        "       coalesce(pg_catalog.bool_or(pg_catalog.has_schema_privilege(n.oid, 'CREATE')), false) AS can_create",
         '  FROM (SELECT s.oid',
         '          FROM pg_catalog.pg_namespace AS s',
         "         WHERE s.nspname <> 'information_schema'",
-        "           AND left(s.nspname, 3) <> 'pg_'",
+        "           AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
         '         ORDER BY s.oid',
         '         LIMIT $1) AS n'
       ].join('\n')
@@ -58,8 +58,8 @@ describe('the admin-access statements', () => {
     // Scenario: a write privilege on the table or on any column counts, and the scan is bounded.
     expect(ADMIN_ACCESS_TABLES).toBe(
       [
-        'SELECT count(*)::text AS examined,',
-        "       coalesce(bool_or(pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')",
+        'SELECT pg_catalog.count(*)::text AS examined,',
+        "       coalesce(pg_catalog.bool_or(pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')",
         "                        OR pg_catalog.has_any_column_privilege(t.oid, 'INSERT, UPDATE')),",
         '                false) AS can_write',
         '  FROM (SELECT c.oid',
@@ -67,7 +67,7 @@ describe('the admin-access statements', () => {
         '          JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace',
         "         WHERE c.relkind IN ('r', 'p')",
         "           AND s.nspname <> 'information_schema'",
-        "           AND left(s.nspname, 3) <> 'pg_'",
+        "           AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
         '         ORDER BY c.oid',
         '         LIMIT $1) AS t'
       ].join('\n')
