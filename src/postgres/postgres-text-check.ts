@@ -253,10 +253,12 @@ const ROLE_STATEMENT_PAIRS = Object.freeze(['reassign owned', 'drop owned', 'alt
 function leadingWords(text: string, count: number): string[] {
   const words: string[] = []
   let at = 0
+  // Stryker disable next-line EqualityOperator: one word more than `count` is read and never used, since the caller indexes the first four.
   while (words.length < count) {
     while (isWhiteSpace(text.charCodeAt(at))) {
       at += 1
     }
+    // Stryker disable next-line ConditionalExpression,BlockStatement: a non-letter token left in the list holds a slot no keyword can match, and every rule reads fixed slots, so stopping there changes the list and not the answer.
     if (!isLetter(text.charCodeAt(at))) {
       break
     }

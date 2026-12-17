@@ -427,6 +427,8 @@ describe('namesPostgresRole', () => {
     'SET statement_timeout = $1',
     'SET LOCAL statement_timeout = $1',
     'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+    'SET LOCAL SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+    'SET LOCAL x AUTHORIZATION',
     'RESET search_path',
     'SET',
     'ALTER TABLE t ADD COLUMN c int',

@@ -141,4 +141,51 @@ describe('cancelOnServer', () => {
       cancelOnServer(client)
     }).not.toThrow()
   })
+
+  it.each([
+    ['on', { connect: 1, cancel: 1 }],
+    ['connect', { on: 1, cancel: 1 }],
+    ['cancel', { on: 1, connect: 1 }]
+  ])('builds no timer for a connection without %s', (_missing, present) => {
+    // Scenario: a connection class lacking one driver method is refused before anything is armed.
+    class Partial {
+      readonly label = 'partial'
+    }
+    for (const name of Object.keys(present)) {
+      Reflect.set(Partial.prototype, name, (): void => undefined)
+    }
+    const client = {
+      connection: new Partial(),
+      processID: 1,
+      secretKey: 2,
+      host: 'h',
+      port: 3
+    } as unknown as PoolClient
+
+    cancelOnServer(client)
+
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('leaves a stream that cannot be destroyed to its timer', async () => {
+    // Scenario: the stream has no destroy function; the timer must not throw.
+    const { client, connections } = createCancelFixture({ isClosedByServer: false })
+
+    cancelOnServer(client)
+    Reflect.set(connections[0] as object, 'stream', {})
+
+    await expect(jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)).resolves.toBeUndefined()
+  })
+
+  it('does not keep the process alive for the timer', () => {
+    // Scenario: the settle timer is unref'd, so a pending cancel never holds the process open.
+    const spy = jest.spyOn(globalThis, 'setTimeout')
+    const { client } = createCancelFixture({ isClosedByServer: false })
+
+    cancelOnServer(client)
+
+    const timer = spy.mock.results[0]?.value as { hasRef: () => boolean }
+    expect(timer.hasRef()).toBe(false)
+    spy.mockRestore()
+  })
 })

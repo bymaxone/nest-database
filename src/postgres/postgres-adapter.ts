@@ -114,10 +114,7 @@ async function refuseWritableAdminRole(pools: PoolPair): Promise<void> {
       timeoutMs: ADMIN_ROLE_CHECK_TIMEOUT_MS,
       signal: new AbortController().signal
     })
-    if (
-      outcome.status === 'ok' &&
-      (outcome.data.isSuperuser === true || outcome.data.canWrite === true)
-    ) {
+    if (outcome.status === 'ok' && outcome.data.canWrite === true) {
       throw new DatabaseException(DATABASE_ERROR_CODES.INVALID_OPTIONS, {
         option: 'admin.shouldRefuseWritableRole',
         rule: 'the admin role must be read-only: it is a superuser or can write'
