@@ -14,6 +14,7 @@
  * `default_pool_size`, `max_client_conn`, `ignore_startup_parameters`, and `pool_size` in the
  * `[users]` section ("the maximum size of pools for all connections from this user").
  */
+import { Client } from 'pg'
 import { GenericContainer, Network, Wait } from 'testcontainers'
 
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
@@ -438,6 +439,38 @@ describe('PostgreSQL 19 behind PgBouncer in transaction mode', () => {
   )
 
   describe('startup parameters sent by the pool', () => {
+    it(
+      "carries the admin pool's options startup parameter through, and the session default holds",
+      async () => {
+        // Scenario: the admin pool sends `-c default_transaction_read_only=on` as the `options`
+        // startup parameter. A role with no setting of its own (the superuser) connects through
+        // PgBouncer with the same parameter, and the session reads back `on`.
+        const { server } = requireFixture(fixture)
+        const target = requirePooler()
+        const client = new Client({
+          host: target.host,
+          port: target.port,
+          database: server.database,
+          user: server.superuser.user,
+          password: server.superuser.password,
+          options: '-c default_transaction_read_only=on'
+        })
+        client.on('error', () => undefined)
+        await client.connect()
+        try {
+          const shown = await client.query<{ default_transaction_read_only: string }>(
+            'SHOW default_transaction_read_only'
+          )
+
+          recordFinding('options startup parameter through PgBouncer', shown.rows)
+          expect(shown.rows).toEqual([{ default_transaction_read_only: 'on' }])
+        } finally {
+          await client.end()
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
     it(
       'is refused by a pooler that does not list statement_timeout in ignore_startup_parameters',
       async () => {
