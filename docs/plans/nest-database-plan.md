@@ -271,8 +271,7 @@ open. Each is applied as stated below and stays open until the owner decides; no
      `guard`, then was cancelled before `gates` ran: the version was already on npm.
 
    On 2026-12-17 the `v1.0.0` tag ran the whole workflow on GitHub (run 50009245588): `gates`, the
-   five cold mutation shards at 100% (the `server` shard took 3 h 50 min of the 6 h limit) and
-   `publish`, approved in `npm-publish`. `1.0.0` is on npm with a provenance attestation for
+   cold mutation shards at 100% and `publish`, approved in `npm-publish`. `1.0.0` is on npm with a provenance attestation for
    `0150da4`. The checklist of the specification's §26 is the owner's to tick (G55).
 
 6. **Length of the cold mutation run.** `pnpm mutation:full` took 394 minutes on a loaded laptop
@@ -1017,7 +1016,7 @@ When a phase moves status:
 
 - P18 🟡 2026-12-16 — 0.1.0 published to npm by the owner from a61b18c, tagged v0.1.0 with a GitHub release, and the tag's run passed guard; still partial because the release workflow's gates and publish jobs have not run on GitHub
 
-- P18 ✅ 2026-12-17 — the release workflow ran on GitHub from the v1.0.0 tag (run 50009245588): guard, gates and pack, five cold mutation shards at 100%, and a publish approved in the npm-publish environment; 1.0.0 is on npm with an npm provenance attestation (SLSA v1) for commit 0150da4, with a GitHub release
+- P18 ✅ 2026-12-17 — the release workflow ran on GitHub from the v1.0.0 tag (run 50009245588): guard, gates and pack, the cold mutation shards at 100%, and a publish approved in the npm-publish environment; 1.0.0 is on npm with an npm provenance attestation (SLSA v1) for commit 0150da4, with a GitHub release
 
 <!-- entries will be added as phases complete -->
 
