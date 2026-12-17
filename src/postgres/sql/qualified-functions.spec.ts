@@ -8,22 +8,26 @@
  */
 import { RAW_STATEMENTS } from '../../../test/security/sql-constants'
 
-/** A name followed by an opening parenthesis that is not preceded by a qualifier or a word. */
-const CALL = /(?<![\w.])([A-Za-z_]\w*)\s*\(/gu
+/** A name, with the schema before it when there is one, followed by an opening parenthesis. */
+const CALL = /(?<![\w.])([A-Za-z_][\w.]*)\s*\(/gu
 
 /** Words of the SQL grammar that open a parenthesis and are not functions a schema can replace. */
 const SYNTAX = new Set(['and', 'coalesce', 'filter', 'from', 'in', 'join', 'materialized'])
 
 /**
- * Lists the calls in a statement that no schema qualifies and the grammar does not own.
+ * Lists the calls in a statement that `pg_catalog` does not qualify and the grammar does not own.
+ *
+ * A call qualified by another schema is listed as well: the schema is the one a role can create.
  *
  * @param text - The statement text.
- * @returns The names of the unqualified calls, in order.
+ * @returns The calls as written, with their qualifier when they have one, in order.
  */
 function unqualifiedCalls(text: string): string[] {
   return [...text.matchAll(CALL)]
     .map((match) => match[1] ?? '')
-    .filter((name) => !SYNTAX.has(name.toLowerCase()))
+    .filter((call) =>
+      call.includes('.') ? !call.startsWith('pg_catalog.') : !SYNTAX.has(call.toLowerCase())
+    )
 }
 
 describe('the function calls of the statements', () => {
@@ -45,12 +49,12 @@ describe('the function calls of the statements', () => {
 
   it('catches an unqualified call', () => {
     // Arrange
-    const text = 'SELECT current_database(), bool_or(x), pg_catalog.count(*)'
+    const text = 'SELECT current_database(), bool_or(x), pg_catalog.count(*), public.count(*)'
 
     // Act
     const calls = unqualifiedCalls(text)
 
     // Assert
-    expect(calls).toEqual(['current_database', 'bool_or'])
+    expect(calls).toEqual(['current_database', 'bool_or', 'public.count'])
   })
 })

@@ -10,7 +10,7 @@
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
 import { parseExactInteger, parseExactIntegerOrNull } from '../postgres-numbers'
-import { hasPostgresConstant } from '../postgres-text-check'
+import { hasPostgresConstant, namesPostgresRole } from '../postgres-text-check'
 import { toIsoTimestampOrNull } from '../postgres-timestamps'
 import { runInReadEnvelope } from '../read-envelope'
 import { POSTGRES_REMEDY_CODES } from '../remedy-codes'
@@ -100,6 +100,8 @@ function cutAtUnits(text: string, maxLength: number): string {
  * 1. The server showed the identifier and withheld the text: `server_withheld`.
  * 2. The source holds no text: `not_recorded`.
  * 3. The text, cut at the cap, is not proved free of constants: `possible_literal`.
+ * 4. The text begins a statement that names a role (`SET ROLE`, `GRANT`, `ALTER ROLE` and the
+ *    like): `sensitive_pattern`, constants or not.
  *
  * @param raw - The `text` column: at most `maxLength + 1` characters.
  * @param maxLength - The cap, in UTF-16 units.
@@ -117,6 +119,9 @@ function applyTextRules(raw: string | null, maxLength: number): TextFields {
   const text = isCut ? cutAtUnits(raw, maxLength) : raw
   if (hasPostgresConstant(text, isCut)) {
     return withheld('possible_literal')
+  }
+  if (namesPostgresRole(text)) {
+    return withheld('sensitive_pattern')
   }
   return { text, isTextTruncated: isCut, textWithheldReason: null }
 }

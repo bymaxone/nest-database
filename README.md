@@ -354,12 +354,17 @@ adapter's `pool` option, not of the module options.
 
 The admin pool is configured through `admin`:
 
-| Option                   | Purpose                                                              | Default              |
-| ------------------------ | -------------------------------------------------------------------- | -------------------- |
-| `admin.connectionString` | Credentials of a dedicated monitoring role                           | the connection's own |
-| `admin.user`             | The monitoring role, when no URL is given; requires `admin.password` | the connection's own |
-| `admin.password`         | A string or a function; requires `admin.user`                        | the connection's own |
-| `admin.maxConnections`   | Most connections the admin pool opens; integer, 1 to 5               | `2`                  |
+| Option                           | Purpose                                                              | Default              |
+| -------------------------------- | -------------------------------------------------------------------- | -------------------- |
+| `admin.connectionString`         | Credentials of a dedicated monitoring role                           | the connection's own |
+| `admin.user`                     | The monitoring role, when no URL is given; requires `admin.password` | the connection's own |
+| `admin.password`                 | A string or a function; requires `admin.user`                        | the connection's own |
+| `admin.maxConnections`           | Most connections the admin pool opens; integer, 1 to 5               | `2`                  |
+| `admin.shouldRefuseWritableRole` | Refuses the boot when the admin role is a superuser or can write     | `false`              |
+
+Every admin session starts with `default_transaction_read_only = on`, sent as the `options` startup
+parameter. A connection URL that carries its own `options` parameter replaces it: the driver lets URL
+parameters override the pool configuration. The read envelope stays read-only either way.
 
 How the neutral pool budget reaches `pg`: `max` → `max`, `min` → `min`, `acquireTimeoutMs` →
 `connectionTimeoutMillis` (the library refuses `0`, because a caller that waits for ever is an
@@ -462,6 +467,15 @@ A raw driver error, an ORM error that keeps the driver's on `cause`, and an ORM 
 `outageClassifiers` entry are all errors "in which an outage is found". An ORM that wraps the
 driver's error in a class of its own, without keeping it on `cause`, needs one `outageClassifiers`
 entry written once in the wiring; the interceptor and `guard` both use it.
+
+A failure the driver raises on the client, with no SQLSTATE (a SASL/SCRAM exchange that fails, for
+example), is not classified as an outage: it surfaces raw, as a defect does.
+
+When an admin read is aborted by the caller's `signal` or outlives its deadline, the library sends the
+server a cancel request on a separate connection, so the statement stops on the server and not only on
+the client. It is the driver's own protocol message, built the way the driver builds its own cancel: from the
+session's process id and secret key, over a plain connection without TLS. A server that rejects it
+leaves the statement to its server-side time limit.
 
 The 503 body is the exception's own response object:
 

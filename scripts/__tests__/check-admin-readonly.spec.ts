@@ -209,7 +209,7 @@ describe('check-admin-readonly checkStatement', () => {
   /** The closed list holds exactly the literals of the audited statements. */
   it('names a closed list of literals', () => {
     // Arrange / Act / Assert
-    expect(ALLOWED_LITERALS).toHaveLength(20)
+    expect(ALLOWED_LITERALS).toHaveLength(22)
     expect(Object.isFrozen(ALLOWED_LITERALS)).toBe(true)
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
@@ -605,11 +605,13 @@ describe('check-admin-readonly locking clauses', () => {
 })
 
 describe('check-admin-readonly audit of the statements of §11', () => {
-  /** The twenty literals that appear in the statements of §11, and no other. */
+  /** The twenty-two literals that appear in the statements of §11, and no other. */
   const SECTION_11_LITERALS = [
     'statement_timeout',
     'lock_timeout',
     'idle_in_transaction_session_timeout',
+    'search_path',
+    'pg_catalog',
     'Lock',
     'client backend',
     'max_connections',
@@ -635,10 +637,10 @@ describe('check-admin-readonly audit of the statements of §11', () => {
    * A literal added without a statement that needs it, or dropped while one still does, is a
    * defect of the task that touched the list.
    */
-  it('names exactly the twenty literals of the statements of §11', () => {
+  it('names exactly the twenty-two literals of the statements of §11', () => {
     // Arrange / Act / Assert
     expect([...ALLOWED_LITERALS].sort()).toEqual([...SECTION_11_LITERALS].sort())
-    expect(SECTION_11_LITERALS).toHaveLength(20)
+    expect(SECTION_11_LITERALS).toHaveLength(22)
   })
 
   /** Each way a statement may begin and not be a read fails on the start rule. */

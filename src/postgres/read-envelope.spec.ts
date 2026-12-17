@@ -11,6 +11,7 @@
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
 import { PoolDouble } from '../../test/doubles/pg.double'
+import { createCancelFixture } from '../../test/support/fake-cancel-connection'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope, sqlStateOf } from './read-envelope'
 import {
   READ_ENVELOPE_BEGIN,
@@ -449,6 +450,90 @@ describe('runInReadEnvelope', () => {
       expect(double.board.statements).toEqual([])
       await jest.advanceTimersByTimeAsync(5000)
       expect(double.board.releases).toEqual([{ isDestroyed: false }])
+    })
+  })
+
+  describe('the cancel on the server', () => {
+    /**
+     * Opens a read whose connection carries the fake driver connection of the cancel fixture.
+     *
+     * @param signal - The caller's signal.
+     * @returns The pool double, the fixture and the settled read.
+     */
+    function cancellable(signal: AbortSignal): {
+      readonly double: PoolDouble
+      readonly fixture: ReturnType<typeof createCancelFixture>
+      readonly result: ReturnType<typeof settle>
+      readonly pending: PromiseWithResolvers<null>
+    } {
+      const { double, pool } = harness()
+      const fixture = createCancelFixture()
+      const client = double.createClient()
+      Object.assign(client, {
+        connection: Reflect.get(fixture.client, 'connection'),
+        processID: 4242,
+        secretKey: 99,
+        host: 'db.example.test',
+        port: 5432
+      })
+      double.queueConnect({ kind: 'client', client })
+      const pending = Promise.withResolvers<null>()
+      const result = settle(
+        runInReadEnvelope(pool, contextOf(TIMEOUT_MS, signal), () => pending.promise)
+      )
+      return { double, fixture, result, pending }
+    }
+
+    it('sends the cancel request when the caller aborts, before the connection is destroyed', async () => {
+      // Scenario: destroying the socket leaves the statement running on the server; the cancel
+      // request is what stops it.
+      const controller = new AbortController()
+      const { double, fixture, result, pending } = cancellable(controller.signal)
+      await jest.advanceTimersByTimeAsync(1)
+
+      controller.abort(new Error('caller left'))
+      await result
+      await jest.advanceTimersByTimeAsync(0)
+
+      expect(fixture.connections).toHaveLength(1)
+      expect(fixture.connections[0]?.calls.map((call) => call.method)).toStrictEqual([
+        'connect',
+        'cancel'
+      ])
+      expect(double.board.releases).toEqual([{ isDestroyed: true }])
+      pending.resolve(null)
+    })
+
+    it('sends the cancel request when the client deadline passes', async () => {
+      // Scenario: the deadline ends the wait; the statement is stopped on the server too.
+      const { fixture, result, pending } = cancellable(new AbortController().signal)
+
+      await jest.advanceTimersByTimeAsync(TIMEOUT_MS + ENVELOPE_DEADLINE_GRACE_MS)
+      await result
+
+      expect(fixture.connections).toHaveLength(1)
+      expect(fixture.connections[0]?.calls.map((call) => call.method)).toStrictEqual([
+        'connect',
+        'cancel'
+      ])
+      pending.resolve(null)
+    })
+
+    it('sends no cancel when the read failed on its own and was rolled back', async () => {
+      // Scenario: the server already ended the statement; nothing is left to cancel.
+      const { double, pool } = harness()
+      const fixture = createCancelFixture()
+      const client = double.createClient()
+      Object.assign(client, {
+        connection: Reflect.get(fixture.client, 'connection'),
+        processID: 1,
+        port: 1
+      })
+      double.queueConnect({ kind: 'client', client })
+
+      await settle(runInReadEnvelope(pool, contextOf(), () => Promise.reject(new Error('failed'))))
+
+      expect(fixture.connections).toHaveLength(0)
     })
   })
 

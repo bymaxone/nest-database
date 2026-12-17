@@ -8,13 +8,15 @@
  *
  * The server's own limits end a read with SQLSTATE `57014` (`statement_timeout`) or `55P03`
  * (`lock_timeout`), which become `database.read_timeout`. The client's deadline, set a grace
- * period after the server's, and the caller's abort destroy the connection: a connection whose
- * state is unknown never returns to the pool. `pg` is imported as a type only.
+ * period after the server's, and the caller's abort cancel the statement on the server, through the
+ * protocol's cancel request, and destroy the connection: a connection whose state is unknown never
+ * returns to the pool. `pg` is imported as a type only.
  */
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
 import { giveBackClient, holdClient } from './held-client'
 import { afterDelay, onAbort, waitFor } from './interrupters'
+import { cancelOnServer } from './server-cancel'
 import {
   READ_ENVELOPE_BEGIN,
   READ_ENVELOPE_COMMIT,
@@ -222,6 +224,8 @@ export async function runInReadEnvelope<T>(
     )
     const outcome = await waitFor(exchange(client, context.timeoutMs, read), deadline, abort)
     if (outcome.isInterrupted) {
+      // Destroying the socket does not stop a running statement: ask the server to.
+      cancelOnServer(client)
       giveBackClient(client, true)
       throw outcome.error
     }

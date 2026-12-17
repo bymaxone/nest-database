@@ -16,16 +16,21 @@
 export const READ_ENVELOPE_BEGIN = 'BEGIN TRANSACTION READ ONLY'
 
 /**
- * Sets the three limits of an admin read for the current transaction only (§11.1).
+ * Sets the three limits of an admin read, and pins the schema search, for the current
+ * transaction only (§11.1).
  *
  * `$1` is `statement_timeout`, `$2` is `lock_timeout` and `$3` is
- * `idle_in_transaction_session_timeout`, each as text in milliseconds. `set_config(…, …, true)`
- * applies "only … during the current transaction", so nothing is set at session level and the
- * envelope is correct behind a transaction-mode pooler.
+ * `idle_in_transaction_session_timeout`, each as text in milliseconds. The fourth column sets
+ * `search_path` to `pg_catalog`, so the operators, casts and functions of the reads that follow
+ * resolve from the catalog and never from a schema the role or the database put earlier on its
+ * path; the reads name every other schema they need. `set_config(…, …, true)` applies "only …
+ * during the current transaction", so nothing is set at session level and the envelope is correct
+ * behind a transaction-mode pooler.
  */
 export const READ_ENVELOPE_SET_LIMITS = `SELECT pg_catalog.set_config('statement_timeout', $1, true),
        pg_catalog.set_config('lock_timeout', $2, true),
-       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true)`
+       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true),
+       pg_catalog.set_config('search_path', 'pg_catalog', true)`
 
 /** Ends the transaction of a successful admin read (§11.1). */
 export const READ_ENVELOPE_COMMIT = 'COMMIT'

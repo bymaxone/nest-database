@@ -5,6 +5,28 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
+## [1.0.3] - 2026-12-17
+
+Hardening of the admin reads. One new option and a stricter session: **Apply to a consumer** below.
+
+### Added
+
+- `PostgresAdminOptions.shouldRefuseWritableRole`: when `true`, the boot reads the admin role's access and is refused with `database.invalid_options` if the role is a superuser or can write. The pools are closed before the error is thrown. A role whose access cannot be read is not refused.
+
+### Changed
+
+- Every admin session starts with `default_transaction_read_only = on` (the `options` startup parameter), in addition to the read-only transaction of each read.
+- A read aborted by the caller's `signal`, or past its deadline, sends the server a cancel request, so the statement stops on the server and not only on the client. Destroying the socket alone left it running.
+- The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means. The audit of the statements now requires every dotted call to be `pg_catalog.`-qualified.
+- The statement text of a utility statement that names a role (`SET ROLE`, `SET SESSION AUTHORIZATION`, `ALTER ROLE … SET`, `GRANT … TO`, `CREATE`/`ALTER`/`DROP` of a role, user or group) is withheld with `textWithheldReason: 'sensitive_pattern'`.
+
+### Apply to a consumer
+
+- An admin connection URL that carries its own `options` parameter replaces the library's `options`, so that connection does not get the session default; the read transaction still applies.
+- A pooler that refuses the `options` startup parameter refuses the admin connection; PgBouncer 1.26.1 in transaction mode accepts it (end-to-end suite). List `options` in `ignore_startup_parameters` otherwise.
+- A consumer that read the statement text of a role-naming utility statement from `listSlowOperations` now receives `null` text with `sensitive_pattern`.
+- A client-side driver error without a SQLSTATE (a failed SASL/SCRAM exchange) is not classified as an outage and surfaces raw.
+
 ## [1.0.2] - 2026-12-17
 
 Hardening of the PostgreSQL adapter and of the boot path. Two additions to a closed set and a stricter validation: **Apply to a consumer** below.

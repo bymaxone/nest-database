@@ -1,0 +1,144 @@
+/**
+ * Unit tests for the protocol-level cancel.
+ *
+ * Layer: unit.
+ * Goal: the cancel request goes out on a connection of the driver's own class, to the client's
+ * address, with the client's process id and secret key; it never throws; a client that carries no
+ * driver connection is left alone; and nothing it opened outlives {@link CANCEL_SETTLE_MS}.
+ * Mocks: a fake connection class stands in for the driver's; time is Jest's fake clock.
+ */
+import { createCancelFixture } from '../../test/support/fake-cancel-connection'
+import { CANCEL_SETTLE_MS, cancelOnServer } from './server-cancel'
+
+import type { PoolClient } from 'pg'
+
+describe('cancelOnServer', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] })
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('connects to the client address and cancels with its process id and secret key', async () => {
+    // Scenario: a TCP client; the request names the backend to stop.
+    const { client, connections } = createCancelFixture()
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections).toHaveLength(1)
+    expect(connections[0]?.calls).toStrictEqual([
+      { method: 'connect', args: [5432, 'db.example.test'] },
+      { method: 'cancel', args: [4242, 99] }
+    ])
+  })
+
+  it('connects to the socket file when the host is a directory', async () => {
+    // Scenario: a unix-socket client; the path is host + /.s.PGSQL.port, as the driver builds it.
+    const { client, connections } = createCancelFixture({}, { host: '/var/run/postgresql' })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections[0]?.calls[0]).toStrictEqual({
+      method: 'connect',
+      args: ['/var/run/postgresql/.s.PGSQL.5432']
+    })
+  })
+
+  it('passes a host that is not a string on, as the driver does', async () => {
+    // Scenario: no host in the client's options; the driver's own cancel passes it on unchanged.
+    const { client, connections } = createCancelFixture({}, { host: undefined })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections[0]?.calls[0]).toStrictEqual({ method: 'connect', args: [5432, undefined] })
+  })
+
+  it('leaves nothing pending once the server closed the connection', async () => {
+    // Scenario: the server closes the cancel connection at once; its timer is cleared.
+    const { client, connections } = createCancelFixture()
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(jest.getTimerCount()).toBe(0)
+    expect(connections[0]?.stream.isDestroyed).toBe(false)
+  })
+
+  it('destroys the connection when the server does not close it in time', async () => {
+    // Scenario: a server that never answers; the settle timer fires at exactly CANCEL_SETTLE_MS.
+    const { client, connections } = createCancelFixture({ isClosedByServer: false })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS - 1)
+    expect(connections[0]?.stream.isDestroyed).toBe(false)
+    await jest.advanceTimersByTimeAsync(1)
+
+    expect(connections[0]?.stream.isDestroyed).toBe(true)
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('absorbs an error event of the cancel connection', async () => {
+    // Scenario: the cancel connection fails; an unhandled error event would crash the process.
+    const { client, connections } = createCancelFixture({ isClosedByServer: false })
+
+    cancelOnServer(client)
+    expect(() => connections[0]?.emit('error', new Error('refused'))).not.toThrow()
+    await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+  })
+
+  it('never throws when the driver throws while connecting', () => {
+    // Scenario: the driver cannot connect; the caller is about to destroy the connection anyway.
+    const { client } = createCancelFixture({ connectError: new Error('no route') })
+
+    expect(() => {
+      cancelOnServer(client)
+    }).not.toThrow()
+  })
+
+  it('leaves a stream-less connection to its timer', async () => {
+    // Scenario: a connection with no stream member is not touched when the timer fires.
+    const { client, connections } = createCancelFixture({ isClosedByServer: false })
+
+    cancelOnServer(client)
+    Reflect.set(connections[0] as object, 'stream', undefined)
+
+    await expect(jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['a client with no connection', { connection: undefined }],
+    ['a connection that is not an object', { connection: 'x' }],
+    ['a process id that is not a number', { processID: '1' }],
+    ['a port that is not a number', { port: '5432' }]
+  ])('does nothing for %s', async (_label, members) => {
+    // Scenario: the client is a double or another driver's; no connection is built.
+    const { client, connections } = createCancelFixture({}, members)
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections).toHaveLength(0)
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('tolerates a connection whose class lacks the driver methods', () => {
+    // Scenario: a connection class with no `connect` or `cancel`; the calls are skipped.
+    const Bare = Object
+    const client = {
+      connection: new Bare(),
+      processID: 1,
+      secretKey: 2,
+      host: 'h',
+      port: 3
+    } as unknown as PoolClient
+
+    expect(() => {
+      cancelOnServer(client)
+    }).not.toThrow()
+  })
+})

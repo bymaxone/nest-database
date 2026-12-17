@@ -335,6 +335,34 @@ describe('validatePostgresOptions', () => {
       expectRefusal(options, 'admin.maxConnections', RULE.maxConnections)
     })
 
+    /** `admin.shouldRefuseWritableRole` is a boolean when given. */
+    it.each(['yes', 1, null, {}])('refuses admin.shouldRefuseWritableRole of %p', (value) => {
+      // Arrange
+      const options = { host: 'db.example', admin: { shouldRefuseWritableRole: value } }
+
+      // Act / Assert
+      expectRefusal(options, 'admin.shouldRefuseWritableRole', 'must be true or false')
+    })
+
+    /** Both booleans are accepted, and the resolved flag follows only `true`. */
+    it.each([
+      [true, true],
+      [false, false],
+      [undefined, false]
+    ])('resolves admin.shouldRefuseWritableRole %p to %p', (isValue, isExpected) => {
+      // Arrange
+      const options = {
+        host: 'db.example',
+        admin: isValue === undefined ? {} : { shouldRefuseWritableRole: isValue }
+      }
+
+      // Act
+      const resolved = resolvePostgresOptions(options)
+
+      // Assert
+      expect(resolved.shouldRefuseWritableAdminRole).toBe(isExpected)
+    })
+
     /** Both ends of the admin pool size are accepted. */
     it.each([1, 5])('accepts admin.maxConnections of %p', (value) => {
       // Arrange
@@ -779,7 +807,8 @@ describe('resolvePostgresOptions', () => {
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 30_000,
         keepAlive: true,
-        keepAliveInitialDelayMillis: 10_000
+        keepAliveInitialDelayMillis: 10_000,
+        options: '-c default_transaction_read_only=on'
       })
       expect(adminMaxConnections).toBe(2)
     })

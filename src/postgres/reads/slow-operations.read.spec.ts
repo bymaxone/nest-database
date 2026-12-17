@@ -558,6 +558,24 @@ describe('readSlowOperations: the text rules', () => {
   })
 
   it.each([
+    ['SET ROLE', 'SET ROLE app'],
+    ['SET SESSION AUTHORIZATION', 'SET SESSION AUTHORIZATION app'],
+    ['ALTER ROLE ... SET', 'ALTER ROLE app SET search_path = $1'],
+    ['GRANT ... TO', 'GRANT SELECT ON t TO app']
+  ])('withholds %s as sensitive_pattern, with no constant in it', async (_label, text) => {
+    // Scenario: rule 4. A text free of constants that still names a role is withheld.
+    const item = await itemOf({ text })
+
+    expect(item).toMatchObject({
+      text: null,
+      isTextTruncated: false,
+      textWithheldReason: 'sensitive_pattern',
+      id: '42',
+      calls: 10
+    })
+  })
+
+  it.each([
     ['a string constant', "SELECT * FROM users WHERE email = 'ada@example.com'"],
     ['a number', 'SELECT * FROM orders WHERE total > 100'],
     ['a type modifier', 'SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1'],

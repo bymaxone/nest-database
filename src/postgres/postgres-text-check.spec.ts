@@ -7,7 +7,7 @@
  * decided by rule 3 has its stated verdict; the check runs in linear time.
  * Mocks: none.
  */
-import { hasPostgresConstant } from './postgres-text-check'
+import { hasPostgresConstant, namesPostgresRole } from './postgres-text-check'
 
 /** The list marker of §11.5, spelled out once for the rows that vary it. */
 const MARKER = '/*, ... */'
@@ -387,5 +387,61 @@ describe('hasPostgresConstant, the source', () => {
     expect(hasPostgresConstant("a = 'x'", false)).toBe(true)
     expect(hasPostgresConstant('a = $1', false)).toBe(false)
     expect(hasPostgresConstant("a = 'x'", false)).toBe(true)
+  })
+})
+
+describe('namesPostgresRole', () => {
+  /** Each statement that puts a role name in its text, in a spelling the server may keep. */
+  it.each([
+    'SET ROLE app',
+    'set  role\napp',
+    'SET LOCAL ROLE app',
+    'SET SESSION ROLE app',
+    'RESET ROLE',
+    'SET SESSION AUTHORIZATION app',
+    'SET LOCAL SESSION AUTHORIZATION app',
+    'SET AUTHORIZATION app',
+    'ALTER ROLE app SET search_path = x',
+    'ALTER USER app',
+    'ALTER GROUP app',
+    'CREATE ROLE app',
+    'CREATE USER app',
+    'DROP ROLE app',
+    'GRANT SELECT ON t TO app',
+    'grant app to other',
+    'REVOKE SELECT ON t FROM app',
+    'REASSIGN OWNED BY a TO b',
+    'DROP OWNED BY a',
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA s GRANT SELECT ON TABLES TO app'
+  ])('names a role in %j', (text) => {
+    // Arrange / Act / Assert
+    expect(namesPostgresRole(text)).toBe(true)
+  })
+
+  /** Each text that names no role: reads, other utility statements, a word that merely begins alike. */
+  it.each([
+    '',
+    '   ',
+    'SELECT role FROM t WHERE x = $1',
+    'SET search_path = x',
+    'SET statement_timeout = $1',
+    'SET LOCAL statement_timeout = $1',
+    'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+    'RESET search_path',
+    'SET',
+    'ALTER TABLE t ADD COLUMN c int',
+    'ALTER',
+    'CREATE TABLE t (a int)',
+    'CREATE INDEX i ON t (a)',
+    'DROP TABLE t',
+    'DROP',
+    'REASSIGN',
+    'GRANTED',
+    'ROLE',
+    '"SET" ROLE app',
+    '$1 ROLE app'
+  ])('names no role in %j', (text) => {
+    // Arrange / Act / Assert
+    expect(namesPostgresRole(text)).toBe(false)
   })
 })

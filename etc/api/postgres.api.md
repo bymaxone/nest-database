@@ -63,6 +63,7 @@ export interface PostgresAdminOptions {
     connectionString?: string;
     maxConnections?: number;
     password?: PostgresPassword;
+    shouldRefuseWritableRole?: boolean;
     user?: string;
 }
 

@@ -227,3 +227,81 @@ export function hasPostgresConstant(text: string, isCut: boolean): boolean {
   }
   return false
 }
+
+/** The words a text may begin with before the word that says which role it names. */
+const SESSION_SCOPE_WORDS = Object.freeze(['session', 'local'])
+
+/** The statements that name a role whatever follows their first word. */
+const ROLE_STATEMENT_WORDS = Object.freeze(['grant', 'revoke'])
+
+/** The objects whose `ALTER`, `CREATE` and `DROP` name a role. */
+const ROLE_OBJECT_WORDS = Object.freeze(['role', 'user', 'group'])
+
+/** The statements made of two fixed words that name a role. */
+const ROLE_STATEMENT_PAIRS = Object.freeze(['reassign owned', 'drop owned', 'alter default'])
+
+/**
+ * Reads the first words of a text, lower-cased, white space aside.
+ *
+ * The scan stops at the first construct that is not a plain word, so a quoted identifier, a
+ * parameter symbol or any punctuation ends the list.
+ *
+ * @param text - The text.
+ * @param count - The most words to read.
+ * @returns The words read, at most `count`.
+ */
+function leadingWords(text: string, count: number): string[] {
+  const words: string[] = []
+  let at = 0
+  while (words.length < count) {
+    while (isWhiteSpace(text.charCodeAt(at))) {
+      at += 1
+    }
+    if (!isLetter(text.charCodeAt(at))) {
+      break
+    }
+    const end = skipIdentifier(text, at + 1)
+    words.push(text.slice(at, end).toLowerCase())
+    at = end
+  }
+  return words
+}
+
+/**
+ * Decides whether a text is a statement that names a role.
+ *
+ * `SET ROLE`, `SET SESSION AUTHORIZATION`, `ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ...
+ * SET` too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED` and `ALTER DEFAULT PRIVILEGES` each
+ * put a role name in the text, and a role name says who may do what. Such a text is withheld
+ * whether or not it holds a constant. The check reads the first words only, in time bounded by
+ * their number, and keeps no state.
+ *
+ * @param text - The operation text the adapter is about to return.
+ * @returns `true` when the text begins with one of those statements.
+ */
+export function namesPostgresRole(text: string): boolean {
+  const [first, ...rest] = leadingWords(text, 4)
+  if (first === undefined) {
+    return false
+  }
+  if (ROLE_STATEMENT_WORDS.includes(first)) {
+    return true
+  }
+  const [second] = rest
+  if (first === 'set' || first === 'reset') {
+    const [target, after] =
+      second !== undefined && SESSION_SCOPE_WORDS.includes(second) ? rest.slice(1) : rest
+    return (
+      target === 'role' ||
+      target === 'authorization' ||
+      (target === 'session' && after === 'authorization')
+    )
+  }
+  if (second === undefined) {
+    return false
+  }
+  if (first === 'alter' || first === 'create' || first === 'drop') {
+    return ROLE_OBJECT_WORDS.includes(second) || ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`)
+  }
+  return ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`)
+}
