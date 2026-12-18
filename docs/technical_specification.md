@@ -3635,19 +3635,20 @@ withholds decides `textWithheldReason`:
 | 3   | The text is not proved free of constants         | Adapter    | `possible_literal`   |
 | 4   | The text matches a sensitive pattern             | Service    | `sensitive_pattern`  |
 
-The PostgreSQL adapter also withholds, with `sensitive_pattern`, a text that begins a statement
-naming a role: `SET [SESSION|LOCAL] ROLE`, `RESET ROLE`, `SET [SESSION|LOCAL] SESSION AUTHORIZATION`
-and the setting `session_authorization`, `ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ... SET`
-too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, `CREATE|ALTER|DROP
-POLICY`, `CREATE|ALTER|DROP USER MAPPING`, `COMMENT ON` and `SECURITY LABEL ON` a role, user or group,
-and any `ALTER|CREATE|DROP` statement that holds the word `OWNER` or `AUTHORIZATION` (`ALTER ... OWNER
-TO`, `CREATE DATABASE ... OWNER`, `CREATE SCHEMA ... AUTHORIZATION`). It reads the first words of the
-text, in any letter case and with any white space between them, so it does not depend on the spelling
-the built-in substring patterns would need; for the last two groups it reads the words of the whole
-text once, in time linear in its length. A quoted identifier right after the leading words of a
-`SET`, `RESET`, `ALTER`, `CREATE`, `DROP`, `REASSIGN`, `COMMENT` or `SECURITY` statement withholds the
-text as well, because it may spell the keyword (`SET "role" TO x`); the check fails closed. It applies after rule 3, so a text that also holds a
-constant stays `possible_literal`.
+The PostgreSQL adapter returns the text of a query statement only. After rule 3 it withholds, with
+`sensitive_pattern`, every text whose first word is not `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
+`MERGE`, `WITH`, `VALUES` or `TABLE`, or `EXPLAIN` followed by an optional `ANALYZE` or `VERBOSE` and
+one of those. Every utility statement (`SET`, `RESET`, `ALTER`, `CREATE`, `DROP`, `GRANT`, `COMMENT`,
+`DO`, `CALL`, `COPY`, ...) and every text the check does not read (a quoted or `U&"..."` first word,
+a parenthesised start, a leading comment, a text cut before its first word ends) is withheld whatever
+it says: the grammar of the utility statements is too wide to list the ones that name a role, so the
+set that is returned is the one that is listed. The first words are read in any letter case and with
+any white space between them. A query statement that still names a role (the list of
+`SET`/`RESET` of `role`, `authorization` or `session_authorization`, `GRANT`, `REVOKE`, an `OWNER` or
+`AUTHORIZATION` clause, a policy, a user mapping, `COMMENT ON` or `SECURITY LABEL ON` a role) is
+withheld too, as a second gate that is extended and never shortened. The check reads the text once,
+in time linear in its length. It applies after rule 3, so a text that also holds a constant stays
+`possible_literal`.
 
 A row whose text is withheld keeps its identifier and every figure. Withholding removes a text, never
 a row.

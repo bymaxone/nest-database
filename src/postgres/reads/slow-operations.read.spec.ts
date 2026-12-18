@@ -561,7 +561,11 @@ describe('readSlowOperations: the text rules', () => {
     ['SET ROLE', 'SET ROLE app'],
     ['SET SESSION AUTHORIZATION', 'SET SESSION AUTHORIZATION app'],
     ['ALTER ROLE ... SET', 'ALTER ROLE app SET search_path = $1'],
-    ['GRANT ... TO', 'GRANT SELECT ON t TO app']
+    ['GRANT ... TO', 'GRANT SELECT ON t TO app'],
+    ['a role named by a unicode escape', 'SET U&"\\0072ole" TO app_admin'],
+    ['a schema that grants', 'CREATE SCHEMA s GRANT SELECT ON t TO bob'],
+    ['a role setting of a database', 'ALTER DATABASE d SET role TO r'],
+    ['a utility statement that names no role', 'VACUUM t']
   ])('withholds %s as sensitive_pattern, with no constant in it', async (_label, text) => {
     // Scenario: rule 4. A text free of constants that still names a role is withheld.
     const item = await itemOf({ text })
@@ -641,37 +645,41 @@ describe('readSlowOperations: the text rules', () => {
   it('does not split a surrogate pair at the cap', async () => {
     // Scenario: the server counts characters and the cap counts units; a cut that would end
     // inside a pair drops the pair.
-    const item = await itemOf({ text: 'ab\u{1d400}c' }, { textMaxLength: 3 })
+    const item = await itemOf({ text: 'select ab\u{1d400}c' }, { textMaxLength: 10 })
 
-    expect(item).toMatchObject({ text: 'ab', isTextTruncated: true })
+    expect(item).toMatchObject({ text: 'select ab', isTextTruncated: true })
   })
 
   it('keeps a pair that ends exactly at the cap', async () => {
     // Scenario: a pair wholly inside the cap stays.
-    const item = await itemOf({ text: 'a\u{1d400}c' }, { textMaxLength: 3 })
+    const item = await itemOf({ text: 'select a\u{1d400}c' }, { textMaxLength: 10 })
 
-    expect(item).toMatchObject({ text: 'a\u{1d400}', isTextTruncated: true })
+    expect(item).toMatchObject({ text: 'select a\u{1d400}', isTextTruncated: true })
   })
 
   it.each([
-    ['the last unit below the surrogates', 'a\uD7FFb', 'a\uD7FF'],
-    ['the first unit of the high surrogates', 'a\uD800b', 'a'],
-    ['the last unit of the high surrogates', 'a\u{10FFFF}b', 'a'],
-    ['the first unit above the high surrogates', 'a\uDC00b', 'a\uDC00']
+    ['the last unit below the surrogates', 'select a\uD7FFb', 'select a\uD7FF'],
+    ['the first unit of the high surrogates', 'select a\uD800b', 'select a'],
+    ['the last unit of the high surrogates', 'select a\u{10FFFF}b', 'select a'],
+    ['the first unit above the high surrogates', 'select a\uDC00b', 'select a\uDC00']
   ])('decides a cut after %s by its unit alone', async (_label, text, expected) => {
     // Scenario: only a high surrogate at the end of the cut is half a pair; the units on each side
     // of that range are kept.
-    const item = await itemOf({ text }, { textMaxLength: 2 })
+    const item = await itemOf({ text }, { textMaxLength: 9 })
 
     expect(item).toMatchObject({ text: expected, isTextTruncated: true })
   })
 
-  it('returns an empty truncated text for a cap of 0', async () => {
-    // Scenario: with textMaxLength 0 the server returns one character; the returned text is empty
-    // and truncated.
+  it('withholds a text cut before it names a statement, as sensitive_pattern', async () => {
+    // Scenario: with textMaxLength 0 the server returns one character; the cut text is empty, so
+    // it is not a query statement and is not returned.
     const item = await itemOf({ text: 'S' }, { textMaxLength: 0 })
 
-    expect(item).toMatchObject({ text: '', isTextTruncated: true, textWithheldReason: null })
+    expect(item).toMatchObject({
+      text: null,
+      isTextTruncated: false,
+      textWithheldReason: 'sensitive_pattern'
+    })
   })
 
   it('keeps text null, truncated false and a reason set together for every withheld text', async () => {

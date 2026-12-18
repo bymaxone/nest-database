@@ -260,6 +260,21 @@ const QUOTE_SENSITIVE_WORDS = Object.freeze([
 /** The words a session setting may be spelled with to change the role in force. */
 const ROLE_SETTING_WORDS = Object.freeze(['role', 'authorization', 'session_authorization'])
 
+/** The statements whose text is returned: the ones that read or change rows and nothing else. */
+const QUERY_WORDS = Object.freeze([
+  'select',
+  'insert',
+  'update',
+  'delete',
+  'merge',
+  'with',
+  'values',
+  'table'
+])
+
+/** The words that may sit between `EXPLAIN` and the query it explains. */
+const EXPLAIN_OPTION_WORDS = Object.freeze(['analyze', 'verbose'])
+
 /** What a scan of the leading words found. */
 interface LeadingScan {
   /** The words, lower-cased. */
@@ -329,6 +344,37 @@ function hasAnyWord(text: string, wanted: readonly string[]): boolean {
     }
     at = end
   }
+}
+
+/**
+ * Tells whether a word begins a statement that reads or changes rows.
+ *
+ * @param word - A lower-case word, or `undefined` when the text ran out.
+ * @returns `true` for a word of the closed set of query statements.
+ */
+function isQueryWord(word: string | undefined): boolean {
+  return QUERY_WORDS.some((queryWord) => queryWord === word)
+}
+
+/**
+ * Decides whether a text is a query statement, the only kind whose text may be returned.
+ *
+ * The first word must be one of a closed set (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`,
+ * `WITH`, `VALUES`, `TABLE`), or `EXPLAIN` with an optional `ANALYZE` or `VERBOSE` and then one of
+ * those. Everything else is a utility statement or a spelling the check does not read: a quoted
+ * or `U&"..."` word, a parenthesised start, a leading comment, `SET`, `ALTER`, `CREATE`, `GRANT`,
+ * `DO`, `CALL`, `COPY`. The grammar of those statements is too wide to list the ones that name a
+ * role, so the set that is returned is the one that is listed.
+ *
+ * @param text - The operation text the adapter is about to return.
+ * @returns `true` when the text begins a query statement.
+ */
+export function isQueryStatement(text: string): boolean {
+  const [first, second, third] = leadingWords(text, 3)
+  if (first === 'explain') {
+    return isQueryWord(EXPLAIN_OPTION_WORDS.some((word) => word === second) ? third : second)
+  }
+  return isQueryWord(first)
 }
 
 /**

@@ -96,7 +96,7 @@ on top.
 - **No free-form query** — No method accepts SQL, a filter, an identifier or a connection string
 - **Read-only three times over** — A build gate on every statement, a read-only transaction on the server, and a proof under a role that cannot write
 - **Secrets never returned** — The connection string, hosts and credentials appear in no result, error, event field or metric
-- **Statement text proved free of constants** — Returned only when a deterministic check finds no literal in it, capped, and withheld when it matches a sensitive pattern; the pattern list is extensible and cannot be turned off
+- **Statement text proved free of constants** — Returned only for query statements, and only when a deterministic check finds no literal in it, capped, and withheld when it matches a sensitive pattern; utility statements are withheld; the pattern list is extensible and cannot be turned off
 - **Masked client addresses** — `203.0.113.x`, masked before grouping, with a flag when a count is a floor
 
 ### 🧩 Developer Experience

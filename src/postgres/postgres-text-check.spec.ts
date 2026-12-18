@@ -7,7 +7,12 @@
  * decided by rule 3 has its stated verdict; the check runs in linear time.
  * Mocks: none.
  */
-import { hasPostgresConstant, namesPostgresRole, leadingWords } from './postgres-text-check'
+import {
+  hasPostgresConstant,
+  isQueryStatement,
+  namesPostgresRole,
+  leadingWords
+} from './postgres-text-check'
 
 /** The list marker of §11.5, spelled out once for the rows that vary it. */
 const MARKER = '/*, ... */'
@@ -521,5 +526,62 @@ describe('leadingWords', () => {
   ])('stops at the first token that is not a plain word in %j', (text, expected) => {
     // Arrange / Act / Assert
     expect(leadingWords(text, 4)).toStrictEqual(expected)
+  })
+})
+
+describe('isQueryStatement', () => {
+  it.each([
+    'SELECT 1',
+    'select a from t where b = $1',
+    'Select\n a',
+    'INSERT INTO t VALUES ($1)',
+    'update t set a = $1',
+    'DELETE FROM t',
+    'MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE',
+    'WITH x AS (SELECT 1) SELECT * FROM x',
+    'with x as (select 1) insert into t select * from x',
+    'VALUES ($1)',
+    'TABLE t',
+    'EXPLAIN SELECT 1',
+    'explain  select 1',
+    'EXPLAIN ANALYZE SELECT 1',
+    'EXPLAIN VERBOSE UPDATE t SET a = $1',
+    'Explain Analyze With x As (Select 1) Select * From x'
+  ])('is a query statement: %j', (text) => {
+    expect(isQueryStatement(text)).toBe(true)
+  })
+
+  it.each([
+    '',
+    '   ',
+    'SET ROLE app',
+    'SET U&"\\0072ole" TO app_admin',
+    'RESET U&"role"',
+    'SET LOCAL U&"session_authorization" TO app',
+    'u&"select" 1',
+    '"select" 1',
+    '$1',
+    '(SELECT 1)',
+    '/* x */ SELECT 1',
+    'CREATE SCHEMA s GRANT SELECT ON t TO bob',
+    'ALTER DATABASE d SET role TO r',
+    'ALTER TABLE t ADD COLUMN c int',
+    'GRANT SELECT ON t TO app',
+    'DO $$ BEGIN END $$',
+    'CALL p()',
+    'COPY t TO STDOUT',
+    'VACUUM t',
+    'EXPLAIN',
+    'EXPLAIN ANALYZE',
+    'EXPLAIN ANALYZE VERBOSE SELECT 1',
+    'EXPLAIN (ANALYZE) SELECT 1',
+    'EXPLAIN SET ROLE app',
+    'EXPLAIN ANALYZE SET ROLE app',
+    'EXPLAIN ANALYZE CREATE TABLE t AS SELECT 1',
+    'SELECTED',
+    'SELECT'.slice(1),
+    'withs x'
+  ])('is not a query statement: %j', (text) => {
+    expect(isQueryStatement(text)).toBe(false)
   })
 })

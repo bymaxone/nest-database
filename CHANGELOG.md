@@ -23,7 +23,7 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 - Every admin session starts with `default_transaction_read_only = on` (the `options` startup parameter), in addition to the read-only transaction of each read.
 - A read aborted by the caller's `signal`, or past its deadline, sends the server a cancel request, so the statement stops on the server and not only on the client. The request goes over a connection with the session's TLS settings. Destroying the socket alone left the statement running.
 - The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means.
-- The statement text of a utility statement that names a role is withheld with `textWithheldReason: 'sensitive_pattern'`: `SET`/`RESET` of `role`, `authorization` or `session_authorization`, `ALTER|CREATE|DROP` of a role, user or group, `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, any `ALTER|CREATE|DROP` statement that holds the word `OWNER` or `AUTHORIZATION`, policies, user mappings, and `COMMENT` or `SECURITY LABEL` on a role. A quoted identifier right after the first words of such a statement withholds too, because it may spell the keyword.
+- The adapter returns statement text for query statements only (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `WITH`, `VALUES`, `TABLE`, and `EXPLAIN` of one of them). Every utility statement, and every text whose first word it does not read (a quoted or `U&"..."` word, a parenthesised start, a leading comment), is withheld with `textWithheldReason: 'sensitive_pattern'`, whether or not it names a role. A role-naming query statement is withheld too.
 
 ### Fixed
 
@@ -37,7 +37,7 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 - Code that read `isTlsEnabled` as `true` or `false` while the URL carried a TLS parameter now reads `null`.
 - An admin connection URL that carries its own `options` parameter replaces the library's `options`, so that connection does not get the session default; the read transaction still applies.
 - A pooler that refuses the `options` startup parameter refuses the admin connection; PgBouncer 1.26.1 in transaction mode accepts it (end-to-end suite). List `options` in `ignore_startup_parameters` otherwise.
-- A consumer that read the statement text of a role-naming utility statement from `listSlowOperations` now receives `null` text with `sensitive_pattern`.
+- A consumer that read the statement text of a utility statement (`SET`, `ALTER`, `CREATE`, `GRANT`, `COMMENT`, `DO`, `CALL`, `COPY`, ...), or of a text whose first word is quoted, parenthesised or behind a comment, from `listSlowOperations` now receives `null` text with `sensitive_pattern`; the text of a `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `WITH`, `VALUES`, `TABLE` or `EXPLAIN` of one of them is returned as before. A `textMaxLength` too small to hold the first word withholds the text.
 - A client-side driver error without a SQLSTATE (a failed SASL/SCRAM exchange) is not classified as an outage and surfaces raw.
 
 ## [1.0.1] - 2026-12-17
