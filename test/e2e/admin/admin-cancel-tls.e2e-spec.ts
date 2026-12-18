@@ -37,22 +37,14 @@ describe('the cancel over TLS', () => {
 
   beforeAll(() => {
     // The key and the certificate come out on stdout, one after the other: nothing touches the disk.
+    // openssl cannot reopen /dev/stdout when it is a socket, which is what Node hands a child, so a
+    // pipe to `cat` gives it the pipe it can open on Linux and on macOS alike.
     pem = execFileSync(
-      'openssl',
+      'sh',
       [
-        'req',
-        '-x509',
-        '-newkey',
-        'rsa:2048',
-        '-nodes',
-        '-keyout',
-        '/dev/stdout',
-        '-out',
-        '/dev/stdout',
-        '-days',
-        '1',
-        '-subj',
-        '/CN=localhost'
+        '-c',
+        'openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/stdout -out /dev/stdout -days 1 ' +
+          '-subj /CN=localhost 2>/dev/null | cat'
       ],
       { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }
     )

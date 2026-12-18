@@ -145,11 +145,21 @@ async function runOpen(
     throw notReady(runtime.phase.state)
   }
   const pools = buildPools(pg.Pool, resolved, context.observer)
+  // The pools are tracked before anything is awaited, so a `close` that begins during the role
+  // check closes them, and the check cannot bring a closed adapter back.
+  runtime.phase = { state: 'open', pools }
   if (resolved.shouldRefuseWritableAdminRole) {
-    await refuseWritableAdminRole(pools)
+    try {
+      await refuseWritableAdminRole(pools)
+    } catch (error) {
+      runtime.phase = { state: 'closed' }
+      throw error
+    }
+    if (runtime.phase.state !== 'open') {
+      throw notReady(runtime.phase.state)
+    }
   }
   runtime.driverVersion = readDriverVersion()
-  runtime.phase = { state: 'open', pools }
 }
 
 /**

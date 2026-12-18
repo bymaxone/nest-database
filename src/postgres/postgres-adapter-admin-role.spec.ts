@@ -154,4 +154,46 @@ describe('admin.shouldRefuseWritableRole', () => {
       expect(mockPgState.pools[1]?.connectCalls).toBe(0)
     }
   )
+
+  it('stays closed when close begins while the role check is pending', async () => {
+    // Scenario: close() during the check must close the pools, and the check, once it passes,
+    // must not bring the adapter back.
+    scriptAdminPool({ rows: [READ_ONLY_ROW] })
+    const base = mockPgState.onBuild
+    mockPgState.onBuild = (pool): void => {
+      base?.(pool)
+      if (pool.options.application_name?.endsWith(':admin') === true) {
+        pool.queueConnect({ kind: 'client', delayMs: 30 })
+      }
+    }
+    const { observer } = createObserverSpy()
+    const adapter = postgresAdapter(STRICT)
+
+    const opening = adapter.open({ connectionName: 'main', observer }).then(
+      () => undefined,
+      (error: unknown) => error
+    )
+    while (mockPgState.pools.length < 2) {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    const closed = await adapter.close({ deadlineMs: 1000 })
+    const failure = await opening
+
+    expect(closed.isGraceful).toBe(true)
+    expect(mockPgState.pools.map((pool) => pool.ended)).toStrictEqual([true, true])
+    expect(failure).toBeInstanceOf(DatabaseException)
+    expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.NOT_READY)
+    expect(() => adapter.handle()).toThrow(DatabaseException)
+  })
+
+  it('is closed after the check refused the role', async () => {
+    // Scenario: a refused open leaves nothing usable behind.
+    scriptAdminPool({ rows: [{ ...READ_ONLY_ROW, is_superuser: true }] })
+    const { observer } = createObserverSpy()
+    const adapter = postgresAdapter(STRICT)
+
+    await adapter.open({ connectionName: 'main', observer }).catch(() => undefined)
+
+    expect(() => adapter.handle()).toThrow(DatabaseException)
+  })
 })
