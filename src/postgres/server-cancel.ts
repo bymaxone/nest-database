@@ -20,7 +20,7 @@ export const CANCEL_SETTLE_MS = 2000
 
 /** What the cancel needs from a client: the driver's connection class and where to reach the server. */
 interface CancelTarget {
-  readonly Connection: new (config: object) => unknown
+  readonly Connection: new (config: object) => object
   readonly processID: number
   readonly secretKey: unknown
   readonly host: unknown
@@ -43,24 +43,12 @@ interface Destroyable {
 }
 
 /**
- * Tells whether a value is an object that members can be read from.
- *
- * @param value - The value to test.
- * @returns `true` for a non-null object.
- */
-function isObject(value: unknown): value is object {
-  // Stryker disable next-line ConditionalExpression: a null read throws, the caller absorbs the throw, and no connection is built either way.
-  return typeof value === 'object' && value !== null
-}
-
-/**
  * Tells whether a value is a class the cancel may construct a connection from.
  *
  * @param value - The value to test.
  * @returns `true` for a function.
  */
 function isConnectionClass(value: unknown): value is CancelTarget['Connection'] {
-  // Stryker disable next-line ConditionalExpression: a constructor that is not a function makes `new` throw, and the caller absorbs the throw, so the guard changes the path and not the outcome.
   return typeof value === 'function'
 }
 
@@ -70,9 +58,8 @@ function isConnectionClass(value: unknown): value is CancelTarget['Connection'] 
  * @param value - The value to test.
  * @returns `true` when `on`, `connect`, `cancel` and `requestSsl` are functions.
  */
-function isCancelConnection(value: unknown): value is CancelConnection {
+function isCancelConnection(value: object): value is CancelConnection {
   return (
-    isObject(value) &&
     typeof Reflect.get(value, 'on') === 'function' &&
     typeof Reflect.get(value, 'connect') === 'function' &&
     typeof Reflect.get(value, 'cancel') === 'function' &&
@@ -87,7 +74,11 @@ function isCancelConnection(value: unknown): value is CancelConnection {
  * @returns `true` when `destroy` is a function.
  */
 function isDestroyable(value: unknown): value is Destroyable {
-  return isObject(value) && typeof Reflect.get(value, 'destroy') === 'function'
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'destroy') === 'function'
+  )
 }
 
 /**
@@ -100,8 +91,9 @@ function isDestroyable(value: unknown): value is Destroyable {
  * @returns The target, or `null` for a client with no driver connection (a double, another driver).
  */
 function targetOf(client: PoolClient): CancelTarget | null {
-  const connection: unknown = Reflect.get(client, 'connection')
-  const Connection: unknown = isObject(connection) ? Reflect.get(connection, 'constructor') : null
+  const connection: object = Reflect.get(client, 'connection')
+  // A client with no driver connection throws here; the caller absorbs it.
+  const Connection: unknown = Reflect.get(connection, 'constructor')
   const processID: unknown = Reflect.get(client, 'processID')
   const port: unknown = Reflect.get(client, 'port')
   if (!isConnectionClass(Connection) || typeof processID !== 'number' || typeof port !== 'number') {

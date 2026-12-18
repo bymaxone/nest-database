@@ -207,12 +207,16 @@ describe('cancelOnServer', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
-  it('leaves a stream that cannot be destroyed to its timer', async () => {
-    // Scenario: the stream has no destroy function; the timer must not throw.
+  it.each([
+    ['an object with no destroy function', {}],
+    ['null', null],
+    ['a string', 'stream']
+  ])('leaves a stream that is %s to its timer', async (_label, stream) => {
+    // Scenario: the stream cannot be destroyed; the timer must not throw.
     const { client, connections } = createCancelFixture({ isClosedByServer: false })
 
     cancelOnServer(client)
-    Reflect.set(connections[0] as object, 'stream', {})
+    Reflect.set(connections[0] as object, 'stream', stream)
 
     await expect(jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)).resolves.toBeUndefined()
   })

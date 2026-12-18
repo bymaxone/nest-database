@@ -7,7 +7,7 @@
  * decided by rule 3 has its stated verdict; the check runs in linear time.
  * Mocks: none.
  */
-import { hasPostgresConstant, namesPostgresRole } from './postgres-text-check'
+import { hasPostgresConstant, namesPostgresRole, leadingWords } from './postgres-text-check'
 
 /** The list marker of §11.5, spelled out once for the rows that vary it. */
 const MARKER = '/*, ... */'
@@ -445,5 +445,28 @@ describe('namesPostgresRole', () => {
   ])('names no role in %j', (text) => {
     // Arrange / Act / Assert
     expect(namesPostgresRole(text)).toBe(false)
+  })
+})
+
+describe('leadingWords', () => {
+  it.each([
+    ['a b c d e f', 4, ['a', 'b', 'c', 'd']],
+    ['SET  Role\napp', 3, ['set', 'role', 'app']],
+    ['one', 4, ['one']],
+    ['', 4, []]
+  ])('reads at most the requested count from %j', (text, count, expected) => {
+    // Arrange / Act / Assert
+    expect(leadingWords(text, count)).toStrictEqual(expected)
+  })
+
+  it.each([
+    ['set $1 role', ['set']],
+    ['set "role" app', ['set']],
+    ['set ; role', ['set']],
+    ['"set" role', []],
+    ['$1', []]
+  ])('stops at the first token that is not a plain word in %j', (text, expected) => {
+    // Arrange / Act / Assert
+    expect(leadingWords(text, 4)).toStrictEqual(expected)
   })
 })
