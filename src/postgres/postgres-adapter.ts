@@ -240,7 +240,10 @@ export function postgresAdapter(options: PostgresAdapterOptions): IDatabaseAdapt
   }
   const reader = createPostgresAdminReader(
     () => openPools(runtime).admin,
-    (error) => failureOf(runtime, error)
+    (error) => failureOf(runtime, error),
+    (reason) => {
+      openPools(runtime).reportCancelNotSent(reason)
+    }
   )
   return {
     engine: 'postgres',

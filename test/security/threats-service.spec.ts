@@ -1,11 +1,11 @@
 /**
- * The tests of the threat matrix, T11 to T19 (§13.2).
+ * The tests of the threat matrix, T11 to T20 (§13.2).
  *
  * Layer: security. Each `describe` is one threat, and its test fails when the mitigation named in
  * `threat-matrix.ts` is taken away; `pnpm check:threats` proves that by removing the mitigation in
  * a temporary copy of the repository. The first group is about what the adapter and the core let
  * out (T11, T12, T13), the second about what the admin service does with what an adapter returns
- * (T14 to T19).
+ * (T14 to T20).
  * Mocks: `pg` is replaced by the double of the driver's pool.
  */
 import 'reflect-metadata'
@@ -47,7 +47,11 @@ import {
   stopApp
 } from './threat-harness'
 
-import type { DatabaseConnectionOptions, IDatabaseAdapter } from '@bymax-one/nest-database'
+import type {
+  DatabaseAdapterContext,
+  DatabaseConnectionOptions,
+  IDatabaseAdapter
+} from '@bymax-one/nest-database'
 import type { DatasetStats, SlowOperation } from '@bymax-one/nest-database/shared'
 
 jest.mock('pg', () => createMockPgModule())
@@ -578,5 +582,58 @@ describe('T19 The monitoring role is over-privileged and nobody notices', () => 
     expect(monitoring.adminAccess).toStrictEqual({ isSuperuser: false, canWrite: false })
     expect(JSON.stringify(section)).toContain('"adminRole":{"isSuperuser":true')
     expect(DEFAULT_DATABASE_CONNECTION).toBe(config.connection)
+  })
+})
+
+describe('T20 A read runs past its deadline on the server and nobody notices', () => {
+  /** The event carries the closed-set reason and nothing the adapter handed over beside it. */
+  it('reports a cancel that was not sent with its reason only, in the hook and in the scrape', async () => {
+    // Arrange
+    let observer: DatabaseAdapterContext['observer'] | undefined
+    const events: { event: string; data: Record<string, unknown> }[] = []
+    const registry = new Registry()
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        BymaxDatabaseModule.forRoot({
+          connections: [
+            {
+              adapter: createFakeAdapter({
+                onOpen: (context): void => {
+                  observer = context.observer
+                }
+              })
+            }
+          ],
+          events: { onEvent: (event, data): number => events.push({ event, data: { ...data } }) }
+        })
+      ],
+      providers: [DatabasePoolMetrics]
+    }).compile()
+    await moduleRef.init()
+    moduleRef.get(DatabasePoolMetrics).registerMetrics(registry)
+    const leak = new Error('connect ECONNREFUSED 10.9.8.7:5432 as threat_app, password=hunter2')
+
+    // Act
+    observer?.event({
+      pool: 'admin',
+      event: 'cancel_not_sent',
+      reason: 'failed',
+      error: leak,
+      host: '10.9.8.7'
+    } as never)
+    const scrape = await registry.metrics()
+    await moduleRef.close()
+
+    // Assert
+    const reported = events.filter(({ event }) => event === 'cancel_not_sent')
+    expect(reported).toStrictEqual([
+      {
+        event: 'cancel_not_sent',
+        data: { connection: 'default', engine: 'fake', pool: 'admin', reason: 'failed' }
+      }
+    ])
+    expect(JSON.stringify(reported)).not.toMatch(/ECONNREFUSED|10\.9\.8\.7|threat_app|hunter2/)
+    expect(scrape).toMatch(/event="cancel_not_sent"[^\n]* 1\n/)
+    expect(scrape).not.toMatch(/ECONNREFUSED|10\.9\.8\.7|threat_app|hunter2|failed/)
   })
 })

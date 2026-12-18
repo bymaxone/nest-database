@@ -549,6 +549,7 @@ export {
   DATABASE_ACQUIRE_OUTCOMES,
   DATABASE_ADMIN_READ_NAMES,
   DATABASE_ADMIN_READ_OUTCOMES,
+  DATABASE_CANCEL_NOT_SENT_REASONS,
   DATABASE_ENGINES,
   DATABASE_EVENT_NAMES,
   DATABASE_OUTAGE_REASONS,
@@ -562,6 +563,7 @@ export type {
   DatabaseAdminReadName,
   DatabaseAdminReadObservation,
   DatabaseAdminReadOutcome,
+  DatabaseCancelNotSentReason,
   DatabaseConnectionName,
   DatabaseEngine,
   DatabaseEventName,
@@ -1052,9 +1054,14 @@ export type DatabaseAcquireOutcome = (typeof DATABASE_ACQUIRE_OUTCOMES)[number]
 export const DATABASE_POOL_EVENT_NAMES = [
   'connection_opened',
   'connection_closed',
-  'idle_error'
+  'idle_error',
+  'cancel_not_sent'
 ] as const
 export type DatabasePoolEventName = (typeof DATABASE_POOL_EVENT_NAMES)[number]
+
+/** Why a read cut short had no cancel request sent for it. */
+export const DATABASE_CANCEL_NOT_SENT_REASONS = ['unsupported', 'failed'] as const
+export type DatabaseCancelNotSentReason = (typeof DATABASE_CANCEL_NOT_SENT_REASONS)[number]
 
 /**
  * The reads `./admin` counts: the common reads, the source probe, the server version and any engine
@@ -1264,9 +1271,11 @@ export interface IDatabaseAdapterObserver {
   /** A pool lifecycle event. */
   event(observation: {
     pool: DatabasePoolName
-    event: 'connection_opened' | 'connection_closed' | 'idle_error'
+    event: 'connection_opened' | 'connection_closed' | 'idle_error' | 'cancel_not_sent'
     /** Present for `idle_error`. Reported to `events.onEvent`, never rethrown. */
     error?: unknown
+    /** Present for `cancel_not_sent`: why no cancel request was sent. The only detail it carries. */
+    reason?: DatabaseCancelNotSentReason
   }): void
 }
 
@@ -1276,6 +1285,12 @@ export interface DatabaseReadContext {
   timeoutMs: number
   /** Aborted when the caller stops waiting. The adapter must stop the read and free the connection. */
   signal: AbortSignal
+  /**
+   * Called when a read is cut short and no cancel request could be sent for it, so the statement
+   * keeps running on the server. An adapter sets it for the executor of its own reads; the core
+   * leaves it unset. It must not throw; an executor absorbs a throw.
+   */
+  onCancelNotSent?: (reason: DatabaseCancelNotSentReason) => void
 }
 
 export interface DatabaseAdapterDescription {
@@ -1934,6 +1949,13 @@ Pool figures come from the driver's counters:
 Pool events map as: `connect` → `connection_opened`, `remove` → `connection_closed`, `error` (an
 idle client failed) → `idle_error`.
 
+A read that the caller aborted, or that passed its deadline, makes the adapter send the server a
+cancel request before it destroys the connection. When none can be sent (`unsupported`: the client
+has no driver connection class to send it from; `failed`: sending threw), the adapter reports
+`cancel_not_sent` on the admin pool with that reason and nothing else, and the read still rejects
+with the original abort or deadline error. A sent cancel reports nothing. `cancel_not_sent` at any
+rate means admin reads run past their deadline on the server: treat it as a signal worth an alert.
+
 ### 7.6 Ping
 
 `SELECT 1` on a client checked out with `pool.connect`, raced against the context's deadline and
@@ -2201,7 +2223,7 @@ synchronous reads of numbers the core already holds.
 | `bymax_database_pool_waiting`                  | gauge     | `connection`, `engine`, `pool`            | count   | Callers queued for a connection. Absent when the driver cannot report it                                                                               |
 | `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | count   | The most connections the pool may open                                                                                                                 |
 | `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | seconds | Time from asking for a connection to the outcome. `outcome`: `acquired`, `timeout`, `error`                                                            |
-| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | count   | `event`: `connection_opened`, `connection_closed`, `idle_error`                                                                                        |
+| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | count   | `event`: `connection_opened`, `connection_closed`, `idle_error`, `cancel_not_sent`                                                                     |
 | `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | count   | Admin reads not answered from the cache. `read`: a member of `DATABASE_ADMIN_READ_NAMES`; `outcome`: a member of `DATABASE_ADMIN_READ_OUTCOMES` (§5.4) |
 | `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | count   | Admin reads answered from the cache, with no statement sent (§10.8)                                                                                    |
 
@@ -2246,6 +2268,7 @@ export const DATABASE_EVENT_NAMES = [
   'connection_opened',
   'connection_closed',
   'idle_error', // an idle connection failed; the pool replaced it
+  'cancel_not_sent', // a read was cut short and the server was not told to stop it
   'unavailable', // an error was translated to database.unavailable (by guard, toUnavailable or the interceptor)
   'closing', // shutdown began
   'closed', // every connection closed
@@ -2259,7 +2282,8 @@ export interface IDatabaseEvents {
    * @param event - The event name.
    * @param data - `connection` and `engine`, absent only from an `unavailable` the interceptor
    *   raised for an error several connections recognised (§8.2); `pool` for pool events; `reason` for
-   *   `unavailable`; `error` (the original value) for `idle_error` and `unavailable`;
+   *   `unavailable` and `cancel_not_sent` (`unsupported` or `failed`); `error` (the original value) for
+   *   `idle_error` and `unavailable`;
    *   `destroyedConnections` for `shutdown_timeout`.
    */
   onEvent?: (event: DatabaseEventName, data: Readonly<Record<string, unknown>>) => void
@@ -3599,6 +3623,7 @@ default English messages, none of which interpolates a value.
 | T17 | **A stale result hides an incident**                                                                  | A rejection is never cached; every result carries `readAt` and `isCached`; the lifetime is at most 60 seconds and 5 by default; `shouldBypassCache` reads now (§10.8)                                                                                                                                           |
 | T18 | **An application-supplied pattern becomes an injection or a denial of service**                       | A pattern is a literal substring compared in the process against text already returned; it is never sent to a server, never compiled as a regular expression, and is bounded in count and length (§13.4)                                                                                                        |
 | T19 | **The monitoring role is over-privileged and nobody notices**                                         | `describeConfig().adminAccess` and `postgres.server.adminRole` report it from the server's own catalogs (§11.7); the read grants and changes nothing                                                                                                                                                            |
+| T20 | **A read runs past its deadline on the server and nobody notices**                                    | A read cut short by the caller or by its deadline asks the server to cancel the statement; when no request can be sent, the adapter reports `cancel_not_sent` with a reason from a closed set (`unsupported`, `failed`) and nothing else, so the host sees reads that outlive their deadline (§7.5, §9.3)       |
 
 ### 13.3 The Dedicated Monitoring Role
 
@@ -5301,7 +5326,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] The secrets test of §18.3 passes
 - [ ] No method of any subpath accepts statement text, a filter, an identifier or a connection string
 - [ ] No metric label is drawn from an open set
-- [ ] Each threat of §13.2, T16 to T19 included, has a test that would fail if its mitigation were removed
+- [ ] Each threat of §13.2, T16 to T20 included, has a test that would fail if its mitigation were removed
 
 **Quality and documentation**
 

@@ -11,6 +11,7 @@ import type {
   AdminAccess,
   AdminReadOutcome,
   DatabaseAdapterDescription,
+  DatabaseCancelNotSentReason,
   DatabaseCapabilities,
   DatabaseEngine,
   DatabaseOutageReason,
@@ -55,9 +56,11 @@ export interface IDatabaseAdapterObserver {
     /** The pool the event happened on. */
     pool: DatabasePoolName
     /** What happened. */
-    event: 'connection_opened' | 'connection_closed' | 'idle_error'
+    event: 'connection_opened' | 'connection_closed' | 'idle_error' | 'cancel_not_sent'
     /** Present for `idle_error`. Reported to `events.onEvent`, never rethrown. */
     error?: unknown
+    /** Present for `cancel_not_sent`: why no cancel request was sent. The only detail it carries. */
+    reason?: DatabaseCancelNotSentReason
   }): void
 }
 
@@ -67,6 +70,12 @@ export interface DatabaseReadContext {
   timeoutMs: number
   /** Aborted when the caller stops waiting. The adapter must stop the read and free the connection. */
   signal: AbortSignal
+  /**
+   * Called when a read is cut short and no cancel request could be sent for it, so the statement
+   * keeps running on the server. An adapter sets it for the executor of its own reads; the core
+   * leaves it unset. It must not throw; an executor absorbs a throw.
+   */
+  onCancelNotSent?: (reason: DatabaseCancelNotSentReason) => void
 }
 
 /** How `close` ended. */

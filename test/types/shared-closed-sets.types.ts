@@ -25,10 +25,12 @@ import type {
   DATABASE_ACQUIRE_OUTCOMES,
   DATABASE_ADMIN_READ_NAMES,
   DATABASE_ADMIN_READ_OUTCOMES,
+  DATABASE_CANCEL_NOT_SENT_REASONS,
   DATABASE_POOL_EVENT_NAMES,
   DatabaseAcquireOutcome,
   DatabaseAdminReadName,
   DatabaseAdminReadOutcome,
+  DatabaseCancelNotSentReason,
   DatabasePoolEventName
 } from '../../src/shared/constants/tally'
 import type { DatabaseConnectionName, DatabasePoolName } from '../../src/shared/types/names'
@@ -63,6 +65,7 @@ export type TupleChecks = [
         'connection_opened',
         'connection_closed',
         'idle_error',
+        'cancel_not_sent',
         'unavailable',
         'closing',
         'closed',
@@ -72,10 +75,11 @@ export type TupleChecks = [
     >
   >,
   Expect<Equal<typeof DATABASE_ACQUIRE_OUTCOMES, readonly ['acquired', 'timeout', 'error']>>,
+  Expect<Equal<typeof DATABASE_CANCEL_NOT_SENT_REASONS, readonly ['unsupported', 'failed']>>,
   Expect<
     Equal<
       typeof DATABASE_POOL_EVENT_NAMES,
-      readonly ['connection_opened', 'connection_closed', 'idle_error']
+      readonly ['connection_opened', 'connection_closed', 'idle_error', 'cancel_not_sent']
     >
   >,
   Expect<
@@ -139,6 +143,7 @@ export type UnionChecks = [
       | 'connection_opened'
       | 'connection_closed'
       | 'idle_error'
+      | 'cancel_not_sent'
       | 'unavailable'
       | 'closing'
       | 'closed'
@@ -147,7 +152,13 @@ export type UnionChecks = [
     >
   >,
   Expect<Equal<DatabaseAcquireOutcome, 'acquired' | 'timeout' | 'error'>>,
-  Expect<Equal<DatabasePoolEventName, 'connection_opened' | 'connection_closed' | 'idle_error'>>,
+  Expect<Equal<DatabaseCancelNotSentReason, 'unsupported' | 'failed'>>,
+  Expect<
+    Equal<
+      DatabasePoolEventName,
+      'connection_opened' | 'connection_closed' | 'idle_error' | 'cancel_not_sent'
+    >
+  >,
   Expect<
     Equal<
       DatabaseAdminReadName,

@@ -8,6 +8,7 @@
  */
 import {
   DATABASE_ACQUIRE_OUTCOMES,
+  DATABASE_CANCEL_NOT_SENT_REASONS,
   DATABASE_ADMIN_READ_NAMES,
   DATABASE_ADMIN_READ_OUTCOMES,
   DATABASE_POOL_EVENT_NAMES
@@ -33,11 +34,11 @@ describe('tally closed sets', () => {
   })
 
   /**
-   * The pool events are the three a pool reports to its observer.
+   * The pool events are the four a pool reports to its observer.
    */
   it('DATABASE_POOL_EVENT_NAMES holds its members in order and is frozen', () => {
     // Arrange
-    const expected = ['connection_opened', 'connection_closed', 'idle_error']
+    const expected = ['connection_opened', 'connection_closed', 'idle_error', 'cancel_not_sent']
 
     // Act
     const actual = [...DATABASE_POOL_EVENT_NAMES]
@@ -47,6 +48,24 @@ describe('tally closed sets', () => {
     expect(Object.isFrozen(DATABASE_POOL_EVENT_NAMES)).toBe(true)
     expect(() => {
       ;(DATABASE_POOL_EVENT_NAMES as unknown as string[]).push('extra')
+    }).toThrow(TypeError)
+  })
+
+  /**
+   * The reasons a cancel was not sent are the two the adapter can name.
+   */
+  it('DATABASE_CANCEL_NOT_SENT_REASONS holds its members in order and is frozen', () => {
+    // Arrange
+    const expected = ['unsupported', 'failed']
+
+    // Act
+    const actual = [...DATABASE_CANCEL_NOT_SENT_REASONS]
+
+    // Assert
+    expect(actual).toEqual(expected)
+    expect(Object.isFrozen(DATABASE_CANCEL_NOT_SENT_REASONS)).toBe(true)
+    expect(() => {
+      ;(DATABASE_CANCEL_NOT_SENT_REASONS as unknown as string[]).push('extra')
     }).toThrow(TypeError)
   })
 

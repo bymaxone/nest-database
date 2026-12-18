@@ -26,6 +26,7 @@ import { POSTGRES_SECTIONS } from './sections/section-keys'
 
 import type {
   AdminReadOutcome,
+  DatabaseCancelNotSentReason,
   DatabaseReadContext,
   IDatabaseAdminReader
 } from '@bymax-one/nest-database'
@@ -69,12 +70,19 @@ function readSection(
  *   not open. It is called first by every member.
  * @param translateFailure - Maps the error a read rejected with to the one the caller gets. The
  *   adapter uses it to turn a read that settles after the close began into `database.not_ready`.
+ * @param reportCancelNotSent - Called when a read was cut short and the server was not told to stop
+ *   it. Every read's context carries it; the read envelope absorbs a throw.
  * @returns The reader; every member delegates to the read of its name with the admin pool.
  */
 export function createPostgresAdminReader(
   getAdminPool: () => Pool,
-  translateFailure: (error: unknown) => unknown
+  translateFailure: (error: unknown) => unknown,
+  reportCancelNotSent: (reason: DatabaseCancelNotSentReason) => void
 ): IDatabaseAdminReader {
+  const reporting = (context: DatabaseReadContext): DatabaseReadContext => ({
+    ...context,
+    onCancelNotSent: reportCancelNotSent
+  })
   const guarded = async <T>(read: () => Promise<T>): Promise<T> => {
     try {
       return await read()
@@ -83,16 +91,20 @@ export function createPostgresAdminReader(
     }
   }
   return {
-    readStoreSize: (context) => guarded(() => readStoreSize(getAdminPool(), context)),
-    readDatasets: (params, context) => guarded(() => readDatasets(getAdminPool(), params, context)),
-    readSessions: (params, context) => guarded(() => readSessions(getAdminPool(), params, context)),
-    readAdminAccess: (context) => guarded(() => readAdminAccess(getAdminPool(), context)),
+    readStoreSize: (context) => guarded(() => readStoreSize(getAdminPool(), reporting(context))),
+    readDatasets: (params, context) =>
+      guarded(() => readDatasets(getAdminPool(), params, reporting(context))),
+    readSessions: (params, context) =>
+      guarded(() => readSessions(getAdminPool(), params, reporting(context))),
+    readAdminAccess: (context) =>
+      guarded(() => readAdminAccess(getAdminPool(), reporting(context))),
     readSlowOperationSource: (context) =>
-      guarded(() => readSlowOperationSource(getAdminPool(), context)),
-    readServerVersion: (context) => guarded(() => readServerVersion(getAdminPool(), context)),
+      guarded(() => readSlowOperationSource(getAdminPool(), reporting(context))),
+    readServerVersion: (context) =>
+      guarded(() => readServerVersion(getAdminPool(), reporting(context))),
     readSlowOperations: (params, context) =>
-      guarded(() => readSlowOperations(getAdminPool(), params, context)),
+      guarded(() => readSlowOperations(getAdminPool(), params, reporting(context))),
     readSection: (sectionId, params, context) =>
-      guarded(() => readSection(getAdminPool(), sectionId, params.limit, context))
+      guarded(() => readSection(getAdminPool(), sectionId, params.limit, reporting(context)))
   }
 }

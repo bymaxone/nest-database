@@ -18,6 +18,7 @@ export {
   DATABASE_ACQUIRE_OUTCOMES,
   DATABASE_ADMIN_READ_NAMES,
   DATABASE_ADMIN_READ_OUTCOMES,
+  DATABASE_CANCEL_NOT_SENT_REASONS,
   DATABASE_POOL_EVENT_NAMES
 } from './constants/tally'
 
@@ -30,6 +31,7 @@ export type {
   DatabaseAcquireOutcome,
   DatabaseAdminReadName,
   DatabaseAdminReadOutcome,
+  DatabaseCancelNotSentReason,
   DatabasePoolEventName
 } from './constants/tally'
 

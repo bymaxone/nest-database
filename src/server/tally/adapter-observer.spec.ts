@@ -294,6 +294,72 @@ describe('createAdapterObserver event', () => {
   })
 
   /**
+   * A cancel that was not sent.
+   *
+   * It is counted and emitted with the closed-set reason and nothing else the adapter handed over.
+   */
+  it.each(['unsupported', 'failed'] as const)(
+    'counts cancel_not_sent with reason %s and emits only the reason',
+    (reason) => {
+      // Arrange
+      const { observer, tally, emitted } = rig()
+      const observation = {
+        pool: 'admin',
+        event: 'cancel_not_sent',
+        reason,
+        error: new Error('db.internal.example:5432'),
+        host: 'db.internal.example'
+      }
+
+      // Act
+      observer.event(observation as never)
+
+      // Assert
+      expect(emitted).toStrictEqual([
+        ['cancel_not_sent', { connection: 'main', engine: 'fake', pool: 'admin', reason }]
+      ])
+      expect(tally.snapshot().admin.events.cancel_not_sent).toBe(1)
+    }
+  )
+
+  /**
+   * A reason outside its closed set.
+   *
+   * The observation is dropped whole: nothing is counted and nothing is emitted.
+   */
+  it.each([['sent'], ['connect ECONNREFUSED 10.0.0.1:5432'], [undefined], [null], [7]])(
+    'drops cancel_not_sent with the reason %p',
+    (reason) => {
+      // Arrange
+      const { observer, tally, emitted } = rig()
+      const before = tally.snapshot()
+
+      // Act
+      observer.event({ pool: 'admin', event: 'cancel_not_sent', reason } as never)
+
+      // Assert
+      expect(emitted).toStrictEqual([])
+      expect(tally.snapshot()).toStrictEqual(before)
+    }
+  )
+
+  /**
+   * A reason on another event.
+   *
+   * Only `cancel_not_sent` carries one: any other event is emitted without the key.
+   */
+  it('does not forward a reason on an event that has none', () => {
+    // Arrange
+    const { observer, emitted } = rig()
+
+    // Act
+    observer.event({ pool: 'admin', event: 'connection_opened', reason: 'failed' } as never)
+
+    // Assert
+    expect('reason' in (emitted[0]?.[1] ?? {})).toBe(false)
+  })
+
+  /**
    * Refused values.
    *
    * A pool or an event outside its set is dropped: nothing is counted and nothing is emitted.

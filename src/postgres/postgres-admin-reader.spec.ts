@@ -25,7 +25,7 @@ import { readSlowOperationSource } from './reads/slow-operation-source.read'
 import { readSlowOperations } from './reads/slow-operations.read'
 import { readStoreSize } from './reads/store-size.read'
 
-import type { DatabaseReadContext } from '@bymax-one/nest-database'
+import type { DatabaseCancelNotSentReason, DatabaseReadContext } from '@bymax-one/nest-database'
 import type { Pool } from 'pg'
 
 jest.mock('./reads/admin-access.read')
@@ -58,6 +58,9 @@ const READS = [
   readStoreSize
 ]
 
+/** The context a read receives: the caller's, with the reporter of an unsent cancel added. */
+const REPORTING_CONTEXT = { ...CONTEXT, onCancelNotSent: expect.any(Function) as unknown }
+
 /** What a call of each member sends and which read must receive it. */
 const MEMBERS = [
   {
@@ -65,42 +68,42 @@ const MEMBERS = [
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readStoreSize(CONTEXT),
     read: readStoreSize,
-    args: [ADMIN_POOL, CONTEXT]
+    args: [ADMIN_POOL, REPORTING_CONTEXT]
   },
   {
     name: 'readDatasets',
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readDatasets({ limit: 5, sortBy: 'total_bytes' }, CONTEXT),
     read: readDatasets,
-    args: [ADMIN_POOL, { limit: 5, sortBy: 'total_bytes' }, CONTEXT]
+    args: [ADMIN_POOL, { limit: 5, sortBy: 'total_bytes' }, REPORTING_CONTEXT]
   },
   {
     name: 'readSessions',
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readSessions({ clientAddressLimit: 3 }, CONTEXT),
     read: readSessions,
-    args: [ADMIN_POOL, { clientAddressLimit: 3 }, CONTEXT]
+    args: [ADMIN_POOL, { clientAddressLimit: 3 }, REPORTING_CONTEXT]
   },
   {
     name: 'readAdminAccess',
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readAdminAccess(CONTEXT),
     read: readAdminAccess,
-    args: [ADMIN_POOL, CONTEXT]
+    args: [ADMIN_POOL, REPORTING_CONTEXT]
   },
   {
     name: 'readSlowOperationSource',
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readSlowOperationSource(CONTEXT),
     read: readSlowOperationSource,
-    args: [ADMIN_POOL, CONTEXT]
+    args: [ADMIN_POOL, REPORTING_CONTEXT]
   },
   {
     name: 'readServerVersion',
     call: (reader: ReturnType<typeof build>['reader']): Promise<unknown> =>
       reader.readServerVersion(CONTEXT),
     read: readServerVersion,
-    args: [ADMIN_POOL, CONTEXT]
+    args: [ADMIN_POOL, REPORTING_CONTEXT]
   },
   {
     name: 'readSlowOperations',
@@ -110,7 +113,11 @@ const MEMBERS = [
         CONTEXT
       ),
     read: readSlowOperations,
-    args: [ADMIN_POOL, { limit: 4, sortBy: 'calls', minCalls: 2, textMaxLength: 100 }, CONTEXT]
+    args: [
+      ADMIN_POOL,
+      { limit: 4, sortBy: 'calls', minCalls: 2, textMaxLength: 100 },
+      REPORTING_CONTEXT
+    ]
   }
 ]
 
@@ -123,13 +130,16 @@ function build(): {
   reader: ReturnType<typeof createPostgresAdminReader>
   getAdminPool: jest.Mock<Pool, []>
   translateFailure: jest.Mock<unknown, [unknown]>
+  reportCancelNotSent: jest.Mock<undefined, [DatabaseCancelNotSentReason]>
 } {
   const getAdminPool = jest.fn<Pool, []>(() => ADMIN_POOL)
   const translateFailure = jest.fn((error: unknown): unknown => error)
+  const reportCancelNotSent = jest.fn<undefined, [DatabaseCancelNotSentReason]>()
   return {
-    reader: createPostgresAdminReader(getAdminPool, translateFailure),
+    reader: createPostgresAdminReader(getAdminPool, translateFailure, reportCancelNotSent),
     getAdminPool,
-    translateFailure
+    translateFailure,
+    reportCancelNotSent
   }
 }
 
@@ -153,6 +163,23 @@ describe('createPostgresAdminReader', () => {
       expect(result).toBe(outcome)
       expect(read).toHaveBeenCalledTimes(1)
       expect(read).toHaveBeenCalledWith(...args)
+    })
+
+    /** The context a read receives carries the reporter of an unsent cancel. */
+    it('hands the read a context whose callback reaches the reporter', async () => {
+      // Scenario: the envelope calls the callback when no cancel could be sent.
+      jest.mocked(read as (...parameters: unknown[]) => Promise<unknown>).mockResolvedValue({})
+      const { reader, reportCancelNotSent } = build()
+      await call(reader)
+      const context = jest
+        .mocked(read as (...parameters: unknown[]) => unknown)
+        .mock.calls[0]?.at(-1) as DatabaseReadContext
+
+      context.onCancelNotSent?.('failed')
+
+      expect(reportCancelNotSent).toHaveBeenCalledWith('failed')
+      expect(context.timeoutMs).toBe(CONTEXT.timeoutMs)
+      expect(context.signal).toBe(CONTEXT.signal)
     })
 
     /** The read's rejection reaches the caller by identity. */
@@ -203,10 +230,10 @@ describe('createPostgresAdminReader', () => {
   describe('readSection', () => {
     /** Each of the four ids reaches its own reader with the admin pool. */
     it.each([
-      ['postgres.vacuum', readVacuumSection, [ADMIN_POOL, { limit: 20 }, CONTEXT]],
-      ['postgres.buffer_cache', readBufferCacheSection, [ADMIN_POOL, CONTEXT]],
-      ['postgres.database_activity', readDatabaseActivitySection, [ADMIN_POOL, CONTEXT]],
-      ['postgres.server', readServerSection, [ADMIN_POOL, CONTEXT]]
+      ['postgres.vacuum', readVacuumSection, [ADMIN_POOL, { limit: 20 }, REPORTING_CONTEXT]],
+      ['postgres.buffer_cache', readBufferCacheSection, [ADMIN_POOL, REPORTING_CONTEXT]],
+      ['postgres.database_activity', readDatabaseActivitySection, [ADMIN_POOL, REPORTING_CONTEXT]],
+      ['postgres.server', readServerSection, [ADMIN_POOL, REPORTING_CONTEXT]]
     ] as const)('routes %s to its section reader', async (sectionId, read, args) => {
       // Scenario: one id, one reader; the others are not called.
       const outcome = { status: 'ok', data: { marker: sectionId } }
@@ -242,7 +269,7 @@ describe('createPostgresAdminReader', () => {
 
       await reader.readSection(sectionId, { limit: 99 }, CONTEXT)
 
-      expect(read).toHaveBeenCalledWith(ADMIN_POOL, CONTEXT)
+      expect(read).toHaveBeenCalledWith(ADMIN_POOL, REPORTING_CONTEXT)
     })
 
     /** An id outside the four is refused without a statement and without echoing the id. */

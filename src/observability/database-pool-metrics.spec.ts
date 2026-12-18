@@ -90,7 +90,7 @@ describe('DatabasePoolMetrics', () => {
       '# TYPE bymax_database_pool_waiting gauge',
       '# HELP bymax_database_pool_limit The most connections the pool may open.',
       '# TYPE bymax_database_pool_limit gauge',
-      '# HELP bymax_database_pool_events_total Pool lifecycle events, by event: connection_opened, connection_closed or idle_error.',
+      '# HELP bymax_database_pool_events_total Pool lifecycle events, by event: connection_opened, connection_closed, idle_error or cancel_not_sent.',
       '# TYPE bymax_database_pool_events_total counter',
       '# HELP bymax_database_admin_reads_total Admin reads not answered from the cache, by read and outcome.',
       '# TYPE bymax_database_admin_reads_total counter',

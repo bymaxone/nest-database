@@ -87,6 +87,9 @@ export const DATABASE_ADMIN_READ_NAMES: readonly ["store_size", "datasets", "ses
 export const DATABASE_ADMIN_READ_OUTCOMES: readonly ["ok", "not_supported", "not_available", "timeout", "busy", "unavailable", "error"];
 
 // @public
+export const DATABASE_CANCEL_NOT_SENT_REASONS: readonly ["unsupported", "failed"];
+
+// @public
 export const DATABASE_ENGINES: readonly ["postgres", "mongodb", "mysql"];
 
 // @public
@@ -110,13 +113,13 @@ export const DATABASE_ERROR_CODES: Readonly<{
 export const DATABASE_ERROR_MESSAGES: ReadonlyMap<DatabaseErrorCode, string>;
 
 // @public
-export const DATABASE_EVENT_NAMES: readonly ["pool_opened", "ready", "connection_opened", "connection_closed", "idle_error", "unavailable", "closing", "closed", "shutdown_timeout", "hook_failed"];
+export const DATABASE_EVENT_NAMES: readonly ["pool_opened", "ready", "connection_opened", "connection_closed", "idle_error", "cancel_not_sent", "unavailable", "closing", "closed", "shutdown_timeout", "hook_failed"];
 
 // @public
 export const DATABASE_OUTAGE_REASONS: readonly ["unreachable", "timeout", "pool_exhausted", "connection_lost", "server_unavailable", "too_many_connections", "read_only", "closed", "authentication_failed", "store_not_found"];
 
 // @public
-export const DATABASE_POOL_EVENT_NAMES: readonly ["connection_opened", "connection_closed", "idle_error"];
+export const DATABASE_POOL_EVENT_NAMES: readonly ["connection_opened", "connection_closed", "idle_error", "cancel_not_sent"];
 
 // @public
 export interface DatabaseAcquireObservation {
@@ -162,6 +165,9 @@ export interface DatabaseAdminReadObservation {
 
 // @public
 export type DatabaseAdminReadOutcome = (typeof DATABASE_ADMIN_READ_OUTCOMES)[number];
+
+// @public
+export type DatabaseCancelNotSentReason = (typeof DATABASE_CANCEL_NOT_SENT_REASONS)[number];
 
 // @public
 export interface DatabaseCapabilities {
@@ -287,6 +293,7 @@ export interface DatabasePoolTally {
 
 // @public
 export interface DatabaseReadContext {
+    onCancelNotSent?: (reason: DatabaseCancelNotSentReason) => void;
     signal: AbortSignal;
     timeoutMs: number;
 }
@@ -362,8 +369,9 @@ export interface IDatabaseAdapterObserver {
     }): void;
     event(observation: {
         pool: DatabasePoolName;
-        event: 'connection_opened' | 'connection_closed' | 'idle_error';
+        event: 'connection_opened' | 'connection_closed' | 'idle_error' | 'cancel_not_sent';
         error?: unknown;
+        reason?: DatabaseCancelNotSentReason;
     }): void;
 }
 
@@ -461,8 +469,8 @@ export function validatePoolOptions(options: DatabasePoolOptions | undefined, co
 
 // Warnings were encountered during analysis:
 //
-// dist/server/index.d.ts:289:5 - (ae-forgotten-export) The symbol "AdminUnavailableReason" needs to be exported by the entry point index.d.ts
-// dist/server/index.d.ts:531:9 - (ae-forgotten-export) The symbol "SlowOperationSortKey" needs to be exported by the entry point index.d.ts
+// dist/server/index.d.ts:297:5 - (ae-forgotten-export) The symbol "AdminUnavailableReason" needs to be exported by the entry point index.d.ts
+// dist/server/index.d.ts:539:9 - (ae-forgotten-export) The symbol "SlowOperationSortKey" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

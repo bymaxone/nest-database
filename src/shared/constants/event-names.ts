@@ -16,6 +16,7 @@ export const DATABASE_EVENT_NAMES = Object.freeze([
   'connection_opened', // a pool opened a connection
   'connection_closed', // a pool closed a connection
   'idle_error', // an idle connection failed; the pool replaced it
+  'cancel_not_sent', // a read ran past its deadline and the server was not told to stop it
   'unavailable', // an error was translated to database.unavailable (by guard, toUnavailable or the interceptor)
   'closing', // shutdown began
   'closed', // every connection closed

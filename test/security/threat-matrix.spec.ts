@@ -3,7 +3,7 @@
  *
  * Layer: security (static). The gate `pnpm check:threats` proves the dynamic half, that each named
  * test fails when its mitigation is removed; this spec proves what can be proven without running
- * Jest: the matrix holds the nineteen threats of the specification's table with their titles
+ * Jest: the matrix holds the twenty threats of the specification's table with their titles
  * verbatim, each names a test that exists, and each patch applies to its file exactly once.
  */
 import { readFileSync } from 'node:fs'
@@ -40,7 +40,7 @@ function fullNamesOf(source: string): string[] {
 }
 
 describe('the threat matrix', () => {
-  it('holds the nineteen threats of the specification, with their titles verbatim', () => {
+  it('holds the twenty threats of the specification, with their titles verbatim', () => {
     // Arrange
     const threats = specificationThreats()
 

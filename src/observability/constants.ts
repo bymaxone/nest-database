@@ -37,7 +37,7 @@ export const DATABASE_POOL_LIMIT_METRIC = 'bymax_database_pool_limit' as const
 
 /**
  * `bymax_database_pool_events_total`: a counter of pool lifecycle events, by `event`
- * (`connection_opened`, `connection_closed` or `idle_error`). Labels: `connection`, `engine`,
+ * (`connection_opened`, `connection_closed`, `idle_error` or `cancel_not_sent`). Labels: `connection`, `engine`,
  * `pool`, `event`.
  */
 export const DATABASE_POOL_EVENTS_METRIC = 'bymax_database_pool_events_total' as const
@@ -69,6 +69,7 @@ export const DATABASE_LOG_EVENTS: Readonly<Record<DatabaseEventName, string>> = 
   connection_opened: 'DATABASE_CONNECTION_OPENED',
   connection_closed: 'DATABASE_CONNECTION_CLOSED',
   idle_error: 'DATABASE_IDLE_ERROR',
+  cancel_not_sent: 'DATABASE_CANCEL_NOT_SENT',
   unavailable: 'DATABASE_UNAVAILABLE',
   closing: 'DATABASE_CLOSING',
   closed: 'DATABASE_CLOSED',

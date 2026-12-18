@@ -11,6 +11,7 @@ import type {
   DatabaseAcquireOutcome,
   DatabaseAdapterContext,
   DatabaseAdapterDescription,
+  DatabaseCancelNotSentReason,
   DatabaseCapabilities,
   DatabaseCloseResult,
   DatabaseEngine,
@@ -163,9 +164,15 @@ export type SupportingTypeChecks = [
   Expect<Equal<keyof DatabaseAdapterContext, 'connectionName' | 'observer'>>,
   Expect<Equal<DatabaseAdapterContext['connectionName'], string>>,
   Expect<Equal<DatabaseAdapterContext['observer'], IDatabaseAdapterObserver>>,
-  Expect<Equal<keyof DatabaseReadContext, 'timeoutMs' | 'signal'>>,
+  Expect<Equal<keyof DatabaseReadContext, 'timeoutMs' | 'signal' | 'onCancelNotSent'>>,
   Expect<Equal<DatabaseReadContext['timeoutMs'], number>>,
   Expect<Equal<DatabaseReadContext['signal'], AbortSignal>>,
+  Expect<
+    Equal<
+      DatabaseReadContext['onCancelNotSent'],
+      ((reason: DatabaseCancelNotSentReason) => void) | undefined
+    >
+  >,
   Expect<Equal<keyof DatabaseCloseResult, 'isGraceful' | 'destroyedConnections'>>,
   Expect<Equal<DatabaseCloseResult['isGraceful'], boolean>>,
   Expect<Equal<DatabaseCloseResult['destroyedConnections'], number>>
