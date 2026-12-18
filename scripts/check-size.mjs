@@ -19,14 +19,14 @@ const BYTES_PER_KIB = 1024
 /**
  * Budget in KiB of brotli-compressed `index.mjs`, keyed by the directory under `dist/`: the
  * measured size plus headroom, rounded up to the next 0.5 KiB except postgres, which is its measured
- * 14,942 bytes plus about 39 (measured: server 12.20, admin 12.96, observability 3.23, testing 12.59,
+ * 15,447 bytes plus about 30 (measured: server 12.20, admin 12.96, observability 3.23, testing 12.59,
  * shared 2.03).
  */
 export const BUDGETS_KIB = Object.freeze({
   server: 13.5,
   admin: 14.5,
   observability: 4,
-  postgres: 14.63,
+  postgres: 15.12,
   testing: 14,
   shared: 2.5
 })

@@ -2,10 +2,10 @@
  * Unit tests for the admin-access read.
  *
  * Layer: unit.
- * Goal: the three statements run in order inside one envelope with the scan limit plus one; every
+ * Goal: the four statements run in order inside one envelope with the scan limit plus one; every
  * combination of the scan table folds as the specification states; a check the server did not
  * answer is `null`, never `false`; `canWrite` is `true` with one `true`, `false` only with all
- * eight `false`, and `null` otherwise; and any rejected statement fails the whole read.
+ * eleven `false`, and `null` otherwise; and any rejected statement fails the whole read.
  * Mocks: the `pg` double stands in for the admin pool; the read envelope is the real one.
  */
 import { DATABASE_ERROR_CODES } from '@bymax-one/nest-database'
@@ -22,6 +22,7 @@ import {
 import {
   ADMIN_ACCESS_ROLE,
   ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
   ADMIN_ACCESS_TABLES
 } from '../sql/admin-access.sql'
 import {
@@ -37,7 +38,7 @@ import type { PostgresAdminRole } from '../sections/postgres-admin-role'
 import type { DatabaseException } from '@bymax-one/nest-database'
 import type { PoolClient } from 'pg'
 
-/** The scan limit plus one, which statements B and C bind. */
+/** The scan limit plus one, which statements B, C and D bind. */
 const BOUND = [10001]
 
 /** Statement A's row with every check answering `false`: the profile of the monitoring role. */
@@ -50,15 +51,28 @@ const ROLE_ROW = {
   can_create_in_database: false
 }
 
-/** What each of the three statements answers; a left-out one answers "nothing granted". */
+/** Statement D's row for a role that can switch to no other role. */
+const SWITCHABLE_ROW = {
+  roles_examined: '0',
+  relations_examined: '40',
+  pairs_examined: '0',
+  can_switch_to_privileged: false,
+  can_switch_to_write: false
+}
+
+/** Statement C's row with nothing granted. */
+const TABLES_ROW = { examined: '40', can_write: false, can_write_sequence: false }
+
+/** What each of the four statements answers; a left-out one answers "nothing granted". */
 interface Answers {
   readonly role?: StatementOutcome
   readonly schemas?: StatementOutcome
   readonly tables?: StatementOutcome
+  readonly switchable?: StatementOutcome
 }
 
 /**
- * Scripts the three statements.
+ * Scripts the four statements.
  *
  * @param double - The pool double.
  * @param answers - What each statement answers; by default the monitoring role's profile.
@@ -69,10 +83,8 @@ function script(double: PoolDouble, answers: Answers = {}): void {
     ADMIN_ACCESS_SCHEMAS,
     answers.schemas ?? { rows: [{ examined: '3', can_create: false }] }
   )
-  double.scriptStatement(
-    ADMIN_ACCESS_TABLES,
-    answers.tables ?? { rows: [{ examined: '40', can_write: false }] }
-  )
+  double.scriptStatement(ADMIN_ACCESS_TABLES, answers.tables ?? { rows: [TABLES_ROW] })
+  double.scriptStatement(ADMIN_ACCESS_SWITCHABLE, answers.switchable ?? { rows: [SWITCHABLE_ROW] })
 }
 
 /**
@@ -90,7 +102,10 @@ function roleOf(isSet: boolean | null): PostgresAdminRole {
     canWriteServerFiles: isSet,
     canCreateInDatabase: isSet,
     canCreateInSchema: isSet,
-    canWriteTable: isSet
+    canWriteTable: isSet,
+    canWriteSequence: isSet,
+    canSwitchToPrivilegedRole: isSet,
+    canSwitchToWritingRole: isSet
   }
 }
 
@@ -161,7 +176,7 @@ describe('foldScan', () => {
 })
 
 describe('toAdminAccess', () => {
-  it('reports canWrite false only when all eight checks are false', () => {
+  it('reports canWrite false only when all eleven checks are false', () => {
     // Scenario: the profile of the monitoring role (§17.1).
     expect(toAdminAccess(roleOf(false))).toEqual({ isSuperuser: false, canWrite: false })
   })
@@ -186,7 +201,7 @@ describe('toAdminAccess', () => {
   })
 
   it.each(MEMBERS)('reports canWrite null when only %s is unanswered', (member) => {
-    // Scenario: seven `false` and one `null`: one unanswered check withholds the "no".
+    // Scenario: ten `false` and one `null`: one unanswered check withholds the "no".
     const role = { ...roleOf(false), [member]: null }
 
     expect(toAdminAccess(role).canWrite).toBeNull()
@@ -199,8 +214,8 @@ describe('toAdminAccess', () => {
 })
 
 describe('queryAdminRole', () => {
-  it('sends the three statements in order, B and C bound to the scan limit plus one', async () => {
-    // Scenario: A takes no value; B and C take 10001.
+  it('sends the four statements in order, B, C and D bound to the scan limit plus one', async () => {
+    // Scenario: A takes no value; B, C and D take 10001.
     const { double } = readHarness()
     script(double)
 
@@ -209,7 +224,8 @@ describe('queryAdminRole', () => {
     expect(sentStatements(double)).toEqual([
       [ADMIN_ACCESS_ROLE, undefined],
       [ADMIN_ACCESS_SCHEMAS, BOUND],
-      [ADMIN_ACCESS_TABLES, BOUND]
+      [ADMIN_ACCESS_TABLES, BOUND],
+      [ADMIN_ACCESS_SWITCHABLE, BOUND]
     ])
   })
 
@@ -231,7 +247,18 @@ describe('queryAdminRole', () => {
         ]
       },
       schemas: { rows: [{ examined: '2', can_create: true }] },
-      tables: { rows: [{ examined: '9', can_write: false }] }
+      tables: { rows: [{ examined: '9', can_write: false, can_write_sequence: true }] },
+      switchable: {
+        rows: [
+          {
+            roles_examined: '2',
+            relations_examined: '9',
+            pairs_examined: '18',
+            can_switch_to_privileged: false,
+            can_switch_to_write: true
+          }
+        ]
+      }
     })
 
     const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
@@ -244,7 +271,10 @@ describe('queryAdminRole', () => {
       canWriteServerFiles: true,
       canCreateInDatabase: false,
       canCreateInSchema: true,
-      canWriteTable: false
+      canWriteTable: false,
+      canWriteSequence: true,
+      canSwitchToPrivilegedRole: false,
+      canSwitchToWritingRole: true
     })
   })
 
@@ -280,7 +310,10 @@ describe('queryAdminRole', () => {
       canWriteServerFiles: null,
       canCreateInDatabase: null,
       canCreateInSchema: false,
-      canWriteTable: false
+      canWriteTable: false,
+      canWriteSequence: false,
+      canSwitchToPrivilegedRole: false,
+      canSwitchToWritingRole: false
     })
   })
 
@@ -307,7 +340,10 @@ describe('queryAdminRole', () => {
     script(double, {
       role: { rows: [{ ...ROLE_ROW, is_superuser: 't', can_create_role: 1 }] },
       schemas: { rows: [{ examined: '3', can_create: 'f' }] },
-      tables: { rows: [{ examined: '3', can_write: 0 }] }
+      tables: { rows: [{ examined: '3', can_write: 0, can_write_sequence: 'f' }] },
+      switchable: {
+        rows: [{ ...SWITCHABLE_ROW, can_switch_to_privileged: 1, can_switch_to_write: 't' }]
+      }
     })
 
     const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
@@ -316,7 +352,10 @@ describe('queryAdminRole', () => {
       isSuperuser: null,
       canCreateRole: null,
       canCreateInSchema: null,
-      canWriteTable: null
+      canWriteTable: null,
+      canWriteSequence: null,
+      canSwitchToPrivilegedRole: null,
+      canSwitchToWritingRole: null
     })
   })
 
@@ -326,7 +365,32 @@ describe('queryAdminRole', () => {
       { schemas: { rows: [{ examined: '10001', can_create: false }] } },
       'canCreateInSchema'
     ],
-    ['tables', { tables: { rows: [{ examined: '10001', can_write: false }] } }, 'canWriteTable']
+    ['tables', { tables: { rows: [{ ...TABLES_ROW, examined: '10001' }] } }, 'canWriteTable'],
+    [
+      'tables, for sequences',
+      { tables: { rows: [{ ...TABLES_ROW, examined: '10001' }] } },
+      'canWriteSequence'
+    ],
+    [
+      'the roles it can switch to, for privileged ones',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, roles_examined: '10001' }] } },
+      'canSwitchToPrivilegedRole'
+    ],
+    [
+      'the roles it can switch to, for writing ones',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, roles_examined: '10001' }] } },
+      'canSwitchToWritingRole'
+    ],
+    [
+      'the relations a switchable role may write',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, relations_examined: '10001' }] } },
+      'canSwitchToWritingRole'
+    ],
+    [
+      'the pairs of switchable roles and relations',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, pairs_examined: '10001' }] } },
+      'canSwitchToWritingRole'
+    ]
   ] as const)(
     'gives null for a cut scan of %s that found nothing',
     async (_label, answers, member) => {
@@ -347,7 +411,25 @@ describe('queryAdminRole', () => {
       { schemas: { rows: [{ examined: '10001', can_create: true }] } },
       'canCreateInSchema'
     ],
-    ['tables', { tables: { rows: [{ examined: '10001', can_write: true }] } }, 'canWriteTable']
+    [
+      'tables',
+      { tables: { rows: [{ ...TABLES_ROW, examined: '10001', can_write: true }] } },
+      'canWriteTable'
+    ],
+    [
+      'tables, for sequences',
+      { tables: { rows: [{ ...TABLES_ROW, examined: '10001', can_write_sequence: true }] } },
+      'canWriteSequence'
+    ],
+    [
+      'the roles it can switch to, for writing ones',
+      {
+        switchable: {
+          rows: [{ ...SWITCHABLE_ROW, pairs_examined: '10001', can_switch_to_write: true }]
+        }
+      },
+      'canSwitchToWritingRole'
+    ]
   ] as const)(
     'keeps true for a cut scan of %s that found a grant',
     async (_label, answers, member) => {
@@ -364,7 +446,8 @@ describe('queryAdminRole', () => {
   it.each([
     ['statement A', { role: { error: new Error('a failed') } }],
     ['statement B', { schemas: { error: new Error('b failed') } }],
-    ['statement C', { tables: { error: new Error('c failed') } }]
+    ['statement C', { tables: { error: new Error('c failed') } }],
+    ['statement D', { switchable: { error: new Error('d failed') } }]
   ])('rejects when %s fails, with no partial answer', async (_label, answers) => {
     // Scenario: a rejected statement fails the whole read.
     const { double } = readHarness()
@@ -380,6 +463,12 @@ describe('queryAdminRole', () => {
   it.each([
     ['statement B', { schemas: { rows: [] } }],
     ['statement C', { tables: { rows: [] } }],
+    ['statement D', { switchable: { rows: [] } }],
+    ['statement D', { switchable: { rows: [{ ...SWITCHABLE_ROW, relations_examined: null }] } }],
+    [
+      'statement D',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, pairs_examined: '9007199254740992' }] } }
+    ],
     ['statement B', { schemas: { rows: [{ examined: '9007199254740992', can_create: true }] } }],
     ['statement C', { tables: { rows: [{ examined: '9007199254740992', can_write: true }] } }],
     ['statement B', { schemas: { rows: [{ examined: null, can_create: true }] } }]
@@ -398,7 +487,7 @@ describe('queryAdminRole', () => {
 })
 
 describe('the admin-role output carries no secret', () => {
-  it('keeps every sentinel out of the eight members of queryAdminRole', async () => {
+  it('keeps every sentinel out of the eleven members of queryAdminRole', async () => {
     // Scenario: the server sends a sentinel in every alias of statement A and in extra columns
     // such as the role name and a connection string; each member is a boolean or null, so the
     // serialized role holds none of them.
@@ -406,7 +495,28 @@ describe('the admin-role output carries no secret', () => {
     script(double, {
       role: { rows: [SENTINEL_ROLE_ROW] },
       schemas: { rows: [{ examined: '1', can_create: SENTINELS[1], nspname: SENTINELS[0] }] },
-      tables: { rows: [{ examined: '1', can_write: SENTINELS[2], relname: SENTINELS[3] }] }
+      tables: {
+        rows: [
+          {
+            examined: '1',
+            can_write: SENTINELS[2],
+            can_write_sequence: SENTINELS[0],
+            relname: SENTINELS[3]
+          }
+        ]
+      },
+      switchable: {
+        rows: [
+          {
+            roles_examined: '1',
+            relations_examined: '1',
+            pairs_examined: '1',
+            can_switch_to_privileged: SENTINELS[1],
+            can_switch_to_write: SENTINELS[2],
+            rolname: SENTINELS[3]
+          }
+        ]
+      }
     })
 
     const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
@@ -449,8 +559,8 @@ describe('the admin-role output carries no secret', () => {
 })
 
 describe('readAdminAccess', () => {
-  it('runs the three statements inside one envelope on one connection', async () => {
-    // Scenario: BEGIN, the limits, A, B, C, COMMIT, with one connection taken and returned.
+  it('runs the four statements inside one envelope on one connection', async () => {
+    // Scenario: BEGIN, the limits, A, B, C, D, COMMIT, with one connection taken and returned.
     const { double, pool } = readHarness()
     script(double)
 
@@ -460,7 +570,8 @@ describe('readAdminAccess', () => {
       inEnvelope([
         [ADMIN_ACCESS_ROLE, undefined],
         [ADMIN_ACCESS_SCHEMAS, BOUND],
-        [ADMIN_ACCESS_TABLES, BOUND]
+        [ADMIN_ACCESS_TABLES, BOUND],
+        [ADMIN_ACCESS_SWITCHABLE, BOUND]
       ])
     )
     expect(double.connectCalls).toBe(1)
@@ -490,11 +601,23 @@ describe('readAdminAccess', () => {
   it('reports canWrite null when one check is unanswered and none is true', async () => {
     // Scenario: a cut scan that found nothing withholds the "no".
     const { double, pool } = readHarness()
-    script(double, { tables: { rows: [{ examined: '10001', can_write: false }] } })
+    script(double, { tables: { rows: [{ ...TABLES_ROW, examined: '10001' }] } })
 
     const outcome = await readAdminAccess(pool, readContext())
 
     expect(outcome).toEqual({ status: 'ok', data: { isSuperuser: false, canWrite: null } })
+  })
+
+  it('reports a role that can switch to a writing role as writing', async () => {
+    // Scenario: a member that does not inherit still reaches the privileges by SET ROLE.
+    const { double, pool } = readHarness()
+    script(double, {
+      switchable: { rows: [{ ...SWITCHABLE_ROW, roles_examined: '1', can_switch_to_write: true }] }
+    })
+
+    const outcome = await readAdminAccess(pool, readContext())
+
+    expect(outcome).toEqual({ status: 'ok', data: { isSuperuser: false, canWrite: true } })
   })
 
   it('reports isSuperuser null when statement A returned no row', async () => {
@@ -528,7 +651,8 @@ describe('readAdminAccess', () => {
   it.each([
     ['role', { role: { error: stateError('42501') } }],
     ['schemas', { schemas: { error: stateError('42501') } }],
-    ['tables', { tables: { error: stateError('42501') } }]
+    ['tables', { tables: { error: stateError('42501') } }],
+    ['switchable', { switchable: { error: stateError('42501') } }]
   ])('resolves not_available for SQLSTATE 42501 on the %s statement', async (_label, answers) => {
     // Scenario: the role may not run the inquiry; the outcome carries no remedy.
     const { double, pool } = readHarness()

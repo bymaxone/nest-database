@@ -51,7 +51,9 @@ export const ALLOWED_LITERALS = Object.freeze([
   'Lock',
   'client backend',
   'max_connections',
-  'USAGE',
+  'MEMBER',
+  'SET',
+  'UPDATE',
   'pg_stat_statements',
   'server_version',
   'server_version_num',
@@ -63,6 +65,9 @@ export const ALLOWED_LITERALS = Object.freeze([
   'pg_',
   'r',
   'p',
+  'v',
+  'f',
+  'S',
   'DELETE, TRUNCATE',
   'INSERT, UPDATE'
 ])
@@ -144,6 +149,7 @@ const ALLOWED_FUNCTIONS = Object.freeze([
   'has_any_column_privilege',
   'has_database_privilege',
   'has_schema_privilege',
+  'has_sequence_privilege',
   'has_table_privilege',
   'host',
   'left',

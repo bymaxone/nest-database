@@ -21,6 +21,7 @@ import {
   dropRole,
   recordFinding,
   requireFixture,
+  requirePresent,
   rowsOf,
   startAdminServer,
   uniqueName
@@ -38,7 +39,10 @@ const MEMBERS = [
   'canWriteServerFiles',
   'canCreateInDatabase',
   'canCreateInSchema',
-  'canWriteTable'
+  'canWriteTable',
+  'canWriteSequence',
+  'canSwitchToPrivilegedRole',
+  'canSwitchToWritingRole'
 ] as const satisfies readonly (keyof PostgresAdminRole)[]
 
 /** One condition of the specification and the way the superuser sets it up. */
@@ -51,8 +55,8 @@ interface Condition {
   readonly grants: readonly string[]
   /** The member that must read `true`. */
   readonly member: (typeof MEMBERS)[number]
-  /** Members whose answer is recorded and not asserted. */
-  readonly unasserted?: readonly (typeof MEMBERS)[number][]
+  /** Other members the grant makes `true` as well; every member left out reads `false`. */
+  readonly implied?: readonly (typeof MEMBERS)[number][]
 }
 
 /** The conditions of the "Admin access" row of the end-to-end proof: nine roles and two variants. */
@@ -63,9 +67,15 @@ const CONDITIONS: readonly Condition[] = [
   {
     label: 'a member of pg_write_all_data',
     attribute: '',
-    grants: ['GRANT pg_write_all_data TO {role}'],
+    grants: [
+      'CREATE SCHEMA {schema}',
+      'CREATE TABLE {schema}.t (col integer)',
+      'CREATE SEQUENCE {schema}.s',
+      'GRANT pg_write_all_data TO {role}'
+    ],
     member: 'canWriteAllData',
-    unasserted: ['canWriteTable']
+    // The role pg_write_all_data is itself one the member can switch to, and it writes the table.
+    implied: ['canWriteTable', 'canWriteSequence', 'canSwitchToWritingRole']
   },
   {
     label: 'a member of pg_write_server_files',
@@ -201,9 +211,7 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
       async () => {
         // Scenario: the superuser creates a fresh role with CONNECT, pg_monitor and exactly the
         // grant of the row; the library, connected as it, reports the member, the neutral verdict
-        // and, for every other member, false (a superuser and a pg_write_all_data member excepted:
-        // the first holds every privilege, the second has an implicit table access that the
-        // documentation does not say the inquiry functions report).
+        // and, for every other member, false (a superuser excepted: it holds every privilege).
         const { superuser, server } = requireFixture(fixture)
         const schema = uniqueName('e2e_s')
         const account = await createLoginRole(condition.attribute)
@@ -220,17 +228,12 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
           expect(adminAccess?.canWrite).toBe(true)
           expect(adminAccess?.isSuperuser).toBe(condition.member === 'isSuperuser')
           if (condition.member !== 'isSuperuser') {
-            const unasserted: readonly string[] = condition.unasserted ?? []
+            const implied: readonly string[] = condition.implied ?? []
             for (const member of MEMBERS) {
-              if (member !== condition.member && !unasserted.includes(member)) {
-                expect([member, role[member]]).toEqual([member, false])
+              if (member !== condition.member) {
+                expect([member, role[member]]).toEqual([member, implied.includes(member)])
               }
             }
-          }
-          if (unassertedOf(condition).includes('canWriteTable')) {
-            recordFinding(`${condition.label} canWriteTable PostgreSQL ${String(major)}`, {
-              canWriteTable: role.canWriteTable
-            })
           }
         } finally {
           await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
@@ -388,6 +391,363 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     )
   })
 
+  describe('a role that can switch to a role that writes', () => {
+    /** A role a login role can `SET ROLE` to, and what it holds. */
+    interface Reachable {
+      /** What the role holds. */
+      readonly label: string
+      /** The role's attribute, after `NOLOGIN`. */
+      readonly attribute: string
+      /** The statements that grant it; `{role}` is the role switched to. */
+      readonly grants: readonly string[]
+      /** The member that must read `true`. */
+      readonly member: 'canSwitchToPrivilegedRole' | 'canSwitchToWritingRole'
+    }
+
+    const REACHABLE: readonly Reachable[] = [
+      {
+        label: 'INSERT on one table',
+        attribute: '',
+        grants: [
+          'CREATE SCHEMA {schema}',
+          'CREATE TABLE {schema}.t (col integer)',
+          'GRANT INSERT ON {schema}.t TO {role}'
+        ],
+        member: 'canSwitchToWritingRole'
+      },
+      {
+        label: 'UPDATE on one sequence',
+        attribute: '',
+        grants: [
+          'CREATE SCHEMA {schema}',
+          'CREATE SEQUENCE {schema}.s',
+          'GRANT UPDATE ON SEQUENCE {schema}.s TO {role}'
+        ],
+        member: 'canSwitchToWritingRole'
+      },
+      {
+        label: 'INSERT on one view',
+        attribute: '',
+        grants: [
+          'CREATE SCHEMA {schema}',
+          'CREATE TABLE {schema}.t (col integer)',
+          'CREATE VIEW {schema}.v AS SELECT col FROM {schema}.t',
+          'GRANT INSERT ON {schema}.v TO {role}'
+        ],
+        member: 'canSwitchToWritingRole'
+      },
+      {
+        label: 'the SUPERUSER attribute',
+        attribute: 'SUPERUSER',
+        grants: [],
+        member: 'canSwitchToPrivilegedRole'
+      },
+      {
+        label: 'the CREATEROLE attribute',
+        attribute: 'CREATEROLE',
+        grants: [],
+        member: 'canSwitchToPrivilegedRole'
+      },
+      {
+        label: 'the CREATEDB attribute',
+        attribute: 'CREATEDB',
+        grants: [],
+        member: 'canSwitchToPrivilegedRole'
+      },
+      {
+        label: 'CREATE on the database',
+        attribute: '',
+        grants: ['GRANT CREATE ON DATABASE {database} TO {role}'],
+        member: 'canSwitchToPrivilegedRole'
+      }
+    ]
+
+    /**
+     * Creates a login role that does not inherit, and a role it is a member of.
+     *
+     * @param reachable - What the member role holds.
+     * @param clause - The `WITH` clause of the grant of membership, or an empty string.
+     * @returns The two roles and the schema the grants used.
+     */
+    async function createMember(
+      reachable: Reachable,
+      clause: string
+    ): Promise<{ account: Account; group: string; schema: string }> {
+      const { superuser, server } = requireFixture(fixture)
+      const group = uniqueName('e2e_reach')
+      const schema = uniqueName('e2e_rs')
+      const account = await createLoginRole('NOINHERIT')
+      await superuser.query(`CREATE ROLE ${group} NOLOGIN ${reachable.attribute}`)
+      for (const statement of reachable.grants) {
+        await superuser.query(fill(statement, group, schema, server.database))
+      }
+      await superuser.query(`GRANT ${group} TO ${account.user} ${clause}`)
+      return { account, group, schema }
+    }
+
+    it.each(REACHABLE)(
+      'reports canWrite true for a NOINHERIT member of a role with $label',
+      async (reachable) => {
+        // Scenario: the login role holds nothing itself and does not inherit the group's
+        // privileges, so has_table_privilege answers false for it; it can still SET ROLE into the
+        // group and write. The library reports the reach, and canWrite is true, not a false "safe".
+        const { superuser } = requireFixture(fixture)
+        const { account, group, schema } = await createMember(reachable, '')
+        try {
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, `reach ${reachable.label}`)
+          )
+
+          expect(role[reachable.member]).toBe(true)
+          expect(role.canWriteTable).toBe(false)
+          expect(role.canWriteSequence).toBe(false)
+          expect(role.isSuperuser).toBe(false)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+          await dropRole(superuser, group)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it(
+      'reports canWrite false for a role that is not a member of the group',
+      async () => {
+        // Scenario: the control of the rows above: the same group, no membership.
+        const { superuser } = requireFixture(fixture)
+        const group = uniqueName('e2e_reach')
+        const schema = uniqueName('e2e_rs')
+        const account = await createLoginRole('NOINHERIT')
+        try {
+          await superuser.query(`CREATE ROLE ${group} NOLOGIN SUPERUSER`)
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          await superuser.query(`GRANT INSERT ON ${schema}.t TO ${group}`)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, 'no membership')
+          )
+
+          expect(adminAccess).toEqual({ isSuperuser: false, canWrite: false })
+          expect(role.canSwitchToPrivilegedRole).toBe(false)
+          expect(role.canSwitchToWritingRole).toBe(false)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+          await dropRole(superuser, group)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    if (major >= 16) {
+      it(
+        'does not count a role the member may not SET to',
+        async () => {
+          // Scenario: from version 16 a grant can withhold the SET option; the member then cannot
+          // SET ROLE into the group, and the group's table privilege is not the member's reach.
+          const { superuser } = requireFixture(fixture)
+          const reachable = requirePresent(REACHABLE[0], 'the first reachable row')
+          const { account, group, schema } = await createMember(
+            reachable,
+            'WITH INHERIT FALSE, SET FALSE'
+          )
+          try {
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, 'set false')
+            )
+
+            expect(role.canSwitchToWritingRole).toBe(false)
+            expect(adminAccess).toEqual({ isSuperuser: false, canWrite: false })
+          } finally {
+            await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+            await dropRole(superuser, account.user)
+            await dropRole(superuser, group)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+    }
+
+    it(
+      'counts a NOINHERIT member of pg_write_all_data',
+      async () => {
+        // Scenario: the member does not inherit the privileges, so USAGE is false and the inquiry
+        // functions answer false for it; MEMBER is true, and the role can SET ROLE into it.
+        const { superuser } = requireFixture(fixture)
+        const account = await createLoginRole('NOINHERIT')
+        try {
+          await superuser.query(`GRANT pg_write_all_data TO ${account.user}`)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, 'noinherit pg_write_all_data')
+          )
+
+          expect(role.canWriteAllData).toBe(true)
+          expect(role.canWriteTable).toBe(false)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await dropRole(superuser, account.user)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+  })
+
+  describe('the kinds of relation the table scan covers', () => {
+    it(
+      'counts INSERT on a view the role has no table grant under',
+      async () => {
+        // Scenario: the table behind the view has no grant; the view is auto-updatable, so the
+        // grant on the view is a write.
+        const { superuser } = requireFixture(fixture)
+        const schema = uniqueName('e2e_view')
+        const account = await createLoginRole('')
+        try {
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          await superuser.query(`CREATE VIEW ${schema}.v AS SELECT col FROM ${schema}.t`)
+          await superuser.query(`GRANT INSERT ON ${schema}.v TO ${account.user}`)
+
+          const { adminAccess, role } = await withApp(account, (app) => readAccess(app, 'view'))
+
+          expect(role.canWriteTable).toBe(true)
+          expect(role.canWriteSequence).toBe(false)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it(
+      'counts INSERT on a foreign table',
+      async () => {
+        // Scenario: the only grant is on a foreign table (relkind f).
+        const { superuser } = requireFixture(fixture)
+        const schema = uniqueName('e2e_ft')
+        const server = uniqueName('e2e_fs')
+        const account = await createLoginRole('')
+        try {
+          await superuser.query('CREATE EXTENSION IF NOT EXISTS file_fdw')
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE SERVER ${server} FOREIGN DATA WRAPPER file_fdw`)
+          await superuser.query(
+            `CREATE FOREIGN TABLE ${schema}.f (col text) SERVER ${server}
+               OPTIONS (filename '/etc/hostname')`
+          )
+          await superuser.query(`GRANT INSERT ON ${schema}.f TO ${account.user}`)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, 'foreign table')
+          )
+
+          expect(role.canWriteTable).toBe(true)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await superuser.query(`DROP SERVER IF EXISTS ${server} CASCADE`)
+          await dropRole(superuser, account.user)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it(
+      'counts UPDATE on a sequence and not USAGE',
+      async () => {
+        // Scenario: USAGE lets the role draw values and is no write; UPDATE lets it set the value.
+        const { superuser } = requireFixture(fixture)
+        const schema = uniqueName('e2e_seq')
+        const account = await createLoginRole('')
+        try {
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE SEQUENCE ${schema}.s`)
+          await superuser.query(`GRANT USAGE ON SEQUENCE ${schema}.s TO ${account.user}`)
+
+          const used = await withApp(account, (app) => readAccess(app, 'sequence usage'))
+
+          expect(used.role.canWriteSequence).toBe(false)
+          expect(used.adminAccess?.canWrite).toBe(false)
+
+          await superuser.query(`GRANT UPDATE ON SEQUENCE ${schema}.s TO ${account.user}`)
+
+          const updated = await withApp(account, (app) => readAccess(app, 'sequence update'))
+
+          expect(updated.role.canWriteSequence).toBe(true)
+          expect(updated.role.canWriteTable).toBe(false)
+          expect(updated.adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it(
+      'settles that the inquiry functions reflect pg_write_all_data, for a member that inherits',
+      async () => {
+        // Scenario: the documentation of the predefined roles says the role writes tables, views,
+        // sequences and large objects "as if having INSERT, UPDATE, and DELETE rights", and the
+        // page of the inquiry functions does not say they report it. Measured on this major: a
+        // member that inherits is answered true for a table, a view, a foreign table and a
+        // sequence, and a member that does not inherit is answered false for all four.
+        const { superuser } = requireFixture(fixture)
+        const schema = uniqueName('e2e_pwad')
+        const fdw = uniqueName('e2e_pfs')
+        const inheriting = uniqueName('e2e_inh')
+        const bare = uniqueName('e2e_noinh')
+        try {
+          await superuser.query('CREATE EXTENSION IF NOT EXISTS file_fdw')
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          await superuser.query(`CREATE VIEW ${schema}.v AS SELECT col FROM ${schema}.t`)
+          await superuser.query(`CREATE SEQUENCE ${schema}.s`)
+          await superuser.query(`CREATE SERVER ${fdw} FOREIGN DATA WRAPPER file_fdw`)
+          await superuser.query(
+            `CREATE FOREIGN TABLE ${schema}.f (col text) SERVER ${fdw}
+               OPTIONS (filename '/etc/hostname')`
+          )
+          await superuser.query(`CREATE ROLE ${inheriting} LOGIN INHERIT`)
+          await superuser.query(`CREATE ROLE ${bare} LOGIN NOINHERIT`)
+          await superuser.query(`GRANT pg_write_all_data TO ${inheriting}, ${bare}`)
+
+          const [answers] = await rowsOf<Record<string, boolean>>(
+            requireFixture(fixture),
+            `SELECT ${['t', 'v', 'f']
+              .flatMap((relation) =>
+                [inheriting, bare].map(
+                  (role) =>
+                    `has_table_privilege('${role}', '${schema}.${relation}', 'INSERT, UPDATE, DELETE')
+                      AS ${role}_${relation}`
+                )
+              )
+              .join(', ')},
+              has_sequence_privilege('${inheriting}', '${schema}.s', 'UPDATE') AS ${inheriting}_s,
+              has_sequence_privilege('${bare}', '${schema}.s', 'UPDATE') AS ${bare}_s`
+          )
+
+          for (const relation of ['t', 'v', 'f', 's']) {
+            expect([relation, answers?.[`${inheriting}_${relation}`]]).toEqual([relation, true])
+            expect([relation, answers?.[`${bare}_${relation}`]]).toEqual([relation, false])
+          }
+          recordFinding(`pg_write_all_data inquiry PostgreSQL ${String(major)}`, answers)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await superuser.query(`DROP SERVER IF EXISTS ${fdw} CASCADE`)
+          await dropRole(superuser, inheriting)
+          await dropRole(superuser, bare)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+  })
+
   it(
     'finds both server-file roles on the server (U16)',
     async () => {
@@ -470,7 +830,7 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
   )
 
   it(
-    'ran statements A, B and C without a rejection on this major (U24)',
+    'ran statements A, B, C and D without a rejection on this major (U24)',
     () => {
       // Scenario: every admin-access read of this file resolved, so none of bool_or, coalesce, the
       // count over a subquery with ORDER BY ... LIMIT or the ::text cast of current_database()
@@ -480,16 +840,6 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     TEST_TIMEOUT_MS
   )
 })
-
-/**
- * Reads the members a condition records without asserting.
- *
- * @param condition - A row of the table.
- * @returns The members, or an empty list.
- */
-function unassertedOf(condition: Condition): readonly string[] {
-  return condition.unasserted ?? []
-}
 
 describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access with a cut scan', (major) => {
   let fixture: AdminServer | undefined

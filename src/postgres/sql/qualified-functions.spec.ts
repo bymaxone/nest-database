@@ -12,7 +12,17 @@ import { RAW_STATEMENTS } from '../../../test/security/sql-constants'
 const CALL = /(?<![\w.])([A-Za-z_][\w.]*)\s*\(/gu
 
 /** Words of the SQL grammar that open a parenthesis and are not functions a schema can replace. */
-const SYNTAX = new Set(['and', 'coalesce', 'filter', 'from', 'in', 'join', 'materialized'])
+const SYNTAX = new Set([
+  'and',
+  'as',
+  'coalesce',
+  'filter',
+  'from',
+  'in',
+  'join',
+  'materialized',
+  'select'
+])
 
 /**
  * Lists the calls in a statement that `pg_catalog` does not qualify and the grammar does not own.

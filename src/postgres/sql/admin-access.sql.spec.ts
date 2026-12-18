@@ -2,18 +2,24 @@
  * Unit tests for the admin-access statements.
  *
  * Layer: unit.
- * Goal: each constant equals statement A, B or C of the specification (§11.7) letter for letter;
+ * Goal: each constant equals statement A, B, C or D of the specification (§11.7) letter for letter;
  * no statement selects a role name or writes anything; and the scan limit is the only value a
  * statement binds.
  * Mocks: none. The expected texts are written out here, independent of the constants under test.
  */
-import { ADMIN_ACCESS_ROLE, ADMIN_ACCESS_SCHEMAS, ADMIN_ACCESS_TABLES } from './admin-access.sql'
+import {
+  ADMIN_ACCESS_ROLE,
+  ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
+  ADMIN_ACCESS_TABLES
+} from './admin-access.sql'
 
-/** The three statements, by name. */
+/** The four statements, by name. */
 const STATEMENTS: readonly (readonly [name: string, text: string])[] = [
   ['ADMIN_ACCESS_ROLE', ADMIN_ACCESS_ROLE],
   ['ADMIN_ACCESS_SCHEMAS', ADMIN_ACCESS_SCHEMAS],
-  ['ADMIN_ACCESS_TABLES', ADMIN_ACCESS_TABLES]
+  ['ADMIN_ACCESS_TABLES', ADMIN_ACCESS_TABLES],
+  ['ADMIN_ACCESS_SWITCHABLE', ADMIN_ACCESS_SWITCHABLE]
 ]
 
 describe('the admin-access statements', () => {
@@ -25,10 +31,10 @@ describe('the admin-access statements', () => {
         'SELECT r.rolsuper AS is_superuser,',
         '       r.rolcreaterole AS can_create_role,',
         '       r.rolcreatedb AS can_create_database,',
-        "       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')",
+        "       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')",
         '          FROM pg_catalog.pg_roles AS w',
         "         WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,",
-        "       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'USAGE'))",
+        "       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER'))",
         '          FROM pg_catalog.pg_roles AS f',
         "         WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,",
         "       pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database",
@@ -54,22 +60,75 @@ describe('the admin-access statements', () => {
     )
   })
 
-  it('scans the ordinary and partitioned tables outside the system schemas (statement C)', () => {
-    // Scenario: a write privilege on the table or on any column counts, and the scan is bounded.
+  it('scans the relations a role can write, outside the system schemas (statement C)', () => {
+    // Scenario: tables, views and foreign tables count on a write privilege of the relation or of
+    // any column; a sequence counts on UPDATE; the scan is bounded.
     expect(ADMIN_ACCESS_TABLES).toBe(
       [
         'SELECT pg_catalog.count(*)::text AS examined,',
-        "       coalesce(pg_catalog.bool_or(pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')",
-        "                        OR pg_catalog.has_any_column_privilege(t.oid, 'INSERT, UPDATE')),",
-        '                false) AS can_write',
-        '  FROM (SELECT c.oid',
+        "       coalesce(pg_catalog.bool_or(CASE WHEN t.relkind = 'S' THEN false",
+        "                                        ELSE pg_catalog.has_table_privilege(t.oid, 'DELETE, TRUNCATE')",
+        "                                             OR pg_catalog.has_any_column_privilege(t.oid, 'INSERT, UPDATE')",
+        '                                   END),',
+        '                false) AS can_write,',
+        "       coalesce(pg_catalog.bool_or(CASE WHEN t.relkind = 'S'",
+        "                                        THEN pg_catalog.has_sequence_privilege(t.oid, 'UPDATE')",
+        '                                        ELSE false',
+        '                                   END),',
+        '                false) AS can_write_sequence',
+        '  FROM (SELECT c.oid, c.relkind',
         '          FROM pg_catalog.pg_class AS c',
         '          JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace',
-        "         WHERE c.relkind IN ('r', 'p')",
+        "         WHERE c.relkind IN ('r', 'p', 'v', 'f', 'S')",
         "           AND s.nspname <> 'information_schema'",
         "           AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
         '         ORDER BY c.oid',
         '         LIMIT $1) AS t'
+      ].join('\n')
+    )
+  })
+
+  it('scans the roles it can switch to and what they may write (statement D)', () => {
+    // Scenario: three bounded scans, each by `$1`; `SET` from version 16 and `MEMBER` before it.
+    expect(ADMIN_ACCESS_SWITCHABLE).toBe(
+      [
+        'WITH reachable AS (',
+        '  SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb',
+        '    FROM pg_catalog.pg_roles AS x',
+        '   WHERE x.rolname <> current_user',
+        "     AND CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
+        "              THEN pg_catalog.pg_has_role(current_user, x.oid, 'SET')",
+        "              ELSE pg_catalog.pg_has_role(current_user, x.oid, 'MEMBER')",
+        '         END',
+        '   ORDER BY x.oid',
+        '   LIMIT $1',
+        '), relations AS (',
+        '  SELECT c.oid, c.relkind',
+        '    FROM pg_catalog.pg_class AS c',
+        '    JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace',
+        "   WHERE c.relkind IN ('r', 'p', 'v', 'f', 'S')",
+        "     AND s.nspname <> 'information_schema'",
+        "     AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
+        '   ORDER BY c.oid',
+        '   LIMIT $1',
+        '), pairs AS (',
+        '  SELECT a.oid AS role_oid, b.oid AS relation_oid, b.relkind',
+        '    FROM reachable AS a',
+        '   CROSS JOIN relations AS b',
+        '   LIMIT $1',
+        ')',
+        'SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,',
+        '       (SELECT pg_catalog.count(*) FROM relations)::text AS relations_examined,',
+        '       (SELECT pg_catalog.count(*) FROM pairs)::text AS pairs_examined,',
+        '       coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb',
+        "                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))",
+        '                   FROM reachable AS a), false) AS can_switch_to_privileged,',
+        "       coalesce((SELECT pg_catalog.bool_or(CASE WHEN p.relkind = 'S'",
+        "                    THEN pg_catalog.has_sequence_privilege(p.role_oid, p.relation_oid, 'UPDATE')",
+        "                    ELSE pg_catalog.has_table_privilege(p.role_oid, p.relation_oid, 'DELETE, TRUNCATE')",
+        "                         OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')",
+        '                    END)',
+        '                   FROM pairs AS p), false) AS can_switch_to_write'
       ].join('\n')
     )
   })
@@ -79,7 +138,7 @@ describe('the admin-access statements', () => {
     // `rolname` is a comparison inside a `WHERE`, never a selected column.
     const mentions = text.match(/rolname.{0,4}/g) ?? []
     for (const mention of mentions) {
-      expect(mention).toMatch(/^rolname (=|IN) ?/)
+      expect(mention).toMatch(/^rolname (=|<>|IN) ?/)
     }
     expect(text).not.toMatch(/\bAS\s+(rolname|role_name|user_name|username)\b/i)
     expect(text).not.toMatch(/\b(session_user|usename)\b/i)
@@ -92,11 +151,12 @@ describe('the admin-access statements', () => {
     expect(text).not.toMatch(/\b(set_config|SET\s+ROLE|ALTER|CREATE\s+(ROLE|TABLE|SCHEMA))\b/i)
   })
 
-  it('binds only the scan limit of statements B and C, and ends none with a semicolon', () => {
-    // Scenario: statement A takes no value; B and C take `$1` and nothing else.
+  it('binds only the scan limit of statements B, C and D, and ends none with a semicolon', () => {
+    // Scenario: statement A takes no value; B, C and D take `$1` and nothing else, D three times.
     expect(ADMIN_ACCESS_ROLE).not.toContain('$')
     expect(ADMIN_ACCESS_SCHEMAS.match(/\$\d+/g)).toEqual(['$1'])
     expect(ADMIN_ACCESS_TABLES.match(/\$\d+/g)).toEqual(['$1'])
+    expect(ADMIN_ACCESS_SWITCHABLE.match(/\$\d+/g)).toEqual(['$1', '$1', '$1'])
     for (const [, text] of STATEMENTS) {
       expect(text).not.toContain(';')
     }

@@ -19,6 +19,7 @@ import { postgresAdapter } from './postgres-adapter'
 import {
   ADMIN_ACCESS_ROLE,
   ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
   ADMIN_ACCESS_TABLES
 } from './sql/admin-access.sql'
 
@@ -43,20 +44,33 @@ const READ_ONLY_ROW = {
 }
 
 /**
- * Scripts the three statements of the admin-access read on the admin pool when it is built.
+ * Scripts the four statements of the admin-access read on the admin pool when it is built.
  *
  * @param role - What statement A answers.
  * @param tables - What statement C answers.
  */
 function scriptAdminPool(
   role: StatementOutcome,
-  tables: StatementOutcome = { rows: [{ examined: '4', can_write: false }] }
+  tables: StatementOutcome = {
+    rows: [{ examined: '4', can_write: false, can_write_sequence: false }]
+  }
 ): void {
   mockPgState.onBuild = (pool): void => {
     if (pool.options.application_name?.endsWith(':admin') === true) {
       pool.scriptStatement(ADMIN_ACCESS_ROLE, role)
       pool.scriptStatement(ADMIN_ACCESS_SCHEMAS, { rows: [{ examined: '2', can_create: false }] })
       pool.scriptStatement(ADMIN_ACCESS_TABLES, tables)
+      pool.scriptStatement(ADMIN_ACCESS_SWITCHABLE, {
+        rows: [
+          {
+            roles_examined: '0',
+            relations_examined: '4',
+            pairs_examined: '0',
+            can_switch_to_privileged: false,
+            can_switch_to_write: false
+          }
+        ]
+      })
     }
   }
 }
@@ -104,7 +118,10 @@ describe('admin.shouldRefuseWritableRole', () => {
 
   it('refuses a role that can write a table', async () => {
     // Scenario: only the table scan finds the grant.
-    scriptAdminPool({ rows: [READ_ONLY_ROW] }, { rows: [{ examined: '4', can_write: true }] })
+    scriptAdminPool(
+      { rows: [READ_ONLY_ROW] },
+      { rows: [{ examined: '4', can_write: true, can_write_sequence: false }] }
+    )
 
     const failure = await openFailure(STRICT)
 
@@ -123,7 +140,10 @@ describe('admin.shouldRefuseWritableRole', () => {
 
   it('opens when the answer stays unknown', async () => {
     // Scenario: a cut table scan that found nothing leaves canWrite null: only a true refuses.
-    scriptAdminPool({ rows: [READ_ONLY_ROW] }, { rows: [{ examined: '10001', can_write: false }] })
+    scriptAdminPool(
+      { rows: [READ_ONLY_ROW] },
+      { rows: [{ examined: '10001', can_write: false, can_write_sequence: false }] }
+    )
 
     const failure = await openFailure(STRICT)
 
