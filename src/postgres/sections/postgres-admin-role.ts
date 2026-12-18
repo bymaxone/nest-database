@@ -50,4 +50,15 @@ export interface PostgresAdminRole {
    * roles, the relations and their pairs each stop at the scan limit.
    */
   canSwitchToWritingRole: boolean | null
+  /**
+   * The role owns a table, partitioned table, view, foreign table, materialized view or sequence,
+   * a schema or a function outside the system schemas. An owner can drop, alter or truncate what
+   * it owns and grant itself its privileges back, whatever its own privileges say.
+   */
+  hasOwnedObject: boolean | null
+  /**
+   * The role can `SET ROLE` to a role that owns what {@link PostgresAdminRole.hasOwnedObject}
+   * names. The roles examined are those of `canSwitchToPrivilegedRole`.
+   */
+  canSwitchToOwningRole: boolean | null
 }

@@ -26,7 +26,7 @@ export const BUDGETS_KIB = Object.freeze({
   server: 13.5,
   admin: 14.5,
   observability: 4,
-  postgres: 15.12,
+  postgres: 15.41,
   testing: 14,
   shared: 2.5
 })

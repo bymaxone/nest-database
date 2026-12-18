@@ -209,7 +209,7 @@ describe('check-admin-readonly checkStatement', () => {
   /** The closed list holds exactly the literals of the audited statements. */
   it('names a closed list of literals', () => {
     // Arrange / Act / Assert
-    expect(ALLOWED_LITERALS).toHaveLength(27)
+    expect(ALLOWED_LITERALS).toHaveLength(29)
     expect(Object.isFrozen(ALLOWED_LITERALS)).toBe(true)
     expect(new Set(ALLOWED_LITERALS).size).toBe(ALLOWED_LITERALS.length)
   })
@@ -605,7 +605,7 @@ describe('check-admin-readonly locking clauses', () => {
 })
 
 describe('check-admin-readonly audit of the statements of §11', () => {
-  /** The twenty-seven literals that appear in the statements of §11, and no other. */
+  /** The twenty-nine literals that appear in the statements of §11, and no other. */
   const SECTION_11_LITERALS = [
     'statement_timeout',
     'lock_timeout',
@@ -616,6 +616,7 @@ describe('check-admin-readonly audit of the statements of §11', () => {
     'client backend',
     'max_connections',
     'MEMBER',
+    'USAGE',
     'SET',
     'UPDATE',
     'pg_stat_statements',
@@ -633,7 +634,8 @@ describe('check-admin-readonly audit of the statements of §11', () => {
     'p',
     'v',
     'f',
-    'S'
+    'S',
+    'm'
   ]
 
   /**
@@ -642,10 +644,10 @@ describe('check-admin-readonly audit of the statements of §11', () => {
    * A literal added without a statement that needs it, or dropped while one still does, is a
    * defect of the task that touched the list.
    */
-  it('names exactly the twenty-seven literals of the statements of §11', () => {
+  it('names exactly the twenty-nine literals of the statements of §11', () => {
     // Arrange / Act / Assert
     expect([...ALLOWED_LITERALS].sort()).toEqual([...SECTION_11_LITERALS].sort())
-    expect(SECTION_11_LITERALS).toHaveLength(27)
+    expect(SECTION_11_LITERALS).toHaveLength(29)
   })
 
   /** Each way a statement may begin and not be a read fails on the start rule. */

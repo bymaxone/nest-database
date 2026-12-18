@@ -13,18 +13,28 @@
  *
  * At most one row, by its shape. `pg_roles` is a publicly readable view, so it needs no privilege.
  * The predefined roles are looked up by name in `pg_roles` and passed by OID, so a server that
- * lacks every role of a check yields `NULL` for it instead of an error. `pg_has_role(…, 'MEMBER')`
- * denotes "direct or indirect membership in the role without regard to what specific privileges
- * may be conferred", so a member that does not inherit the role's privileges, and could still
- * `SET ROLE` into it, is reported.
+ * lacks every role of a check yields `NULL` for it instead of an error. From version 16 a
+ * membership carries two options, `INHERIT` and `SET`, and the role is reported when either holds:
+ * `USAGE` of `pg_has_role` is the inheritance of the privileges and `SET` the right to `SET ROLE`
+ * into the role. Before 16 the options do not exist and `MEMBER`, "direct or indirect membership
+ * in the role without regard to what specific privileges may be conferred", reports a member that
+ * does not inherit and could still `SET ROLE`.
  */
 export const ADMIN_ACCESS_ROLE = `SELECT r.rolsuper AS is_superuser,
        r.rolcreaterole AS can_create_role,
        r.rolcreatedb AS can_create_database,
-       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
+       (SELECT CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+                    THEN pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')
+                         OR pg_catalog.pg_has_role(current_user, w.oid, 'SET')
+                    ELSE pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
+               END
           FROM pg_catalog.pg_roles AS w
          WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,
-       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER'))
+       (SELECT pg_catalog.bool_or(CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+                                       THEN pg_catalog.pg_has_role(current_user, f.oid, 'USAGE')
+                                            OR pg_catalog.pg_has_role(current_user, f.oid, 'SET')
+                                       ELSE pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER')
+                                  END)
           FROM pg_catalog.pg_roles AS f
          WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,
        pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database
@@ -78,13 +88,18 @@ export const ADMIN_ACCESS_TABLES = `SELECT pg_catalog.count(*)::text AS examined
          LIMIT $1) AS t`
 
 /**
- * Statement D: what the roles the current role can switch to may do (§11.7, D33).
+ * Statement D: what the roles the current role can switch to may do, and what the role and they
+ * own (§11.7, D33).
  *
  * `$1` is the scan limit plus one. A role that does not inherit another's privileges can still
  * `SET ROLE` into it, so the privileges of the roles it can switch to are the role's own. "Can
  * switch to" is the `SET` privilege of `pg_has_role` from version 16 and `MEMBER` before it, which
- * has no `SET`. Three bounded scans: the roles and the relations (those of statement C), each in OID order,
- * and their pairs, each with its own count so the reader can tell a cut from an answer.
+ * has no `SET`. An owner can drop, alter or truncate what it owns, and grant itself its privileges
+ * back, whatever its own privileges say, so the owner of a table (ordinary, partitioned or foreign), a view,
+ * a materialized view or a sequence, of a schema or of a function outside the system schemas
+ * counts. Each scan is bounded and in OID order: the roles, the
+ * relations of statement C, the pairs of a role and a relation, and the owned relations, schemas
+ * and functions, each with its own count so the reader can tell a cut from an answer.
  */
 export const ADMIN_ACCESS_SWITCHABLE = `WITH reachable AS (
   SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb
@@ -110,10 +125,43 @@ export const ADMIN_ACCESS_SWITCHABLE = `WITH reachable AS (
     FROM reachable AS a
    CROSS JOIN relations AS b
    LIMIT $1
+), owned_relations AS (
+  SELECT c.relowner AS owner_oid
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace
+   WHERE c.relkind IN ('r', 'p', 'v', 'f', 'S', 'm')
+     AND s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY c.oid
+   LIMIT $1
+), owned_schemas AS (
+  SELECT s.nspowner AS owner_oid
+    FROM pg_catalog.pg_namespace AS s
+   WHERE s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY s.oid
+   LIMIT $1
+), owned_functions AS (
+  SELECT f.proowner AS owner_oid
+    FROM pg_catalog.pg_proc AS f
+    JOIN pg_catalog.pg_namespace AS s ON s.oid = f.pronamespace
+   WHERE s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY f.oid
+   LIMIT $1
+), owners AS (
+  SELECT owner_oid FROM owned_relations
+   UNION ALL
+  SELECT owner_oid FROM owned_schemas
+   UNION ALL
+  SELECT owner_oid FROM owned_functions
 )
 SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
        (SELECT pg_catalog.count(*) FROM relations)::text AS relations_examined,
        (SELECT pg_catalog.count(*) FROM pairs)::text AS pairs_examined,
+       (SELECT pg_catalog.count(*) FROM owned_relations)::text AS owned_relations_examined,
+       (SELECT pg_catalog.count(*) FROM owned_schemas)::text AS owned_schemas_examined,
+       (SELECT pg_catalog.count(*) FROM owned_functions)::text AS owned_functions_examined,
        coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb
                     OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))
                    FROM reachable AS a), false) AS can_switch_to_privileged,
@@ -122,4 +170,9 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
                     ELSE pg_catalog.has_table_privilege(p.role_oid, p.relation_oid, 'DELETE, TRUNCATE')
                          OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')
                     END)
-                   FROM pairs AS p), false) AS can_switch_to_write`
+                   FROM pairs AS p), false) AS can_switch_to_write,
+       coalesce((SELECT pg_catalog.bool_or(o.owner_oid = (SELECT m.oid FROM pg_catalog.pg_roles AS m
+                                                           WHERE m.rolname = current_user))
+                   FROM owners AS o), false) AS has_owned_object,
+       coalesce((SELECT pg_catalog.bool_or(o.owner_oid IN (SELECT a.oid FROM reachable AS a))
+                   FROM owners AS o), false) AS can_switch_to_owning`

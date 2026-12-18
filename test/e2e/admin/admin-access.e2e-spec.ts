@@ -596,6 +596,234 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     )
   })
 
+  describe('ownership (D33)', () => {
+    /** What an owner holds that its own privileges do not show. */
+    const OWNED = [
+      {
+        label: 'a table',
+        create: ['CREATE SCHEMA {schema}', 'CREATE TABLE {schema}.t (col integer)'],
+        alter: 'ALTER TABLE {schema}.t OWNER TO {owner}',
+        revoke: 'REVOKE ALL ON TABLE {schema}.t FROM {owner}'
+      },
+      {
+        label: 'a sequence',
+        create: ['CREATE SCHEMA {schema}', 'CREATE SEQUENCE {schema}.q'],
+        alter: 'ALTER SEQUENCE {schema}.q OWNER TO {owner}',
+        revoke: 'REVOKE ALL ON SEQUENCE {schema}.q FROM {owner}'
+      },
+      {
+        label: 'a materialized view',
+        create: ['CREATE SCHEMA {schema}', 'CREATE MATERIALIZED VIEW {schema}.m AS SELECT 1 AS c'],
+        alter: 'ALTER MATERIALIZED VIEW {schema}.m OWNER TO {owner}',
+        revoke: 'REVOKE ALL ON TABLE {schema}.m FROM {owner}'
+      },
+      {
+        label: 'a schema',
+        create: ['CREATE SCHEMA {schema}'],
+        alter: 'ALTER SCHEMA {schema} OWNER TO {owner}',
+        revoke: 'REVOKE ALL ON SCHEMA {schema} FROM {owner}'
+      },
+      {
+        label: 'a function',
+        create: [
+          'CREATE SCHEMA {schema}',
+          'CREATE FUNCTION {schema}.f() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$'
+        ],
+        alter: 'ALTER FUNCTION {schema}.f() OWNER TO {owner}',
+        revoke: 'REVOKE ALL ON FUNCTION {schema}.f() FROM {owner}, PUBLIC'
+      }
+    ] as const
+
+    /**
+     * Builds what the owner owns, with the owner's own privileges revoked.
+     *
+     * @param owned - The row.
+     * @param owner - The owning role.
+     * @param schema - The schema's name.
+     */
+    async function buildOwned(
+      owned: (typeof OWNED)[number],
+      owner: string,
+      schema: string
+    ): Promise<void> {
+      const { superuser } = requireFixture(fixture)
+      for (const statement of owned.create) {
+        await superuser.query(statement.replaceAll('{schema}', schema))
+      }
+      for (const statement of [owned.alter, owned.revoke]) {
+        await superuser.query(statement.replaceAll('{schema}', schema).replaceAll('{owner}', owner))
+      }
+    }
+
+    it.each(OWNED)(
+      'reports hasOwnedObject and canWrite true for the owner of $label with its own privileges revoked',
+      async (owned) => {
+        // Scenario: an owner can drop, alter or truncate what it owns and grant itself its
+        // privileges back, so the revoked privileges show nothing: only ownership does.
+        const { superuser } = requireFixture(fixture)
+        const account = await createLoginRole('')
+        const schema = uniqueName('e2e_own')
+        try {
+          await buildOwned(owned, account.user, schema)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, `owner of ${owned.label}`)
+          )
+
+          expect(role.hasOwnedObject).toBe(true)
+          expect(role.canWriteTable).toBe(false)
+          expect(role.canSwitchToOwningRole).toBe(false)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it.each(OWNED)(
+      'reports canSwitchToOwningRole true for a NOINHERIT member of the owner of $label',
+      async (owned) => {
+        // Scenario: the owner is a group the login role does not inherit from and can SET ROLE
+        // into; the group's ownership is the login role's reach.
+        const { superuser } = requireFixture(fixture)
+        const group = uniqueName('e2e_owner')
+        const schema = uniqueName('e2e_own')
+        const account = await createLoginRole('NOINHERIT')
+        try {
+          await superuser.query(`CREATE ROLE ${group} NOLOGIN`)
+          await buildOwned(owned, group, schema)
+          await superuser.query(`GRANT ${group} TO ${account.user}`)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, `reach owner of ${owned.label}`)
+          )
+
+          expect(role.canSwitchToOwningRole).toBe(true)
+          expect(role.hasOwnedObject).toBe(false)
+          expect(adminAccess?.canWrite).toBe(true)
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+          await dropRole(superuser, group)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    it(
+      'reports both ownership members false for a role that owns nothing and reaches no owner',
+      async () => {
+        // Scenario: the control of the rows above: an owner exists, the role has no tie to it.
+        const { superuser } = requireFixture(fixture)
+        const group = uniqueName('e2e_owner')
+        const schema = uniqueName('e2e_own')
+        const account = await createLoginRole('')
+        try {
+          await superuser.query(`CREATE ROLE ${group} NOLOGIN`)
+          await buildOwned(requirePresent(OWNED[0], 'the first owned row'), group, schema)
+
+          const { adminAccess, role } = await withApp(account, (app) =>
+            readAccess(app, 'owns nothing')
+          )
+
+          expect(role.hasOwnedObject).toBe(false)
+          expect(role.canSwitchToOwningRole).toBe(false)
+          expect(adminAccess).toEqual({ isSuperuser: false, canWrite: false })
+        } finally {
+          await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+          await dropRole(superuser, account.user)
+          await dropRole(superuser, group)
+        }
+      },
+      TEST_TIMEOUT_MS
+    )
+
+    if (major >= 16) {
+      it(
+        'does not count the owner of a role the member may neither SET to nor inherit from',
+        async () => {
+          // Scenario: WITH INHERIT FALSE, SET FALSE leaves the member with neither the privileges
+          // nor the switch, so the group's ownership is not the member's reach.
+          const { superuser } = requireFixture(fixture)
+          const group = uniqueName('e2e_owner')
+          const schema = uniqueName('e2e_own')
+          const account = await createLoginRole('NOINHERIT')
+          try {
+            await superuser.query(`CREATE ROLE ${group} NOLOGIN`)
+            await buildOwned(requirePresent(OWNED[0], 'the first owned row'), group, schema)
+            await superuser.query(`GRANT ${group} TO ${account.user} WITH INHERIT FALSE, SET FALSE`)
+
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, 'owner set false')
+            )
+
+            expect(role.canSwitchToOwningRole).toBe(false)
+            expect(adminAccess).toEqual({ isSuperuser: false, canWrite: false })
+          } finally {
+            await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+            await dropRole(superuser, account.user)
+            await dropRole(superuser, group)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+
+      it.each(['pg_write_all_data', 'pg_write_server_files'] as const)(
+        'does not count a grant of %s with INHERIT FALSE and SET FALSE',
+        async (predefined) => {
+          // Scenario: the member neither inherits the role's privileges nor can SET ROLE into it,
+          // so it holds nothing of it; MEMBER alone, which ignores both options, read true.
+          const { superuser } = requireFixture(fixture)
+          const account = await createLoginRole('')
+          try {
+            await superuser.query(
+              `GRANT ${predefined} TO ${account.user} WITH INHERIT FALSE, SET FALSE`
+            )
+
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, `${predefined} set false`)
+            )
+
+            expect(role.canWriteAllData).toBe(false)
+            expect(role.canWriteServerFiles).toBe(false)
+            expect(adminAccess).toEqual({ isSuperuser: false, canWrite: false })
+          } finally {
+            await dropRole(superuser, account.user)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+
+      it.each(['pg_write_all_data', 'pg_write_server_files'] as const)(
+        'counts a grant of %s with INHERIT TRUE and SET FALSE',
+        async (predefined) => {
+          // Scenario: USAGE is the inheritance of the privileges: an inheriting member holds them
+          // although it cannot SET ROLE, and a role with no tables must still read true.
+          const { superuser } = requireFixture(fixture)
+          const account = await createLoginRole('')
+          try {
+            await superuser.query(
+              `GRANT ${predefined} TO ${account.user} WITH INHERIT TRUE, SET FALSE`
+            )
+
+            const { role } = await withApp(account, (app) =>
+              readAccess(app, `${predefined} inherit only`)
+            )
+
+            expect(
+              predefined === 'pg_write_all_data' ? role.canWriteAllData : role.canWriteServerFiles
+            ).toBe(true)
+          } finally {
+            await dropRole(superuser, account.user)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+    }
+  })
+
   describe('the kinds of relation the table scan covers', () => {
     it(
       'counts INSERT on a view the role has no table grant under',

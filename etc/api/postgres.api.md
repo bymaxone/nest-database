@@ -73,12 +73,14 @@ export interface PostgresAdminRole {
     canCreateInDatabase: boolean | null;
     canCreateInSchema: boolean | null;
     canCreateRole: boolean | null;
+    canSwitchToOwningRole: boolean | null;
     canSwitchToPrivilegedRole: boolean | null;
     canSwitchToWritingRole: boolean | null;
     canWriteAllData: boolean | null;
     canWriteSequence: boolean | null;
     canWriteServerFiles: boolean | null;
     canWriteTable: boolean | null;
+    hasOwnedObject: boolean | null;
     isSuperuser: boolean | null;
 }
 
