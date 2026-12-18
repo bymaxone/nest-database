@@ -385,14 +385,13 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i operation text', (major) => {
     onlyOn15(
       'returns a statement cut before its only constant, and shows no constant (version 15)',
       async () => {
-        // Scenario: on 15 a utility statement keeps its constant; it lies beyond the cap, so the
-        // text is returned cut before it, and the constant is in no returned text.
-        const table = uniqueName('t')
+        // Scenario: on 15 an EXPLAIN keeps its constant; it lies beyond the cap, so the text is
+        // returned cut before it, and the constant is in no returned text.
         const constant = String(7_000_000 + Math.floor(Math.random() * 999_999))
 
         const observation = await observe(smallCapApp, async ({ pool }) => {
           await pool.query(
-            `CREATE TABLE ${table} (a_long_column_name_to_pass_the_cap integer DEFAULT ${constant})`
+            `EXPLAIN SELECT current_user AS a_long_column_name_to_pass_the_cap, ${constant}`
           )
         })
 

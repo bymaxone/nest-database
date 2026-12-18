@@ -227,3 +227,205 @@ export function hasPostgresConstant(text: string, isCut: boolean): boolean {
   }
   return false
 }
+
+/** The words a text may begin with before the word that says which role it names. */
+const SESSION_SCOPE_WORDS = Object.freeze(['session', 'local'])
+
+/** The statements that name a role whatever follows their first word. */
+const ROLE_STATEMENT_WORDS = Object.freeze(['grant', 'revoke'])
+
+/** The objects whose `ALTER`, `CREATE` and `DROP` name a role. */
+const ROLE_OBJECT_WORDS = Object.freeze(['role', 'user', 'group'])
+
+/** The statements made of two fixed words that name a role. */
+const ROLE_STATEMENT_PAIRS = Object.freeze(['reassign owned', 'drop owned', 'alter default'])
+
+/** The words that, anywhere in a definition or a change of an object, put a role in its text. */
+const ROLE_KEYWORDS = Object.freeze(['owner', 'authorization'])
+
+/** The statements that label or describe an object, which name a role when the object is one. */
+const LABEL_STATEMENT_WORDS = Object.freeze(['comment', 'security'])
+
+/** The first words after which a quoted identifier may hide the word that names a role. */
+const QUOTE_SENSITIVE_WORDS = Object.freeze([
+  'set',
+  'reset',
+  'alter',
+  'create',
+  'drop',
+  'reassign',
+  ...LABEL_STATEMENT_WORDS
+])
+
+/** The words a session setting may be spelled with to change the role in force. */
+const ROLE_SETTING_WORDS = Object.freeze(['role', 'authorization', 'session_authorization'])
+
+/** The statements whose text is returned: the ones that read or change rows and nothing else. */
+const QUERY_WORDS = Object.freeze([
+  'select',
+  'insert',
+  'update',
+  'delete',
+  'merge',
+  'with',
+  'values',
+  'table'
+])
+
+/** The words that may sit between `EXPLAIN` and the query it explains. */
+const EXPLAIN_OPTION_WORDS = Object.freeze(['analyze', 'verbose'])
+
+/** What a scan of the leading words found. */
+interface LeadingScan {
+  /** The words, lower-cased. */
+  readonly words: string[]
+  /** Whether the scan stopped at a quoted identifier. */
+  readonly isQuoted: boolean
+}
+
+/**
+ * Scans the first words of a text, white space aside.
+ *
+ * @param text - The text.
+ * @param count - The most words to read.
+ * @returns The words read, and whether the scan stopped at a quoted identifier.
+ */
+function scanLeading(text: string, count: number): LeadingScan {
+  const words: string[] = []
+  let at = 0
+  while (words.length < count) {
+    while (isWhiteSpace(text.charCodeAt(at))) {
+      at += 1
+    }
+    if (!isLetter(text.charCodeAt(at))) {
+      break
+    }
+    const end = skipIdentifier(text, at + 1)
+    words.push(text.slice(at, end).toLowerCase())
+    at = end
+  }
+  return { words, isQuoted: text.charCodeAt(at) === DOUBLE_QUOTE }
+}
+
+/**
+ * Reads the first words of a text, lower-cased, white space aside.
+ *
+ * The scan stops at the first construct that is not a plain word, so a quoted identifier, a
+ * parameter symbol or any punctuation ends the list.
+ *
+ * @param text - The text.
+ * @param count - The most words to read.
+ * @returns The words read, at most `count`.
+ */
+export function leadingWords(text: string, count: number): string[] {
+  return scanLeading(text, count).words
+}
+
+/**
+ * Tells whether any word of a text is one of the given words, in time linear in the text.
+ *
+ * @param text - The text.
+ * @param wanted - The lower-case words to look for.
+ * @returns `true` when a plain word of the text is one of them.
+ */
+function hasAnyWord(text: string, wanted: readonly string[]): boolean {
+  for (let at = 0; ;) {
+    const code = text.charCodeAt(at)
+    if (Number.isNaN(code)) {
+      return false
+    }
+    if (!isLetter(code)) {
+      at += 1
+      continue
+    }
+    const end = skipIdentifier(text, at + 1)
+    if (wanted.includes(text.slice(at, end).toLowerCase())) {
+      return true
+    }
+    at = end
+  }
+}
+
+/**
+ * Tells whether a word begins a statement that reads or changes rows.
+ *
+ * @param word - A lower-case word, or `undefined` when the text ran out.
+ * @returns `true` for a word of the closed set of query statements.
+ */
+function isQueryWord(word: string | undefined): boolean {
+  return QUERY_WORDS.some((queryWord) => queryWord === word)
+}
+
+/**
+ * Decides whether a text is a query statement, the only kind whose text may be returned.
+ *
+ * The first word must be one of a closed set (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `MERGE`,
+ * `WITH`, `VALUES`, `TABLE`), or `EXPLAIN` with an optional `ANALYZE` or `VERBOSE` and then one of
+ * those. Everything else is a utility statement or a spelling the check does not read: a quoted
+ * or `U&"..."` word, a parenthesised start, a leading comment, `SET`, `ALTER`, `CREATE`, `GRANT`,
+ * `DO`, `CALL`, `COPY`. The grammar of those statements is too wide to list the ones that name a
+ * role, so the set that is returned is the one that is listed.
+ *
+ * @param text - The operation text the adapter is about to return.
+ * @returns `true` when the text begins a query statement.
+ */
+export function isQueryStatement(text: string): boolean {
+  const [first, second, third] = leadingWords(text, 3)
+  if (first === 'explain') {
+    return isQueryWord(EXPLAIN_OPTION_WORDS.some((word) => word === second) ? third : second)
+  }
+  return isQueryWord(first)
+}
+
+/**
+ * Decides whether a text is a statement that names a role.
+ *
+ * `SET ROLE`, `SET SESSION AUTHORIZATION` (and the `session_authorization` setting), `ALTER`,
+ * `CREATE` and `DROP` of a role, user or group, `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`,
+ * `ALTER DEFAULT PRIVILEGES`, a change of owner (`OWNER TO`, `CREATE DATABASE ... OWNER`), `CREATE
+ * SCHEMA ... AUTHORIZATION`, a policy, a user mapping (a `USER` object), and a comment or security label on a role
+ * each put a role name in the text, and a role name says who may do what. Such a text is withheld
+ * whether or not it holds a constant. A quoted identifier where one of those statements would
+ * keep its keyword withholds too, because it may spell that keyword. The check reads the text
+ * once, in time linear in its length, and keeps no state.
+ *
+ * @param text - The operation text the adapter is about to return.
+ * @returns `true` when the text is, or may be, one of those statements.
+ */
+export function namesPostgresRole(text: string): boolean {
+  const { words, isQuoted } = scanLeading(text, 4)
+  const [first, ...rest] = words
+  if (first === undefined) {
+    return false
+  }
+  if (ROLE_STATEMENT_WORDS.includes(first)) {
+    return true
+  }
+  if (isQuoted && QUOTE_SENSITIVE_WORDS.includes(first)) {
+    return true
+  }
+  const [second] = rest
+  if (first === 'set' || first === 'reset') {
+    const [target, after] =
+      second !== undefined && SESSION_SCOPE_WORDS.includes(second) ? rest.slice(1) : rest
+    return (
+      (target !== undefined && ROLE_SETTING_WORDS.includes(target)) ||
+      (target === 'session' && after === 'authorization')
+    )
+  }
+  if (LABEL_STATEMENT_WORDS.includes(first)) {
+    return hasAnyWord(text, ROLE_OBJECT_WORDS)
+  }
+  if (second === undefined) {
+    return false
+  }
+  if (first === 'alter' || first === 'create' || first === 'drop') {
+    return (
+      ROLE_OBJECT_WORDS.includes(second) ||
+      second === 'policy' ||
+      ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`) ||
+      hasAnyWord(text, ROLE_KEYWORDS)
+    )
+  }
+  return ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`)
+}

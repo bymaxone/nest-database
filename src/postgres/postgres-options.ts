@@ -77,6 +77,16 @@ export interface PostgresAdminOptions {
   password?: PostgresPassword
   /** Most connections the admin pool opens. Integer, 1 to 5. Default: 2. */
   maxConnections?: number
+  /**
+   * Refuse to open when the admin role is a superuser or can write. The check reads the role once
+   * at open and looks at the role's own attributes, `pg_write_all_data`, the right to create in
+   * the database or in a schema, and the privileges on a bounded number of tables. It does not
+   * see writable views, sequences or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function,
+   * or `rolbypassrls`. An answer the server could not give, or a scan of schemas or tables cut at
+   * its limit that found nothing, does not refuse; a read that throws does refuse the boot, with the
+   * error the read raised. Default: `false`.
+   */
+  shouldRefuseWritableRole?: boolean
 }
 
 /** The options after validation: the two pool configurations and the facts the description reports. */
@@ -91,6 +101,8 @@ export interface ResolvedPostgresOptions {
   readonly adminMaxConnections: number
   /** Whether the admin pool has credentials of its own. */
   readonly hasDedicatedAdminCredentials: boolean
+  /** Whether `open` refuses an admin role that is a superuser or can write. */
+  readonly shouldRefuseWritableAdminRole: boolean
   /** Whether transport encryption is requested, or `null` when the options do not say or a URL parameter overrides `ssl`. */
   readonly isTlsEnabled: boolean | null
   /** The application name the options carry, or `null`. */
@@ -121,6 +133,12 @@ const ADMIN_ACQUIRE_TIMEOUT_MS = 30_000
 /** The application name the sessions of the library carry when the options name none. */
 const DEFAULT_APPLICATION_NAME = 'nest-database'
 
+/**
+ * The startup parameter that makes every admin session read-only by default, so a statement outside
+ * a read envelope cannot write either. A connection string that carries its own `options` replaces it.
+ */
+const ADMIN_SESSION_OPTIONS = '-c default_transaction_read_only=on'
+
 /** The suffix that tells the admin pool's sessions apart in the server's session list. */
 const ADMIN_APPLICATION_NAME_SUFFIX = ':admin'
 
@@ -146,6 +164,7 @@ const CONNECTION_STRING_PROTOCOLS: ReadonlySet<string> = new Set(['postgres:', '
 /** The rules of the refusals: fixed sentences that never contain a given value. */
 const RULES = Object.freeze({
   object: 'must be an object',
+  boolean: 'must be true or false',
   required: 'is required when host is not given',
   url: 'must be a postgres:// or postgresql:// URL',
   timeout: `must be an integer from 0 to ${String(MAX_TIMEOUT_MS)}`,
@@ -416,6 +435,10 @@ function validateAdmin(options: PostgresAdapterOptions): void {
   if (admin.connectionString !== undefined) {
     requireConnectionUrl(admin.connectionString, 'admin.connectionString')
   }
+  const shouldRefuse: unknown = admin.shouldRefuseWritableRole
+  if (shouldRefuse !== undefined && typeof shouldRefuse !== 'boolean') {
+    throw refuse('admin.shouldRefuseWritableRole', RULES.boolean)
+  }
   const maxConnections: unknown = admin.maxConnections
   if (maxConnections !== undefined && !isIntegerWithin(maxConnections, 1, MAX_ADMIN_CONNECTIONS)) {
     throw refuse('admin.maxConnections', RULES.maxConnections)
@@ -600,7 +623,8 @@ function adminConfig(options: PostgresAdapterOptions, application: PoolConfig): 
     idleTimeoutMillis: ADMIN_IDLE_TIMEOUT_MS,
     connectionTimeoutMillis: ADMIN_ACQUIRE_TIMEOUT_MS,
     keepAlive: application.keepAlive,
-    keepAliveInitialDelayMillis: application.keepAliveInitialDelayMillis
+    keepAliveInitialDelayMillis: application.keepAliveInitialDelayMillis,
+    options: ADMIN_SESSION_OPTIONS
   })
 }
 
@@ -625,6 +649,7 @@ export function resolvePostgresOptions(options: PostgresAdapterOptions): Resolve
     admin: Object.freeze(adminConfig(options, application)),
     adminMaxConnections: admin.maxConnections ?? DEFAULT_ADMIN_MAX_CONNECTIONS,
     hasDedicatedAdminCredentials: admin.connectionString !== undefined || admin.user !== undefined,
+    shouldRefuseWritableAdminRole: admin.shouldRefuseWritableRole === true,
     isTlsEnabled: tlsRequested(options),
     applicationName: options.applicationName ?? null
   })

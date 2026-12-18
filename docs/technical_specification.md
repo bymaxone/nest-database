@@ -1814,6 +1814,11 @@ export interface PostgresAdminOptions {
   password?: string | (() => string | Promise<string>)
   /** Most connections the admin pool opens. Integer, 1 to 5. Default: 2. */
   maxConnections?: number
+  /**
+   * Whether the boot is refused when the admin role is a superuser or can write. Default: false.
+   * A role whose answer is unknown (`null`) is not refused.
+   */
+  shouldRefuseWritableRole?: boolean
 }
 ```
 
@@ -1833,7 +1838,17 @@ The admin pool is built with `max: admin.maxConnections`, `min: 0`, `idleTimeout
 `connectionTimeoutMillis: 30000` (the upper bound of an admin read's time limit, as a backstop), and
 `application_name` set to the connection's `applicationName` followed by `:admin` (or
 `nest-database:admin` when unset), so an operator can tell the library's own sessions apart in the
-session list. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
+session list. Every admin session also starts with `default_transaction_read_only = on`, sent as the
+startup parameter `options` (`-c default_transaction_read_only=on`), so a read-only session does not
+depend on the role's own setting; the read envelope's `BEGIN TRANSACTION READ ONLY` stays the
+guarantee. A connection URL that carries its own `options` parameter replaces it, because the
+driver lets URL parameters override the pool configuration. With `admin.shouldRefuseWritableRole`
+the boot reads the admin role's access (§11.7) and refuses with `database.invalid_options` (option
+`admin.shouldRefuseWritableRole`) when it is a superuser or can write; the pools are closed before
+the error is thrown. It refuses only what that read sees: it does not see writable views, sequences
+or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`; a scan of schemas or tables cut at
+its limit that found nothing answers `null` and does not refuse; a role read that throws does
+refuse the boot, with the error the read raised. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
 (C0, DEL, C1), so that the name and the suffix fit the 63 bytes the server keeps; any other value
 is refused with `database.invalid_options` naming `applicationName`. The wait for an admin connection is bounded per read, because the read's time limit
 reaches the adapter only in its `DatabaseReadContext`: the reader stops waiting at `timeoutMs`,
@@ -1858,6 +1873,7 @@ opt-in: the application spreads its result into `pool` if it wants the URL to ca
 - `acquireTimeoutMs` is `0`
 - a timeout option is negative, not an integer, or above 2147483647
 - `admin.maxConnections` is not an integer from 1 to 5
+- `admin.shouldRefuseWritableRole` is not a boolean
 - `maxUses` is not an integer from 1
 - `admin.user` is given without `admin.password`, or the reverse, when no `admin.connectionString`
   is given
@@ -2739,7 +2755,8 @@ BEGIN TRANSACTION READ ONLY;
 
 SELECT pg_catalog.set_config('statement_timeout', $1, true),
        pg_catalog.set_config('lock_timeout', $2, true),
-       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true);
+       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true),
+       pg_catalog.set_config('search_path', 'pg_catalog', true);
 
 -- the read itself
 
@@ -2748,6 +2765,11 @@ COMMIT;
 
 - `$1` is `readTimeoutMs` as text; `$2` is the smaller of `readTimeoutMs` and 1000; `$3` is
   `readTimeoutMs + deadlineGraceMs`.
+- The fourth column sets `search_path` to `pg_catalog` for the transaction, so every operator,
+  cast and function of the read resolves from the catalog and a schema earlier on the role's or
+  the database's path cannot substitute one. Every other schema a read needs is named in its
+  statement (the extension schema of `pg_stat_statements` is). The calls stay qualified as well:
+  the path covers operators and casts, the qualification covers a statement run without it.
 - `set_config(setting_name, new_value, is_local)` with `is_local` `true` applies "only … during the
   current transaction". Nothing is set at session level, so the envelope is correct behind a
   transaction-mode pooler, where a session-level `SET` is never safe (§14.8).
@@ -3613,6 +3635,18 @@ withholds decides `textWithheldReason`:
 | 3   | The text is not proved free of constants         | Adapter    | `possible_literal`   |
 | 4   | The text matches a sensitive pattern             | Service    | `sensitive_pattern`  |
 
+The PostgreSQL adapter returns the text of a query statement only. After rule 3 it withholds, with
+`sensitive_pattern`, every text whose first word is not `SELECT`, `INSERT`, `UPDATE`, `DELETE`,
+`MERGE`, `WITH`, `VALUES` or `TABLE`, or `EXPLAIN` followed by an optional `ANALYZE` or `VERBOSE` and
+one of those. Every utility statement (`SET`, `RESET`, `ALTER`, `CREATE`, `DROP`, `GRANT`, `COMMENT`,
+`DO`, `CALL`, `COPY`, ...) and every text the check does not read (a quoted or `U&"..."` first word,
+a parenthesised start, a text cut before its first word ends) is withheld whatever
+it says: the grammar of the utility statements is too wide to list the ones that name a role, so the
+set that is returned is the one that is listed. The first words are read in any letter case and with
+any white space between them. The check reads the text once,
+in time linear in its length. It applies after rule 3, so a text that also holds a constant stays
+`possible_literal`.
+
 A row whose text is withheld keeps its identifier and every figure. Withholding removes a text, never
 a row.
 
@@ -3891,41 +3925,42 @@ option because it needs none.
 
 ### 14.10 Input and Concurrency
 
-| Case                                                          | Behaviour                                                                |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `limit: '10'` (a string)                                      | `database.invalid_query`; no coercion                                    |
-| `limit: 10.5`, `0`, `-1`, `NaN`, `Infinity`                   | `database.invalid_query`                                                 |
-| `limit` above `maxLimit`                                      | `database.limit_exceeded`; never clamped silently                        |
-| A `sortBy` outside the engine's keys                          | `database.invalid_query`                                                 |
-| An extra property (`{ limit: 5, where: '1=1' }`)              | `database.invalid_query`                                                 |
-| A section id with a path, a quote or a semicolon              | `database.unknown_section`; the id is compared, never interpreted        |
-| The caller's `signal` is already aborted                      | The read rejects before a connection is taken                            |
-| The caller's `signal` aborts mid-read                         | The connection is destroyed, the read rejects with the abort             |
-| Two reads at once on one connection name, `maxConnections: 2` | Both run                                                                 |
-| A third at the same time                                      | Waits for a connection up to `readTimeoutMs`, then `database.admin_busy` |
-| `shouldBypassCache: 'true'` (a string)                        | `database.invalid_query`; no coercion                                    |
+| Case                                                          | Behaviour                                                                                                        |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `limit: '10'` (a string)                                      | `database.invalid_query`; no coercion                                                                            |
+| `limit: 10.5`, `0`, `-1`, `NaN`, `Infinity`                   | `database.invalid_query`                                                                                         |
+| `limit` above `maxLimit`                                      | `database.limit_exceeded`; never clamped silently                                                                |
+| A `sortBy` outside the engine's keys                          | `database.invalid_query`                                                                                         |
+| An extra property (`{ limit: 5, where: '1=1' }`)              | `database.invalid_query`                                                                                         |
+| A section id with a path, a quote or a semicolon              | `database.unknown_section`; the id is compared, never interpreted                                                |
+| The caller's `signal` is already aborted                      | The read rejects before a connection is taken                                                                    |
+| The caller's `signal` aborts mid-read                         | A cancel request stops the statement on the server, the connection is destroyed, the read rejects with the abort |
+| Two reads at once on one connection name, `maxConnections: 2` | Both run                                                                                                         |
+| A third at the same time                                      | Waits for a connection up to `readTimeoutMs`, then `database.admin_busy`                                         |
+| `shouldBypassCache: 'true'` (a string)                        | `database.invalid_query`; no coercion                                                                            |
 
 ### 14.11 Operation Text
 
-| Case                                                                          | Behaviour                                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SELECT id FROM orders WHERE id = $1`                                         | Returned                                                                                                                                                                                                  |
-| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`              | Returned: quoted identifiers are names                                                                                                                                                                    |
-| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`               | `text: null`, `possible_literal`: a type modifier is spelled as a function-style cast (§11.5)                                                                                                             |
-| `SELECT numeric(123456789)`, `SELECT varchar(4111111111111111)`               | `text: null`, `possible_literal`                                                                                                                                                                          |
-| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                  | Returned: the server's own list marker                                                                                                                                                                    |
-| `SELECT * FROM users WHERE email = 'ada@example.com'`                         | `text: null`, `possible_literal`                                                                                                                                                                          |
-| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`         | `text: null`, `possible_literal`                                                                                                                                                                          |
-| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`        | `text: null`, `possible_literal`                                                                                                                                                                          |
-| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                              | `text: null`, `possible_literal`                                                                                                                                                                          |
-| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                 | `text: null`, `possible_literal` (rule 3 decides before rule 4)                                                                                                                                           |
-| `UPDATE users SET password_hash = $1 WHERE id = $2`                           | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
-| A text containing a word of `additionalSensitivePatterns`, in any letter case | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
-| A clean text longer than the cap                                              | Returned, cut at the cap, `isTextTruncated: true`, unless its cut ends as §11.5 rejects                                                                                                                   |
-| A text whose only constant lies beyond the cap                                | Returned, cut at the cap, `isTextTruncated: true`: what is returned holds no constant. Withheld as `possible_literal` when the cut ends in a `$`, in a parameter symbol or inside the list marker (§11.5) |
-| A text cut in the middle of a string or of a number                           | `text: null`, `possible_literal`: the constant's first character (a quote, a digit) is before the cut. A dollar-quoted string cut right after its opening `$` is withheld by the cut endings of §11.5     |
-| Any of the withheld cases                                                     | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`                                                                                                                                    |
-| Every row of a result withheld as `possible_literal`                          | `ok` with the rows and their figures; it is not `not_available`                                                                                                                                           |
+| Case                                                                              | Behaviour                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SELECT id FROM orders WHERE id = $1`                                             | Returned                                                                                                                                                                                                  |
+| `SELECT "Order"."id" FROM "Order" WHERE "Order"."tenantId" = $1`                  | Returned: quoted identifiers are names                                                                                                                                                                    |
+| `SELECT a::numeric(10, 2), b::varchar(255) FROM t WHERE c = $1`                   | `text: null`, `possible_literal`: a type modifier is spelled as a function-style cast (§11.5)                                                                                                             |
+| `SELECT numeric(123456789)`, `SELECT varchar(4111111111111111)`                   | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT * FROM t WHERE a IN ($1 /*, ... */)`                                      | Returned: the server's own list marker                                                                                                                                                                    |
+| `SELECT * FROM users WHERE email = 'ada@example.com'`                             | `text: null`, `possible_literal`                                                                                                                                                                          |
+| A text with `E'…'`, `U&'…'`, `B'…'`, `X'…'`, `$$…$$` or `$tag$…$tag$`             | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT * FROM orders WHERE total > 100`, `… LIMIT 10`, `… ORDER BY 1`            | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `SELECT 1 /* tenant=acme */`, `SELECT 1 -- note`                                  | `text: null`, `possible_literal`                                                                                                                                                                          |
+| `ALTER ROLE app PASSWORD 'x'` recorded by a version 15 server                     | `text: null`, `possible_literal` (rule 3 decides before rule 4)                                                                                                                                           |
+| `SET ROLE app`, `GRANT SELECT ON t TO app`, `ALTER ROLE app SET search_path = $1` | `text: null`, `sensitive_pattern`: the text names a role                                                                                                                                                  |
+| `UPDATE users SET password_hash = $1 WHERE id = $2`                               | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
+| A text containing a word of `additionalSensitivePatterns`, in any letter case     | `text: null`, `sensitive_pattern`                                                                                                                                                                         |
+| A clean text longer than the cap                                                  | Returned, cut at the cap, `isTextTruncated: true`, unless its cut ends as §11.5 rejects                                                                                                                   |
+| A text whose only constant lies beyond the cap                                    | Returned, cut at the cap, `isTextTruncated: true`: what is returned holds no constant. Withheld as `possible_literal` when the cut ends in a `$`, in a parameter symbol or inside the list marker (§11.5) |
+| A text cut in the middle of a string or of a number                               | `text: null`, `possible_literal`: the constant's first character (a quote, a digit) is before the cut. A dollar-quoted string cut right after its opening `$` is withheld by the cut endings of §11.5     |
+| Any of the withheld cases                                                         | The row keeps `id`, `calls`, `totalTimeMs`, `meanTimeMs` and `records`                                                                                                                                    |
+| Every row of a result withheld as `possible_literal`                              | `ok` with the rows and their figures; it is not `not_available`                                                                                                                                           |
 
 ### 14.12 The Result Cache
 

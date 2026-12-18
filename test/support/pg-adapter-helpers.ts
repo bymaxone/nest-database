@@ -30,6 +30,8 @@ export interface MockPgState {
   failure: { readonly error: unknown } | undefined
   /** Every pool built since the last reset, in order of construction. */
   pools: RecordingPool[]
+  /** Called with each pool right after it is built, so a test can script it before `open` uses it. */
+  onBuild: ((pool: RecordingPool) => void) | undefined
 }
 
 /** The state of the mocked module, shared by the spec and the module factory. */
@@ -37,7 +39,8 @@ export const mockPgState: MockPgState = {
   factoryRuns: 0,
   poolReads: 0,
   failure: undefined,
-  pools: []
+  pools: [],
+  onBuild: undefined
 }
 
 /** A pool double that records itself in {@link mockPgState} when it is built. */
@@ -45,6 +48,7 @@ export class RecordingPool extends PoolDouble {
   constructor(config: PoolConfig = {}) {
     super(config)
     mockPgState.pools.push(this)
+    mockPgState.onBuild?.(this)
   }
 }
 
@@ -71,6 +75,7 @@ export function resetMockPg(): void {
   mockPgState.poolReads = 0
   mockPgState.failure = undefined
   mockPgState.pools = []
+  mockPgState.onBuild = undefined
 }
 
 /**

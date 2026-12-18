@@ -46,6 +46,8 @@ export const ALLOWED_LITERALS = Object.freeze([
   'statement_timeout',
   'lock_timeout',
   'idle_in_transaction_session_timeout',
+  'search_path',
+  'pg_catalog',
   'Lock',
   'client backend',
   'max_connections',

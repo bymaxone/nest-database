@@ -22,6 +22,7 @@ import { resolvePostgresOptions } from './postgres-options'
 import { classifyPostgresError } from './postgres-outage'
 import { pingPool } from './postgres-ping'
 import { buildPools, closePools, livePoolFigures, noPoolFigures } from './postgres-pools'
+import { readAdminAccess } from './reads/admin-access.read'
 
 import type { PostgresAdapterOptions, ResolvedPostgresOptions } from './postgres-options'
 import type { PoolPair } from './postgres-pools'
@@ -94,6 +95,37 @@ function failureOf(runtime: Runtime, error: unknown): unknown {
   return state === 'closing' || state === 'closed' ? notReady(state) : error
 }
 
+/** How long the check of the admin role at `open` may take, in milliseconds. */
+const ADMIN_ROLE_CHECK_TIMEOUT_MS = 10_000
+
+/**
+ * Refuses an admin role that is a superuser or can write, when the options ask for it.
+ *
+ * An answer the server could not give, a role the read was refused for or a figure that stayed
+ * `null`, does not refuse: only a `true` does. The pools are closed before the refusal leaves.
+ *
+ * @param pools - The pools just built.
+ * @throws DatabaseException `database.invalid_options` naming `admin.shouldRefuseWritableRole`
+ *   when the role is a superuser or can write; the read's own error when the read failed.
+ */
+async function refuseWritableAdminRole(pools: PoolPair): Promise<void> {
+  try {
+    const outcome = await readAdminAccess(pools.admin, {
+      timeoutMs: ADMIN_ROLE_CHECK_TIMEOUT_MS,
+      signal: new AbortController().signal
+    })
+    if (outcome.status === 'ok' && outcome.data.canWrite === true) {
+      throw new DatabaseException(DATABASE_ERROR_CODES.INVALID_OPTIONS, {
+        option: 'admin.shouldRefuseWritableRole',
+        rule: 'the admin role must be read-only: it is a superuser or can write'
+      })
+    }
+  } catch (error) {
+    await closePools(pools, 0)
+    throw error
+  }
+}
+
 /**
  * Opens the adapter: loads the driver and builds the pools. No socket is opened.
  *
@@ -113,8 +145,21 @@ async function runOpen(
     throw notReady(runtime.phase.state)
   }
   const pools = buildPools(pg.Pool, resolved, context.observer)
-  runtime.driverVersion = readDriverVersion()
+  // The pools are tracked before anything is awaited, so a `close` that begins during the role
+  // check closes them, and the check cannot bring a closed adapter back.
   runtime.phase = { state: 'open', pools }
+  if (resolved.shouldRefuseWritableAdminRole) {
+    try {
+      await refuseWritableAdminRole(pools)
+    } catch (error) {
+      runtime.phase = { state: 'closed' }
+      throw error
+    }
+    if (runtime.phase.state !== 'open') {
+      throw notReady(runtime.phase.state)
+    }
+  }
+  runtime.driverVersion = readDriverVersion()
 }
 
 /**

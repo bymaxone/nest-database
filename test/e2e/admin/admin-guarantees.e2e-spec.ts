@@ -622,7 +622,8 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin guarantees', (major) => {
       'refuses a planted write inside the envelope with 25006 and keeps the connection usable',
       async () => {
         // Scenario: the test sends an INSERT through the read envelope. A role that holds INSERT
-        // proves that it is the read-only transaction, not a missing privilege, that refuses it; the
+        // proves that it is the read-only transaction, not a missing privilege, that refuses it (the table
+        // is schema-qualified, because the envelope pins the search_path to pg_catalog); the
         // role of the setup guide is refused too. The next read on the same pool succeeds.
         const { server, superuser } = requireFixture(fixture)
         const table = uniqueName('e2e_plant')
@@ -647,7 +648,7 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin guarantees', (major) => {
         try {
           for (const { label, pool } of pools) {
             const refusal = await runInReadEnvelope(pool, context, (client) =>
-              client.query(`INSERT INTO ${table} VALUES (1)`)
+              client.query(`INSERT INTO public.${table} VALUES (1)`)
             ).then(
               () => undefined,
               (error: unknown) => error

@@ -96,7 +96,7 @@ on top.
 - **No free-form query** — No method accepts SQL, a filter, an identifier or a connection string
 - **Read-only three times over** — A build gate on every statement, a read-only transaction on the server, and a proof under a role that cannot write
 - **Secrets never returned** — The connection string, hosts and credentials appear in no result, error, event field or metric
-- **Statement text proved free of constants** — Returned only when a deterministic check finds no literal in it, capped, and withheld when it matches a sensitive pattern; the pattern list is extensible and cannot be turned off
+- **Statement text proved free of constants** — Returned only for query statements, and only when a deterministic check finds no literal in it, capped, and withheld when it matches a sensitive pattern; utility statements are withheld; the pattern list is extensible and cannot be turned off
 - **Masked client addresses** — `203.0.113.x`, masked before grouping, with a flag when a count is a floor
 
 ### 🧩 Developer Experience
@@ -354,12 +354,24 @@ adapter's `pool` option, not of the module options.
 
 The admin pool is configured through `admin`:
 
-| Option                   | Purpose                                                              | Default              |
-| ------------------------ | -------------------------------------------------------------------- | -------------------- |
-| `admin.connectionString` | Credentials of a dedicated monitoring role                           | the connection's own |
-| `admin.user`             | The monitoring role, when no URL is given; requires `admin.password` | the connection's own |
-| `admin.password`         | A string or a function; requires `admin.user`                        | the connection's own |
-| `admin.maxConnections`   | Most connections the admin pool opens; integer, 1 to 5               | `2`                  |
+| Option                           | Purpose                                                              | Default              |
+| -------------------------------- | -------------------------------------------------------------------- | -------------------- |
+| `admin.connectionString`         | Credentials of a dedicated monitoring role                           | the connection's own |
+| `admin.user`                     | The monitoring role, when no URL is given; requires `admin.password` | the connection's own |
+| `admin.password`                 | A string or a function; requires `admin.user`                        | the connection's own |
+| `admin.maxConnections`           | Most connections the admin pool opens; integer, 1 to 5               | `2`                  |
+| `admin.shouldRefuseWritableRole` | Refuses the boot when the admin role is a superuser or can write     | `false`              |
+
+`admin.shouldRefuseWritableRole` refuses only what it sees: a superuser, the role attributes that
+create roles or databases or write server files, `pg_write_all_data`, the right to create in the
+database or a schema, and a privilege to write on a table (the schemas and the tables examined are each bounded). It does
+not see writable views, sequences or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or
+`rolbypassrls`. A scan of schemas or tables cut at its limit that found nothing answers `null` and does not refuse. A
+role read that throws does refuse the boot, with the error the read raised.
+
+Every admin session starts with `default_transaction_read_only = on`, sent as the `options` startup
+parameter. A connection URL that carries its own `options` parameter replaces it: the driver lets URL
+parameters override the pool configuration. The read envelope stays read-only either way.
 
 How the neutral pool budget reaches `pg`: `max` → `max`, `min` → `min`, `acquireTimeoutMs` →
 `connectionTimeoutMillis` (the library refuses `0`, because a caller that waits for ever is an
@@ -462,6 +474,15 @@ A raw driver error, an ORM error that keeps the driver's on `cause`, and an ORM 
 `outageClassifiers` entry are all errors "in which an outage is found". An ORM that wraps the
 driver's error in a class of its own, without keeping it on `cause`, needs one `outageClassifiers`
 entry written once in the wiring; the interceptor and `guard` both use it.
+
+A failure the driver raises on the client, with no SQLSTATE (a SASL/SCRAM exchange that fails, for
+example), is not classified as an outage: it surfaces raw, as a defect does.
+
+When an admin read is aborted by the caller's `signal` or outlives its deadline, the library sends the
+server a cancel request on a separate connection, so the statement stops on the server and not only on
+the client. It is the driver's own protocol message, built the way the driver builds its own cancel: from the
+session's process id and secret key, over a connection that carries the session's TLS settings; when the session uses TLS, the request is
+sent only once that connection is secure. A server that rejects it leaves the statement to its server-side time limit.
 
 The 503 body is the exception's own response object:
 

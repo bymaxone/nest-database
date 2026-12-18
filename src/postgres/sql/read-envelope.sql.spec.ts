@@ -19,14 +19,15 @@ describe('the read envelope statements', () => {
     expect(READ_ENVELOPE_BEGIN).toBe('BEGIN TRANSACTION READ ONLY')
   })
 
-  it('sets the three limits through set_config, local to the transaction', () => {
+  it('sets the limits and the search path through set_config, local to the transaction', () => {
     // Scenario: `true` as the third argument keeps each setting inside the transaction, so
-    // nothing is set at session level.
+    // nothing is set at session level; the path is the catalog alone.
     expect(READ_ENVELOPE_SET_LIMITS).toBe(
       [
         "SELECT pg_catalog.set_config('statement_timeout', $1, true),",
         "       pg_catalog.set_config('lock_timeout', $2, true),",
-        "       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true)"
+        "       pg_catalog.set_config('idle_in_transaction_session_timeout', $3, true),",
+        "       pg_catalog.set_config('search_path', 'pg_catalog', true)"
       ].join('\n')
     )
   })

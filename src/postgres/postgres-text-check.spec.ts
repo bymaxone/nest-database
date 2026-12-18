@@ -7,7 +7,12 @@
  * decided by rule 3 has its stated verdict; the check runs in linear time.
  * Mocks: none.
  */
-import { hasPostgresConstant } from './postgres-text-check'
+import {
+  hasPostgresConstant,
+  isQueryStatement,
+  namesPostgresRole,
+  leadingWords
+} from './postgres-text-check'
 
 /** The list marker of §11.5, spelled out once for the rows that vary it. */
 const MARKER = '/*, ... */'
@@ -387,5 +392,196 @@ describe('hasPostgresConstant, the source', () => {
     expect(hasPostgresConstant("a = 'x'", false)).toBe(true)
     expect(hasPostgresConstant('a = $1', false)).toBe(false)
     expect(hasPostgresConstant("a = 'x'", false)).toBe(true)
+  })
+})
+
+describe('namesPostgresRole', () => {
+  /** Each statement that puts a role name in its text, in a spelling the server may keep. */
+  it.each([
+    'SET ROLE app',
+    'set  role\napp',
+    'SET LOCAL ROLE app',
+    'SET SESSION ROLE app',
+    'RESET ROLE',
+    'SET SESSION AUTHORIZATION app',
+    'SET LOCAL SESSION AUTHORIZATION app',
+    'SET AUTHORIZATION app',
+    'ALTER ROLE app SET search_path = x',
+    'ALTER USER app',
+    'ALTER GROUP app',
+    'CREATE ROLE app',
+    'CREATE USER app',
+    'DROP ROLE app',
+    'GRANT SELECT ON t TO app',
+    'grant app to other',
+    'REVOKE SELECT ON t FROM app',
+    'REASSIGN OWNED BY a TO b',
+    'DROP OWNED BY a',
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA s GRANT SELECT ON TABLES TO app',
+    'SET session_authorization TO app_admin',
+    'set  SESSION_AUTHORIZATION = app',
+    'SET LOCAL session_authorization TO app',
+    'SET SESSION session_authorization TO app',
+    'RESET session_authorization',
+    'reset\tSession_Authorization',
+    'SET "role" TO x',
+    'SET LOCAL "role" TO x',
+    'SET SESSION "session_authorization" TO x',
+    'RESET "role"',
+    'REASSIGN "OWNED" BY a TO b',
+    'SET "search_path" TO x',
+    'ALTER "role" app',
+    'CREATE "user" app',
+    'DROP "group" app',
+    'ALTER TABLE t OWNER TO app',
+    'alter table t\n  owner\tto app',
+    'ALTER Sequence s Owner To app',
+    'ALTER SCHEMA s OWNER TO app',
+    'ALTER DATABASE d OWNER TO app',
+    'ALTER FOREIGN DATA WRAPPER w OWNER TO app',
+    'ALTER LARGE OBJECT 1 OWNER TO app',
+    'CREATE DATABASE d OWNER app',
+    'CREATE DATABASE d WITH OWNER = app',
+    'create database d with   Owner   app',
+    'CREATE SCHEMA s AUTHORIZATION app',
+    'create schema authorization app',
+    'CREATE POLICY p ON t TO app',
+    'create   policy p on t using (true)',
+    'ALTER POLICY p ON t TO app',
+    'CREATE USER MAPPING FOR app SERVER s',
+    'ALTER USER MAPPING FOR app SERVER s OPTIONS (x $1)',
+    'DROP USER MAPPING FOR app SERVER s',
+    'drop  user   mapping for app server s',
+    'COMMENT ON ROLE app IS $1',
+    'comment on  Role app is $1',
+    'COMMENT ON GROUP app IS $1',
+    'SECURITY LABEL ON ROLE app IS $1',
+    'SECURITY LABEL FOR selinux ON ROLE app IS $1',
+    'security label for p on user app is $1',
+    'ALTER "table" t OWNER TO app',
+    'CREATE "SCHEMA" s AUTHORIZATION app'
+  ])('names a role in %j', (text) => {
+    // Arrange / Act / Assert
+    expect(namesPostgresRole(text)).toBe(true)
+  })
+
+  /** Each text that names no role: reads, other utility statements, a word that merely begins alike. */
+  it.each([
+    '',
+    '   ',
+    'SELECT role FROM t WHERE x = $1',
+    'SET search_path = x',
+    'SET statement_timeout = $1',
+    'SET LOCAL statement_timeout = $1',
+    'SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+    'SET LOCAL SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+    'SET LOCAL x AUTHORIZATION',
+    'RESET search_path',
+    'SET',
+    'ALTER TABLE t ADD COLUMN c int',
+    'ALTER',
+    'CREATE TABLE t (a int)',
+    'CREATE INDEX i ON t (a)',
+    'DROP TABLE t',
+    'DROP',
+    'REASSIGN',
+    'GRANTED',
+    'ROLE',
+    '"SET" ROLE app',
+    '$1 ROLE app',
+    'SELECT "role" FROM t',
+    'ALTER TABLE t ADD COLUMN role text',
+    'ALTER TABLE t ADD COLUMN owners int',
+    'CREATE TABLE t (owner_id int)',
+    'CREATE USERS',
+    'CREATE USER_MAPPING',
+    'COMMENT ON TABLE t IS $1',
+    'SECURITY LABEL ON TABLE t IS $1',
+    'COMMENT',
+    'SECURITY',
+    'DROP USERMAPPING'
+  ])('names no role in %j', (text) => {
+    // Arrange / Act / Assert
+    expect(namesPostgresRole(text)).toBe(false)
+  })
+})
+
+describe('leadingWords', () => {
+  it.each([
+    ['a b c d e f', 4, ['a', 'b', 'c', 'd']],
+    ['SET  Role\napp', 3, ['set', 'role', 'app']],
+    ['one', 4, ['one']],
+    ['', 4, []]
+  ])('reads at most the requested count from %j', (text, count, expected) => {
+    // Arrange / Act / Assert
+    expect(leadingWords(text, count)).toStrictEqual(expected)
+  })
+
+  it.each([
+    ['set $1 role', ['set']],
+    ['set "role" app', ['set']],
+    ['set ; role', ['set']],
+    ['"set" role', []],
+    ['$1', []]
+  ])('stops at the first token that is not a plain word in %j', (text, expected) => {
+    // Arrange / Act / Assert
+    expect(leadingWords(text, 4)).toStrictEqual(expected)
+  })
+})
+
+describe('isQueryStatement', () => {
+  it.each([
+    'SELECT 1',
+    'select a from t where b = $1',
+    'Select\n a',
+    'INSERT INTO t VALUES ($1)',
+    'update t set a = $1',
+    'DELETE FROM t',
+    'MERGE INTO t USING s ON true WHEN MATCHED THEN DELETE',
+    'WITH x AS (SELECT 1) SELECT * FROM x',
+    'with x as (select 1) insert into t select * from x',
+    'VALUES ($1)',
+    'TABLE t',
+    'EXPLAIN SELECT 1',
+    'explain  select 1',
+    'EXPLAIN ANALYZE SELECT 1',
+    'EXPLAIN VERBOSE UPDATE t SET a = $1',
+    'Explain Analyze With x As (Select 1) Select * From x'
+  ])('is a query statement: %j', (text) => {
+    expect(isQueryStatement(text)).toBe(true)
+  })
+
+  it.each([
+    '',
+    '   ',
+    'SET ROLE app',
+    'SET U&"\\0072ole" TO app_admin',
+    'RESET U&"role"',
+    'SET LOCAL U&"session_authorization" TO app',
+    'u&"select" 1',
+    '"select" 1',
+    '$1',
+    '(SELECT 1)',
+    '/* x */ SELECT 1',
+    'CREATE SCHEMA s GRANT SELECT ON t TO bob',
+    'ALTER DATABASE d SET role TO r',
+    'ALTER TABLE t ADD COLUMN c int',
+    'GRANT SELECT ON t TO app',
+    'DO $$ BEGIN END $$',
+    'CALL p()',
+    'COPY t TO STDOUT',
+    'VACUUM t',
+    'EXPLAIN',
+    'EXPLAIN ANALYZE',
+    'EXPLAIN ANALYZE VERBOSE SELECT 1',
+    'EXPLAIN (ANALYZE) SELECT 1',
+    'EXPLAIN SET ROLE app',
+    'EXPLAIN ANALYZE SET ROLE app',
+    'EXPLAIN ANALYZE CREATE TABLE t AS SELECT 1',
+    'SELECTED',
+    'SELECT'.slice(1),
+    'withs x'
+  ])('is not a query statement: %j', (text) => {
+    expect(isQueryStatement(text)).toBe(false)
   })
 })
