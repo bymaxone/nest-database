@@ -474,8 +474,8 @@ example), is not classified as an outage: it surfaces raw, as a defect does.
 When an admin read is aborted by the caller's `signal` or outlives its deadline, the library sends the
 server a cancel request on a separate connection, so the statement stops on the server and not only on
 the client. It is the driver's own protocol message, built the way the driver builds its own cancel: from the
-session's process id and secret key, over a connection that uses the session's TLS settings and is upgraded
-before the request is sent. A server that rejects it leaves the statement to its server-side time limit.
+session's process id and secret key, over a connection that carries the session's TLS settings; when the session uses TLS, the request is
+sent only once that connection is secure. A server that rejects it leaves the statement to its server-side time limit.
 
 The 503 body is the exception's own response object:
 
