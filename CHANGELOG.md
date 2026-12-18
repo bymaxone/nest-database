@@ -22,8 +22,8 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 - `applicationName` is validated: a string of at most 57 UTF-8 bytes without control characters, so the name and the `:admin` suffix fit the 63 bytes the server keeps. The admin sort key is looked up as an own member of the statement map.
 - Every admin session starts with `default_transaction_read_only = on` (the `options` startup parameter), in addition to the read-only transaction of each read.
 - A read aborted by the caller's `signal`, or past its deadline, sends the server a cancel request, so the statement stops on the server and not only on the client. Destroying the socket alone left it running.
-- The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means. The test of the statements now flags a call qualified by a schema other than `pg_catalog`.
-- The statement text of a utility statement that names a role (`SET ROLE`, `SET SESSION AUTHORIZATION`, `ALTER ROLE … SET`, `GRANT … TO`, `CREATE`/`ALTER`/`DROP` of a role, user or group) is withheld with `textWithheldReason: 'sensitive_pattern'`.
+- The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means.
+- The statement text of a utility statement that names a role is withheld with `textWithheldReason: 'sensitive_pattern'`.
 
 ### Fixed
 
