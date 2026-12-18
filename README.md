@@ -1136,6 +1136,7 @@ within `shutdownTimeoutMs`. A connection still checked out at the deadline is de
 14. **A cancel that fails after the adapter has closed is not reported** (no channel remains).
 15. **Catalog identifiers and versions are returned verbatim.** A schema, table or index name, and `serverVersion`, reach the response exactly as the server spelled them. The host encodes them for the medium it shows them in (HTML, a terminal, a log line).
 16. **Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is a lower bound, and the result says so.
+17. **The role closure is not bounded by the scan limit.** On PostgreSQL 16+ the roles the admin role can become are followed to a fixed point, and the cost grows with the depth of an unbroken `ADMIN`/`SET` chain. Measured on PostgreSQL 19.0, a chain 3000 roles deep takes 5.9 s and about 1700 deep passes the default 2 s read timeout; the read then fails with `57014` and returns no value, so nothing is fabricated. Only a database operator can build such a chain.
 
 ---
 

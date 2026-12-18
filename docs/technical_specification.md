@@ -3481,7 +3481,8 @@ SELECT pg_catalog.count(*)::text AS examined,
 ```
 
 **Statement D — roles the current role can switch to, and what the role and they own.** `$1` is the
-scan limit plus one, and every scan is bounded by it.
+scan limit plus one. The catalog scans are bounded by it; the PostgreSQL 16+ role closure (`occupied`)
+is not, and its cost grows with the depth of the ADMIN/SET chain (L15).
 
 ```sql
 WITH RECURSIVE occupied AS (
@@ -5210,6 +5211,12 @@ the contract by accident.
     does not examine functions, sequences or large objects.
 14. **L14 — Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is
     a lower bound, and the result says so (§13.5).
+15. **L15 — The role closure is not bounded by the scan limit.** On PostgreSQL 16+ the roles the
+    current role can become are followed to a fixed point, and the cost grows with the depth of an
+    unbroken ADMIN/SET chain, quadratically. Measured on PostgreSQL 19.0: a chain 3000 roles deep
+    takes 5.9 s, and about 1700 deep passes the default 2 s read timeout. The read then ends with
+    SQLSTATE `57014` and returns no value, so nothing is fabricated. Only a database operator can
+    build such a chain.
 
 ---
 
