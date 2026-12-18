@@ -281,7 +281,8 @@ describe('T8 The admin role reads application data', () => {
   /** The relations of every statement are the server's catalogs and the extension's views. */
   it('names only pg_catalog relations and the extension views in every statement', () => {
     // Arrange
-    const relations = RAW_STATEMENTS.flatMap((text) => {
+    const relations = RAW_STATEMENTS.flatMap((raw) => {
+      const text = raw.replaceAll('WITH RECURSIVE', 'WITH')
       const common = [
         ...text.matchAll(/(?:\bWITH|,)\s+(\w+)\s+AS\s+\(/gi),
         ...text.matchAll(/(?:\bWITH|,)\s+(\w+)\s+AS\s+MATERIALIZED\s+\(/gi)

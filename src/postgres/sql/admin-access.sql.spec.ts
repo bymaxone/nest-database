@@ -28,13 +28,38 @@ describe('the admin-access statements', () => {
     // makes its sub-select return NULL.
     expect(ADMIN_ACCESS_ROLE).toBe(
       [
+        'WITH RECURSIVE occupied AS (',
+        '  SELECT u.oid',
+        '    FROM pg_catalog.pg_roles AS u',
+        '   WHERE u.rolname = current_user',
+        '   UNION',
+        '  SELECT y.oid',
+        '    FROM occupied AS n',
+        '    JOIN pg_catalog.pg_roles AS y',
+        "      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
+        "              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')",
+        "                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))",
+        '                                  FROM pg_catalog.pg_auth_members AS m',
+        '                                 WHERE m.roleid = y.oid',
+        '                                   AND m.admin_option), false)',
+        '              ELSE false',
+        '         END',
+        ')',
         'SELECT r.rolsuper AS is_superuser,',
         '       r.rolcreaterole AS can_create_role,',
         '       r.rolcreatedb AS can_create_database,',
-        "       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')",
+        "       (SELECT CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
+        "                    THEN pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')",
+        '                         OR w.oid IN (SELECT o.oid FROM occupied AS o)',
+        "                    ELSE pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')",
+        '               END',
         '          FROM pg_catalog.pg_roles AS w',
         "         WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,",
-        "       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER'))",
+        "       (SELECT pg_catalog.bool_or(CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
+        "                                       THEN pg_catalog.pg_has_role(current_user, f.oid, 'USAGE')",
+        '                                            OR f.oid IN (SELECT o.oid FROM occupied AS o)',
+        "                                       ELSE pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER')",
+        '                                  END)',
         '          FROM pg_catalog.pg_roles AS f',
         "         WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,",
         "       pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database",
@@ -89,15 +114,31 @@ describe('the admin-access statements', () => {
   })
 
   it('scans the roles it can switch to and what they may write (statement D)', () => {
-    // Scenario: three bounded scans, each by `$1`; `SET` from version 16 and `MEMBER` before it.
+    // Scenario: six bounded scans, each by `$1`; `SET` from version 16 and `MEMBER` before it.
     expect(ADMIN_ACCESS_SWITCHABLE).toBe(
       [
-        'WITH reachable AS (',
+        'WITH RECURSIVE occupied AS (',
+        '  SELECT u.oid',
+        '    FROM pg_catalog.pg_roles AS u',
+        '   WHERE u.rolname = current_user',
+        '   UNION',
+        '  SELECT y.oid',
+        '    FROM occupied AS n',
+        '    JOIN pg_catalog.pg_roles AS y',
+        "      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
+        "              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')",
+        "                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))",
+        '                                  FROM pg_catalog.pg_auth_members AS m',
+        '                                 WHERE m.roleid = y.oid',
+        '                                   AND m.admin_option), false)',
+        '              ELSE false',
+        '         END',
+        '), reachable AS (',
         '  SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb',
         '    FROM pg_catalog.pg_roles AS x',
         '   WHERE x.rolname <> current_user',
         "     AND CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000",
-        "              THEN pg_catalog.pg_has_role(current_user, x.oid, 'SET')",
+        '              THEN x.oid IN (SELECT o.oid FROM occupied AS o)',
         "              ELSE pg_catalog.pg_has_role(current_user, x.oid, 'MEMBER')",
         '         END',
         '   ORDER BY x.oid',
@@ -116,19 +157,62 @@ describe('the admin-access statements', () => {
         '    FROM reachable AS a',
         '   CROSS JOIN relations AS b',
         '   LIMIT $1',
+        '), owned_relations AS (',
+        '  SELECT c.relowner AS owner_oid',
+        '    FROM pg_catalog.pg_class AS c',
+        '    JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace',
+        "   WHERE c.relkind IN ('r', 'p', 'v', 'f', 'S', 'm')",
+        "     AND s.nspname <> 'information_schema'",
+        "     AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
+        '   ORDER BY c.oid',
+        '   LIMIT $1',
+        '), owned_schemas AS (',
+        '  SELECT s.nspowner AS owner_oid',
+        '    FROM pg_catalog.pg_namespace AS s',
+        "   WHERE s.nspname <> 'information_schema'",
+        "     AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
+        '   ORDER BY s.oid',
+        '   LIMIT $1',
+        '), owned_functions AS (',
+        '  SELECT f.proowner AS owner_oid',
+        '    FROM pg_catalog.pg_proc AS f',
+        '    JOIN pg_catalog.pg_namespace AS s ON s.oid = f.pronamespace',
+        "   WHERE s.nspname <> 'information_schema'",
+        "     AND pg_catalog.left(s.nspname, 3) <> 'pg_'",
+        '   ORDER BY f.oid',
+        '   LIMIT $1',
+        '), owners AS (',
+        '  SELECT owner_oid FROM owned_relations',
+        '   UNION ALL',
+        '  SELECT owner_oid FROM owned_schemas',
+        '   UNION ALL',
+        '  SELECT owner_oid FROM owned_functions',
         ')',
         'SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,',
         '       (SELECT pg_catalog.count(*) FROM relations)::text AS relations_examined,',
         '       (SELECT pg_catalog.count(*) FROM pairs)::text AS pairs_examined,',
+        '       (SELECT pg_catalog.count(*) FROM owned_relations)::text AS owned_relations_examined,',
+        '       (SELECT pg_catalog.count(*) FROM owned_schemas)::text AS owned_schemas_examined,',
+        '       (SELECT pg_catalog.count(*) FROM owned_functions)::text AS owned_functions_examined,',
         '       coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb',
-        "                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))",
+        "                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE')",
+        "                    OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, w.oid, 'USAGE'))",
+        '                          FROM pg_catalog.pg_roles AS w',
+        "                         WHERE w.rolname IN ('pg_write_all_data', 'pg_write_server_files',",
+        "                                             'pg_execute_server_program')",
+        '                           AND w.oid <> a.oid), false))',
         '                   FROM reachable AS a), false) AS can_switch_to_privileged,',
         "       coalesce((SELECT pg_catalog.bool_or(CASE WHEN p.relkind = 'S'",
         "                    THEN pg_catalog.has_sequence_privilege(p.role_oid, p.relation_oid, 'UPDATE')",
         "                    ELSE pg_catalog.has_table_privilege(p.role_oid, p.relation_oid, 'DELETE, TRUNCATE')",
         "                         OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')",
         '                    END)',
-        '                   FROM pairs AS p), false) AS can_switch_to_write'
+        '                   FROM pairs AS p), false) AS can_switch_to_write,',
+        "       coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))",
+        '                   FROM owners AS o), false) AS has_owned_object,',
+        "       coalesce((SELECT pg_catalog.bool_or((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, o.owner_oid, 'USAGE'))",
+        '                                          FROM reachable AS a))',
+        '                   FROM (SELECT DISTINCT owner_oid FROM owners) AS o), false) AS can_switch_to_owning'
       ].join('\n')
     )
   })
@@ -152,11 +236,11 @@ describe('the admin-access statements', () => {
   })
 
   it('binds only the scan limit of statements B, C and D, and ends none with a semicolon', () => {
-    // Scenario: statement A takes no value; B, C and D take `$1` and nothing else, D three times.
+    // Scenario: statement A takes no value; B, C and D take `$1` and nothing else, D six times.
     expect(ADMIN_ACCESS_ROLE).not.toContain('$')
     expect(ADMIN_ACCESS_SCHEMAS.match(/\$\d+/g)).toEqual(['$1'])
     expect(ADMIN_ACCESS_TABLES.match(/\$\d+/g)).toEqual(['$1'])
-    expect(ADMIN_ACCESS_SWITCHABLE.match(/\$\d+/g)).toEqual(['$1', '$1', '$1'])
+    expect(ADMIN_ACCESS_SWITCHABLE.match(/\$\d+/g)).toEqual(Array(6).fill('$1'))
     for (const [, text] of STATEMENTS) {
       expect(text).not.toContain(';')
     }

@@ -66,8 +66,13 @@ function scriptAdminPool(
             roles_examined: '0',
             relations_examined: '4',
             pairs_examined: '0',
+            owned_relations_examined: '0',
+            owned_schemas_examined: '0',
+            owned_functions_examined: '0',
             can_switch_to_privileged: false,
-            can_switch_to_write: false
+            can_switch_to_write: false,
+            has_owned_object: false,
+            can_switch_to_owning: false
           }
         ]
       })

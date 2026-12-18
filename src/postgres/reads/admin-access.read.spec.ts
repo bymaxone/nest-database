@@ -56,8 +56,13 @@ const SWITCHABLE_ROW = {
   roles_examined: '0',
   relations_examined: '40',
   pairs_examined: '0',
+  owned_relations_examined: '0',
+  owned_schemas_examined: '0',
+  owned_functions_examined: '0',
   can_switch_to_privileged: false,
-  can_switch_to_write: false
+  can_switch_to_write: false,
+  has_owned_object: false,
+  can_switch_to_owning: false
 }
 
 /** Statement C's row with nothing granted. */
@@ -105,7 +110,9 @@ function roleOf(isSet: boolean | null): PostgresAdminRole {
     canWriteTable: isSet,
     canWriteSequence: isSet,
     canSwitchToPrivilegedRole: isSet,
-    canSwitchToWritingRole: isSet
+    canSwitchToWritingRole: isSet,
+    hasOwnedObject: isSet,
+    canSwitchToOwningRole: isSet
   }
 }
 
@@ -254,8 +261,13 @@ describe('queryAdminRole', () => {
             roles_examined: '2',
             relations_examined: '9',
             pairs_examined: '18',
+            owned_relations_examined: '9',
+            owned_schemas_examined: '2',
+            owned_functions_examined: '4',
             can_switch_to_privileged: false,
-            can_switch_to_write: true
+            can_switch_to_write: true,
+            has_owned_object: false,
+            can_switch_to_owning: true
           }
         ]
       }
@@ -274,7 +286,9 @@ describe('queryAdminRole', () => {
       canWriteTable: false,
       canWriteSequence: true,
       canSwitchToPrivilegedRole: false,
-      canSwitchToWritingRole: true
+      canSwitchToWritingRole: true,
+      hasOwnedObject: false,
+      canSwitchToOwningRole: true
     })
   })
 
@@ -313,7 +327,9 @@ describe('queryAdminRole', () => {
       canWriteTable: false,
       canWriteSequence: false,
       canSwitchToPrivilegedRole: false,
-      canSwitchToWritingRole: false
+      canSwitchToWritingRole: false,
+      hasOwnedObject: false,
+      canSwitchToOwningRole: false
     })
   })
 
@@ -342,7 +358,15 @@ describe('queryAdminRole', () => {
       schemas: { rows: [{ examined: '3', can_create: 'f' }] },
       tables: { rows: [{ examined: '3', can_write: 0, can_write_sequence: 'f' }] },
       switchable: {
-        rows: [{ ...SWITCHABLE_ROW, can_switch_to_privileged: 1, can_switch_to_write: 't' }]
+        rows: [
+          {
+            ...SWITCHABLE_ROW,
+            can_switch_to_privileged: 1,
+            can_switch_to_write: 't',
+            has_owned_object: 0,
+            can_switch_to_owning: 'f'
+          }
+        ]
       }
     })
 
@@ -355,7 +379,9 @@ describe('queryAdminRole', () => {
       canWriteTable: null,
       canWriteSequence: null,
       canSwitchToPrivilegedRole: null,
-      canSwitchToWritingRole: null
+      canSwitchToWritingRole: null,
+      hasOwnedObject: null,
+      canSwitchToOwningRole: null
     })
   })
 
@@ -390,6 +416,41 @@ describe('queryAdminRole', () => {
       'the pairs of switchable roles and relations',
       { switchable: { rows: [{ ...SWITCHABLE_ROW, pairs_examined: '10001' }] } },
       'canSwitchToWritingRole'
+    ],
+    [
+      'the owned relations',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_relations_examined: '10001' }] } },
+      'hasOwnedObject'
+    ],
+    [
+      'the owned schemas',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_schemas_examined: '10001' }] } },
+      'hasOwnedObject'
+    ],
+    [
+      'the owned functions',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_functions_examined: '10001' }] } },
+      'hasOwnedObject'
+    ],
+    [
+      'the owned relations, for the roles it can switch to',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_relations_examined: '10001' }] } },
+      'canSwitchToOwningRole'
+    ],
+    [
+      'the owned schemas, for the roles it can switch to',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_schemas_examined: '10001' }] } },
+      'canSwitchToOwningRole'
+    ],
+    [
+      'the owned functions, for the roles it can switch to',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, owned_functions_examined: '10001' }] } },
+      'canSwitchToOwningRole'
+    ],
+    [
+      'the roles it can switch to, for the owning ones',
+      { switchable: { rows: [{ ...SWITCHABLE_ROW, roles_examined: '10001' }] } },
+      'canSwitchToOwningRole'
     ]
   ] as const)(
     'gives null for a cut scan of %s that found nothing',
@@ -487,7 +548,7 @@ describe('queryAdminRole', () => {
 })
 
 describe('the admin-role output carries no secret', () => {
-  it('keeps every sentinel out of the eleven members of queryAdminRole', async () => {
+  it('keeps every sentinel out of every member of queryAdminRole', async () => {
     // Scenario: the server sends a sentinel in every alias of statement A and in extra columns
     // such as the role name and a connection string; each member is a boolean or null, so the
     // serialized role holds none of them.
@@ -511,8 +572,13 @@ describe('the admin-role output carries no secret', () => {
             roles_examined: '1',
             relations_examined: '1',
             pairs_examined: '1',
+            owned_relations_examined: '1',
+            owned_schemas_examined: '1',
+            owned_functions_examined: '1',
             can_switch_to_privileged: SENTINELS[1],
             can_switch_to_write: SENTINELS[2],
+            has_owned_object: SENTINELS[0],
+            can_switch_to_owning: SENTINELS[3],
             rolname: SENTINELS[3]
           }
         ]

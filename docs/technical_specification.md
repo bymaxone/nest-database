@@ -3304,11 +3304,14 @@ export interface PostgresAdminRole {
   canCreateRole: boolean | null
   /** `pg_roles.rolcreatedb`: "Role can create databases". */
   canCreateDatabase: boolean | null
-  /** The role is a direct or indirect member of `pg_write_all_data`, inheriting it or not. */
+  /**
+   * The role is a direct or indirect member of `pg_write_all_data`, inheriting it or not. From
+   * PostgreSQL 16 a membership granted with neither `INHERIT` nor `SET` is not counted.
+   */
   canWriteAllData: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_server_files` or of
-   * `pg_execute_server_program`, inheriting it or not.
+   * `pg_execute_server_program`, with the same rule as `canWriteAllData`.
    */
   canWriteServerFiles: boolean | null
   /** The role holds `CREATE` on the current database. */
@@ -3324,8 +3327,9 @@ export interface PostgresAdminRole {
   /** The role holds `UPDATE` on at least one sequence outside the system schemas. */
   canWriteSequence: boolean | null
   /**
-   * The role can switch to a role that is a superuser, can create roles or databases, or holds
-   * `CREATE` on the current database.
+   * The role can switch to a role that is a superuser, can create roles or databases, holds
+   * `CREATE` on the current database, or inherits `pg_write_all_data`, `pg_write_server_files` or
+   * `pg_execute_server_program`.
    */
   canSwitchToPrivilegedRole: boolean | null
   /**
@@ -3333,6 +3337,17 @@ export interface PostgresAdminRole {
    * `canWriteSequence` on a relation outside the system schemas.
    */
   canSwitchToWritingRole: boolean | null
+  /**
+   * The role, or a role it inherits from, owns a table, partitioned table, view, foreign table,
+   * materialized view or sequence, a schema or a function outside the system schemas. An owner
+   * can drop, alter or truncate what it owns and grant itself its privileges back, whatever its
+   * own privileges say.
+   */
+  hasOwnedObject: boolean | null
+  /**
+   * The role can switch to a role that owns what `hasOwnedObject` names.
+   */
+  canSwitchToOwningRole: boolean | null
 }
 
 export interface PostgresServerSection {
@@ -3366,8 +3381,9 @@ applicable for permission checking", in the database the connection addresses:
 2. it can create roles or databases;
 3. it is a member of `pg_write_all_data` ("allows writing all data (tables, views, sequences, large
    objects), as if having INSERT, UPDATE, and DELETE rights on those objects"), whether or not it
-   inherits the role's privileges;
-4. it is a member of `pg_write_server_files` or `pg_execute_server_program`, inheriting or not (the
+   inherits the role's privileges (from PostgreSQL 16, unless the membership was granted with
+   neither `INHERIT` nor `SET`);
+4. it is a member of `pg_write_server_files` or `pg_execute_server_program`, with the same rule (the
    documentation warns that these roles "could be used to gain superuser-level access");
 5. it holds `CREATE` on the database;
 6. it holds `CREATE` on a schema that is not a system schema;
@@ -3375,19 +3391,51 @@ applicable for permission checking", in the database the connection addresses:
    a foreign table outside the system schemas, table-wide or, for `INSERT` and `UPDATE`, on a
    column;
 8. it holds `UPDATE` on a sequence outside the system schemas;
-9. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds. A role that does
-   not inherit another's privileges holds none of them, and can still `SET ROLE` into it.
+9. it owns, or inherits the rights of a role that owns, a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
+   a schema or a function outside the system schemas: an owner can drop, alter or truncate what it
+   owns and grant itself any privilege on it, whatever its own privileges say;
+10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds, that owns or inherits an owner
+    of what condition 9 names, or that inherits `pg_write_all_data`, `pg_write_server_files` or
+    `pg_execute_server_program`. A role that does not inherit another's privileges holds none of them, and can
+    still `SET ROLE` into it. From version 16 a role that holds `ADMIN` on a role can grant it to itself with
+    `INHERIT` and `SET`, so a role it holds `ADMIN` on, directly, through a role it inherits or can switch to, or
+    through another such role, counts as a role it can switch to.
 
 **Statement A — role attributes and wide grants.** At most one row, by its shape.
 
 ```sql
+WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+)
 SELECT r.rolsuper AS is_superuser,
        r.rolcreaterole AS can_create_role,
        r.rolcreatedb AS can_create_database,
-       (SELECT pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
+       (SELECT CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+                    THEN pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')
+                         OR w.oid IN (SELECT o.oid FROM occupied AS o)
+                    ELSE pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
+               END
           FROM pg_catalog.pg_roles AS w
          WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,
-       (SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER'))
+       (SELECT pg_catalog.bool_or(CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+                                       THEN pg_catalog.pg_has_role(current_user, f.oid, 'USAGE')
+                                            OR f.oid IN (SELECT o.oid FROM occupied AS o)
+                                       ELSE pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER')
+                                  END)
           FROM pg_catalog.pg_roles AS f
          WHERE f.rolname IN ('pg_write_server_files', 'pg_execute_server_program')) AS can_write_server_files,
        pg_catalog.has_database_privilege(pg_catalog.current_database()::text, 'CREATE') AS can_create_in_database
@@ -3432,16 +3480,33 @@ SELECT pg_catalog.count(*)::text AS examined,
          LIMIT $1) AS t;
 ```
 
-**Statement D — roles the current role can switch to.** `$1` is the scan limit plus one. Three
-bounded scans: the roles, the relations of statement C, and their pairs.
+**Statement D — roles the current role can switch to, and what the role and they own.** `$1` is the
+scan limit plus one. The catalog scans are bounded by it; the PostgreSQL 16+ role closure (`occupied`)
+is not, and its cost grows with the depth of the ADMIN/SET chain (L15).
 
 ```sql
-WITH reachable AS (
+WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+), reachable AS (
   SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb
     FROM pg_catalog.pg_roles AS x
    WHERE x.rolname <> current_user
      AND CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
-              THEN pg_catalog.pg_has_role(current_user, x.oid, 'SET')
+              THEN x.oid IN (SELECT o.oid FROM occupied AS o)
               ELSE pg_catalog.pg_has_role(current_user, x.oid, 'MEMBER')
          END
    ORDER BY x.oid
@@ -3460,27 +3525,77 @@ WITH reachable AS (
     FROM reachable AS a
    CROSS JOIN relations AS b
    LIMIT $1
+), owned_relations AS (
+  SELECT c.relowner AS owner_oid
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS s ON s.oid = c.relnamespace
+   WHERE c.relkind IN ('r', 'p', 'v', 'f', 'S', 'm')
+     AND s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY c.oid
+   LIMIT $1
+), owned_schemas AS (
+  SELECT s.nspowner AS owner_oid
+    FROM pg_catalog.pg_namespace AS s
+   WHERE s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY s.oid
+   LIMIT $1
+), owned_functions AS (
+  SELECT f.proowner AS owner_oid
+    FROM pg_catalog.pg_proc AS f
+    JOIN pg_catalog.pg_namespace AS s ON s.oid = f.pronamespace
+   WHERE s.nspname <> 'information_schema'
+     AND pg_catalog.left(s.nspname, 3) <> 'pg_'
+   ORDER BY f.oid
+   LIMIT $1
+), owners AS (
+  SELECT owner_oid FROM owned_relations
+   UNION ALL
+  SELECT owner_oid FROM owned_schemas
+   UNION ALL
+  SELECT owner_oid FROM owned_functions
 )
 SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
        (SELECT pg_catalog.count(*) FROM relations)::text AS relations_examined,
        (SELECT pg_catalog.count(*) FROM pairs)::text AS pairs_examined,
+       (SELECT pg_catalog.count(*) FROM owned_relations)::text AS owned_relations_examined,
+       (SELECT pg_catalog.count(*) FROM owned_schemas)::text AS owned_schemas_examined,
+       (SELECT pg_catalog.count(*) FROM owned_functions)::text AS owned_functions_examined,
        coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb
-                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))
+                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE')
+                    OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, w.oid, 'USAGE'))
+                          FROM pg_catalog.pg_roles AS w
+                         WHERE w.rolname IN ('pg_write_all_data', 'pg_write_server_files',
+                                             'pg_execute_server_program')
+                           AND w.oid <> a.oid), false))
                    FROM reachable AS a), false) AS can_switch_to_privileged,
        coalesce((SELECT pg_catalog.bool_or(CASE WHEN p.relkind = 'S'
                     THEN pg_catalog.has_sequence_privilege(p.role_oid, p.relation_oid, 'UPDATE')
                     ELSE pg_catalog.has_table_privilege(p.role_oid, p.relation_oid, 'DELETE, TRUNCATE')
                          OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')
                     END)
-                   FROM pairs AS p), false) AS can_switch_to_write;
+                   FROM pairs AS p), false) AS can_switch_to_write,
+       coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))
+                   FROM owners AS o), false) AS has_owned_object,
+       coalesce((SELECT pg_catalog.bool_or((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, o.owner_oid, 'USAGE'))
+                                          FROM reachable AS a))
+                   FROM (SELECT DISTINCT owner_oid FROM owners) AS o), false) AS can_switch_to_owning;
 ```
 
 - `pg_roles` is "a publicly readable view of `pg_authid` that blanks out the password field", so
   statement A needs no privilege. No statement selects a role name.
-- `pg_has_role(…, 'MEMBER')` "denotes direct or indirect membership in the role without regard to
-  what specific privileges may be conferred", so a member that does not inherit the role is
-  reported; `USAGE` ("whether the privileges of the role are immediately available without doing
-  `SET ROLE`") would miss it. The predefined roles are looked up by name in `pg_roles` and passed by
+- Before version 16, `pg_has_role(…, 'MEMBER')` "denotes direct or indirect membership in the role
+  without regard to what specific privileges may be conferred", so a member that does not inherit
+  the role is reported. From 16 a membership carries the options `INHERIT` and `SET`, and statement
+  A reports the role when either holds: `USAGE` ("whether the privileges of the role are immediately
+  available without doing `SET ROLE`") is the inheritance, `SET` the switch. A grant `WITH INHERIT
+FALSE, SET FALSE` gives the member neither and is not reported, although `MEMBER` is `true` for
+  it, unless it also holds `ADMIN` on the role: that member can `GRANT` the role to itself `WITH INHERIT
+TRUE, SET TRUE`, so the role is one statement away and is reported. The `occupied` set of statements A
+  and D is the roles the current role is, can `SET ROLE` to, or can grant itself that way, followed to
+  a fixed point; `pg_has_role(…, 'MEMBER WITH ADMIN OPTION')` is not used, because it ignores the
+  options and reports a role whose membership confers nothing. The predefined roles are looked up by name in `pg_roles` and passed by
   OID, so a server that lacks every role of a check yields `NULL` for it instead of an error.
   `pg_write_all_data` exists from version 14, and so on every supported version.
 - In the privilege inquiry functions "the user argument can be omitted entirely, in which case the
@@ -3494,13 +3609,16 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
 - "Schema names beginning with `pg_` are reserved for system purposes and cannot be created by
   users"; those and `information_schema` are the system schemas the scans leave out.
 - `relkind` `r` is an "ordinary table", `p` a "partitioned table", `v` a "view", `f` a "foreign
-  table" and `S` a "sequence".
+  table", `S` a "sequence" and `m` a "materialized view". `pg_class.relowner`,
+  `pg_namespace.nspowner` and `pg_proc.proowner` are the owner's OID; `pg_has_role(..., 'USAGE')` is true for the role itself and for a role it
+  inherits from, so an inheriting member of the owner counts although it cannot switch to it. A
+  member that neither inherits nor can switch owns nothing.
 - `has_sequence_privilege` accepts `USAGE`, `SELECT` and `UPDATE`, and raises an error for a
   relation that is not a sequence, which is why statements C and D branch on `relkind` before they
   call it. `has_table_privilege` accepts a view and a foreign table.
 - `pg_has_role(…, 'SET')` exists from version 16, where it "denotes whether it is possible to
   change to the given role via the `SET ROLE` command"; version 15 has no such option and errors on
-  it, so statement D branches on `server_version_num` and, before 16, takes membership as the
+  it, so statements A and D branch on `server_version_num` and, before 16, take membership as the
   ability to switch (**UNVERIFIED** as documentation, §25.3). The branch is a `CASE`, so only the
   arm that applies is evaluated.
 - **Measured** (PostgreSQL 15.20 and 19.0, the images the end-to-end suite pins): for a role that
@@ -3514,7 +3632,7 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
   answer to the question asked.
 
 **The scan limit.** Statements B, C and D examine at most `POSTGRES_PRIVILEGE_SCAN_LIMIT`
-schemas, relations, roles and pairs of role and relation, so their cost does not grow without bound with the catalog. It is
+rows in each scan, so their cost does not grow without bound with the catalog. It is
 a constant of the adapter, not an option. `examined` tells the adapter whether the scan was cut:
 
 | `examined`        | The aggregate | The check reports                              |
@@ -3529,15 +3647,20 @@ a constant of the adapter, not an option. `examined` tells the adapter whether t
 - `isSuperuser` is `rolsuper`, or `null` when statement A returned no row or a `NULL`.
 - `canSwitchToPrivilegedRole` is `null` when the role scan of statement D was cut and found nothing;
   `canSwitchToWritingRole` is `null` when any of its scans was cut
-  and found nothing. A `true` stands whatever was cut.
+  and found nothing. `hasOwnedObject` is `null` when any owned scan was cut and found
+  nothing, and `canSwitchToOwningRole` when one of them or the role scan was. A `true` stands
+  whatever was cut.
 - `canWrite` is `true` when any member of `PostgresAdminRole` is `true`; `false` when
   all are `false`; `null` otherwise. One unanswered check is enough to withhold a "no".
 
-**What the checks do not cover, on purpose.** They do not examine materialized views (nothing can
-write one directly), large objects (no admin read touches them), the schemas, the database and the
-server-file roles of a role that can be switched to (only its attributes and its `CREATE` on the
-database are read), functions (a function that runs with its owner's privileges
-can write on a caller's behalf), default privileges, or `pg_maintain`. They report what the role
+**What the checks do not cover, on purpose.** They do not examine large objects (no admin read touches
+them), the schemas, the database and the server-file roles of a role that can be switched to (only
+its attributes, its `CREATE` on the database and what it owns are read), the privileges on a
+function (a function that runs with its owner's privileges can write on a caller's behalf), default
+privileges, or `pg_maintain`. **A known limit of the system-schema filter:** the scans skip the
+schemas `pg_*` and `information_schema`, so a privilege that a superuser deliberately granted on an
+object of `pg_catalog` (`GRANT UPDATE ON pg_catalog.…`) is not seen. Only a superuser can create
+one, and the scan is not widened to read it. They report what the role
 holds, not the session's defaults: a role with `default_transaction_read_only` set to `on` and an
 `INSERT` grant reports `canWriteTable: true`, because the setting is the session's to change. A
 `canWrite: false` therefore means "none of the conditions holds", which is what the JSDoc of
@@ -5088,6 +5211,12 @@ the contract by accident.
     does not examine functions, sequences or large objects.
 14. **L14 — Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is
     a lower bound, and the result says so (§13.5).
+15. **L15 — The role closure is not bounded by the scan limit.** On PostgreSQL 16+ the roles the
+    current role can become are followed to a fixed point, and the cost grows with the depth of an
+    unbroken ADMIN/SET chain, quadratically. Measured on PostgreSQL 19.0: a chain 3000 roles deep
+    takes 5.9 s, and about 1700 deep passes the default 2 s read timeout. The read then ends with
+    SQLSTATE `57014` and returns no value, so nothing is fabricated. Only a database operator can
+    build such a chain.
 
 ---
 
@@ -5347,7 +5476,7 @@ the slow-operation source states. All of them are stated in the body of the docu
 | U25 | For a row of `pg_stat_activity` the reader may not inspect, the server keeps `datid` (so `datname`), `pid`, `usesysid` and `application_name`, and sets `state`, `wait_event_type`, `client_addr` and `backend_type` to `NULL`; an autovacuum worker records no role, so a reader without `pg_read_all_stats` cannot inspect it; a background worker whose type the server cannot look up has a `NULL` `backend_type` | The documentation states that "many columns will be null" and that "the existence of a session and its general properties such as its sessions user and database are visible to all users"; it does not list the columns. The columns were read in the server's source (`pg_stat_get_activity` in `pgstatfuncs.c`, the view in `system_views.sql`, `pgstat_bestart` (15) and `pgstat_bestart_final` (18) in `backend_status.c`, `REL_15_STABLE` and `REL_18_STABLE`). The end-to-end suite asserts the counts (§18.4, Privilege) |
 | U26 | `current_setting('server_version')` can be read by every role, the monitoring role of §17.1 and a role without `pg_monitor` alike, and returns the version the server was built with, any text a build appends included                                                                                                                                                                                               | The documentation describes `server_version` as a preset parameter that "Reports the version number of the server", determined by `PG_VERSION` at build time, and `SHOW` lists it; neither page says which roles may read it. `pg_read_all_settings`, held through `pg_monitor`, "allows reading all configuration variables, even those normally visible only to superusers". The end-to-end suite reads it under both roles (§18.4, Admin reads)                                                                               |
 | U27 | Whether `has_table_privilege`, `has_any_column_privilege` and `has_sequence_privilege` reflect the privileges of a predefined role such as `pg_write_all_data`, for a table, a view, a foreign table and a sequence; the page of the functions names none of them, and the page of the predefined roles does not name foreign tables                                                                                  | Measured on PostgreSQL 15.20 and 19.0 (end-to-end suite, §11.7): they do, for a member that inherits the role, and answer `false` for a member that does not (`pg_has_role(…, 'MEMBER')` is `true` for it).                                                                                                                                                                                                                                                                                                                      |
-| U28 | Whether, before PostgreSQL 16, which has no `SET` option for `pg_has_role`, membership in a role is the ability to `SET ROLE` to it                                                                                                                                                                                                                                                                                   | The documentation of 15 describes `MEMBER` as direct or indirect membership; it does not say that membership permits `SET ROLE` (a `NOINHERIT` member can). Statement D takes it so on 15; the end-to-end suite proves that the check answers for a `NOINHERIT` member, not that `SET ROLE` succeeds.                                                                                                                                                                                                                            |
+| U28 | Whether, before PostgreSQL 16, which has no `SET` option for `pg_has_role`, membership in a role is the ability to `SET ROLE` to it                                                                                                                                                                                                                                                                                   | The documentation of 15 describes `MEMBER` as direct or indirect membership; it does not say that membership permits `SET ROLE` (a `NOINHERIT` member can). Statements A and D take it so on 15; the end-to-end suite proves that the check answers for a `NOINHERIT` member, not that `SET ROLE` succeeds.                                                                                                                                                                                                                      |
 
 Every item above that the first version depends on has an end-to-end
 test in §18.4 that would fail if the statement were false.

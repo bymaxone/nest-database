@@ -1,7 +1,7 @@
 /**
  * The admin-access read.
  *
- * Layer: PostgreSQL adapter. The four statements of §11.7 answer, check by check, whether the
+ * Layer: PostgreSQL adapter. The statements of §11.7 answer, check by check, whether the
  * role of the admin pool can do more than read. {@link queryAdminRole} runs them on a connection
  * already inside a read envelope and is reused by the `postgres.server` section, which reports
  * the same answers one by one; {@link readAdminAccess} folds them into the neutral `AdminAccess`.
@@ -56,8 +56,13 @@ interface SwitchableRow {
   readonly roles_examined: string
   readonly relations_examined: string
   readonly pairs_examined: string
+  readonly owned_relations_examined: string
+  readonly owned_schemas_examined: string
+  readonly owned_functions_examined: string
   readonly can_switch_to_privileged: unknown
   readonly can_switch_to_write: unknown
+  readonly has_owned_object: unknown
+  readonly can_switch_to_owning: unknown
 }
 
 /**
@@ -92,7 +97,7 @@ export function foldScan(examined: number, isGranted: boolean | null): boolean |
 }
 
 /**
- * Runs the four statements of §11.7 on a connection already inside a read envelope.
+ * Runs the statements of §11.7 on a connection already inside a read envelope.
  *
  * Statement A has at most one row: a missing row or a `NULL` gives `null` for the members it
  * answers, and a predefined role the server lacks gives `null` for its check, never `false`. A
@@ -118,6 +123,11 @@ export async function queryAdminRole(client: PoolClient): Promise<PostgresAdminR
     parseExactInteger(switchable.relations_examined),
     parseExactInteger(switchable.pairs_examined)
   )
+  const ownedExamined = Math.max(
+    parseExactInteger(switchable.owned_relations_examined),
+    parseExactInteger(switchable.owned_schemas_examined),
+    parseExactInteger(switchable.owned_functions_examined)
+  )
   return {
     isSuperuser: asBoolean(role?.is_superuser),
     canCreateRole: asBoolean(role?.can_create_role),
@@ -132,12 +142,17 @@ export async function queryAdminRole(client: PoolClient): Promise<PostgresAdminR
       rolesExamined,
       asBoolean(switchable.can_switch_to_privileged)
     ),
-    canSwitchToWritingRole: foldScan(writeExamined, asBoolean(switchable.can_switch_to_write))
+    canSwitchToWritingRole: foldScan(writeExamined, asBoolean(switchable.can_switch_to_write)),
+    hasOwnedObject: foldScan(ownedExamined, asBoolean(switchable.has_owned_object)),
+    canSwitchToOwningRole: foldScan(
+      Math.max(rolesExamined, ownedExamined),
+      asBoolean(switchable.can_switch_to_owning)
+    )
   }
 }
 
 /**
- * Folds the eleven checks into the neutral `AdminAccess`.
+ * Folds the checks into the neutral `AdminAccess`.
  *
  * `canWrite` is `true` when any check is `true`, `false` only when every check answered `false`,
  * and `null` otherwise: one unanswered check is enough to withhold a "no".
@@ -157,7 +172,9 @@ export function toAdminAccess(role: PostgresAdminRole): AdminAccess {
     role.canWriteTable,
     role.canWriteSequence,
     role.canSwitchToPrivilegedRole,
-    role.canSwitchToWritingRole
+    role.canSwitchToWritingRole,
+    role.hasOwnedObject,
+    role.canSwitchToOwningRole
   ]
   if (checks.includes(true)) {
     return { isSuperuser: role.isSuperuser, canWrite: true }

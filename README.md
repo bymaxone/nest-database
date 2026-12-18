@@ -363,9 +363,11 @@ The admin pool is configured through `admin`:
 | `admin.shouldRefuseWritableRole` | Refuses the boot when the admin role is a superuser or can write     | `false`              |
 
 `admin.shouldRefuseWritableRole` refuses only what it sees: a superuser, the role attributes that
-create roles or databases, membership of `pg_write_all_data` or of a server-file role (inheriting or
-not), the right to create in the database or a schema, a privilege to write on a table, a view or a
-foreign table, `UPDATE` on a sequence, and the ability to `SET ROLE` to a role that holds any of
+create roles or databases, membership of `pg_write_all_data` or of a server-file role (from
+PostgreSQL 16 a grant `WITH INHERIT FALSE, SET FALSE` counts for neither unless it carries `ADMIN`,
+which lets the member grant the role to itself; before 16 any membership counts), the ownership of a table, view, sequence, materialized view, schema or function outside the
+system schemas, the right to create in the database or a schema, a privilege to write on a table, a view or a
+foreign table, `UPDATE` on a sequence, and the ability to `SET ROLE` to a role that holds or owns any of
 these (the schemas, relations and roles examined are each bounded). It does not see `EXECUTE` on a
 `SECURITY DEFINER` function, or `rolbypassrls`. A scan cut at its limit that found nothing answers `null` and does not refuse. A
 role read that throws does refuse the boot, with the error the read raised.
@@ -735,7 +737,8 @@ member for the name of the store, a host or a user name.
 - `adminAccess` is `{ isSuperuser, canWrite }`, each `null` when the check was not answered. On a
   monitoring account `isSuperuser: true` or `canWrite: true` is a finding. `canWrite: false` is not
   a proof of read-only: it means none of the documented conditions holds, and it does not examine
-  functions, default privileges or large objects.
+  the privileges on functions, default privileges or large objects, and it does not see a privilege a superuser
+  deliberately granted on an object of `pg_catalog`.
 
 ### Engine-specific sections
 
@@ -1129,10 +1132,11 @@ within `shutdownTimeoutMs`. A connection still checked out at the deadline is de
 10. **`max_connections` is the server's ceiling**, shared by every database and role; the library cannot know the share available to one application.
 11. **Some harmless texts are withheld.** A statement with a number, a type modifier (`varchar(255)`) or a comment the server left in place is returned without its text.
 12. **The cache is per process.** Each instance keeps its own.
-13. **`canWrite: false` is not a proof.** It means none of the documented conditions holds; it does not examine functions, default privileges or large objects, and for a role it can switch to it reads only that role's attributes, its `CREATE` on the database and its write privileges on tables, views, foreign tables and sequences.
+13. **`canWrite: false` is not a proof.** It means none of the documented conditions holds; it does not examine the privileges on functions, default privileges or large objects, and for a role it can switch to it reads only that role's attributes, its `CREATE` on the database, its write privileges on tables, views, foreign tables and sequences, and what it owns. The scans skip the schemas `pg_*` and `information_schema`, so a privilege a superuser deliberately granted on an object of `pg_catalog` is not seen.
 14. **A cancel that fails after the adapter has closed is not reported** (no channel remains).
 15. **Catalog identifiers and versions are returned verbatim.** A schema, table or index name, and `serverVersion`, reach the response exactly as the server spelled them. The host encodes them for the medium it shows them in (HTML, a terminal, a log line).
 16. **Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is a lower bound, and the result says so.
+17. **The role closure is not bounded by the scan limit.** On PostgreSQL 16+ the roles the admin role can become are followed to a fixed point, and the cost grows with the depth of an unbroken `ADMIN`/`SET` chain. Measured on PostgreSQL 19.0, a chain 3000 roles deep takes 5.9 s and about 1700 deep passes the default 2 s read timeout; the read then fails with `57014` and returns no value, so nothing is fabricated. Only a database operator can build such a chain.
 
 ---
 

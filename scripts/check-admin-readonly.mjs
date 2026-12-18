@@ -52,6 +52,7 @@ export const ALLOWED_LITERALS = Object.freeze([
   'client backend',
   'max_connections',
   'MEMBER',
+  'USAGE',
   'SET',
   'UPDATE',
   'pg_stat_statements',
@@ -68,6 +69,7 @@ export const ALLOWED_LITERALS = Object.freeze([
   'v',
   'f',
   'S',
+  'm',
   'DELETE, TRUNCATE',
   'INSERT, UPDATE'
 ])

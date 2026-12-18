@@ -18,12 +18,14 @@ export interface PostgresAdminRole {
   canCreateDatabase: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_all_data`, whether or not it inherits the
-   * privileges: a member can `SET ROLE` into it.
+   * privileges: a member can `SET ROLE` into it. From PostgreSQL 16 a membership granted with
+   * neither `INHERIT` nor `SET` is not counted, unless it carries `ADMIN`: the member can grant the
+   * role to itself with both.
    */
   canWriteAllData: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_server_files` or of
-   * `pg_execute_server_program`, whether or not it inherits the privileges.
+   * `pg_execute_server_program`, with the same rule as `canWriteAllData`.
    */
   canWriteServerFiles: boolean | null
   /** The role holds `CREATE` on the current database. */
@@ -40,7 +42,8 @@ export interface PostgresAdminRole {
   canWriteSequence: boolean | null
   /**
    * The role can `SET ROLE` to a role that is a superuser or can create roles or databases, or
-   * that holds `CREATE` on the current database. The roles examined are those the role is a member
+   * that holds `CREATE` on the current database, or that inherits `pg_write_all_data`,
+   * `pg_write_server_files` or `pg_execute_server_program`. The roles examined are those the role is a member
    * of, directly or not, and from version 16 only those it may `SET` to.
    */
   canSwitchToPrivilegedRole: boolean | null
@@ -50,4 +53,16 @@ export interface PostgresAdminRole {
    * roles, the relations and their pairs each stop at the scan limit.
    */
   canSwitchToWritingRole: boolean | null
+  /**
+   * The role, or a role it inherits from, owns a table, partitioned table, view, foreign table,
+   * materialized view or sequence, a schema or a function outside the system schemas. An owner
+   * can drop, alter or truncate what it owns and grant itself its privileges back, whatever its
+   * own privileges say.
+   */
+  hasOwnedObject: boolean | null
+  /**
+   * The role can `SET ROLE` to a role that owns what {@link PostgresAdminRole.hasOwnedObject}
+   * names, or that inherits from the owner. The roles examined are those of `canSwitchToPrivilegedRole`.
+   */
+  canSwitchToOwningRole: boolean | null
 }
