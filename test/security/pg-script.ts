@@ -10,6 +10,7 @@
 import {
   ADMIN_ACCESS_ROLE,
   ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
   ADMIN_ACCESS_TABLES
 } from '../../src/postgres/sql/admin-access.sql'
 import {
@@ -174,7 +175,24 @@ const ANSWERS: ReadonlyMap<string, StatementOutcome> = new Map<string, Statement
     }
   ],
   [ADMIN_ACCESS_SCHEMAS, { rows: [{ examined: '3', can_create: false }] }],
-  [ADMIN_ACCESS_TABLES, { rows: [{ examined: '40', can_write: false }] }]
+  [
+    ADMIN_ACCESS_TABLES,
+    { rows: [{ examined: '40', can_write: false, can_write_sequence: false }] }
+  ],
+  [
+    ADMIN_ACCESS_SWITCHABLE,
+    {
+      rows: [
+        {
+          roles_examined: '0',
+          relations_examined: '40',
+          pairs_examined: '0',
+          can_switch_to_privileged: false,
+          can_switch_to_write: false
+        }
+      ]
+    }
+  ]
 ])
 
 /**

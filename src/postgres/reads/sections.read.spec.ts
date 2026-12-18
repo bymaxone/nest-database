@@ -23,6 +23,7 @@ import {
 import {
   ADMIN_ACCESS_ROLE,
   ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
   ADMIN_ACCESS_TABLES
 } from '../sql/admin-access.sql'
 import {
@@ -88,7 +89,7 @@ async function dataOf<T>(promise: Promise<AdminReadOutcome<T>>): Promise<T> {
 }
 
 /**
- * Scripts the three statements of the admin-access read with the profile of a read-only role.
+ * Scripts the four statements of the admin-access read with the profile of a read-only role.
  *
  * @param double - The pool double.
  * @param tables - What the tables statement answers.
@@ -109,8 +110,19 @@ function scriptAdminAccess(double: PoolDouble, tables?: StatementOutcome): void 
   double.scriptStatement(ADMIN_ACCESS_SCHEMAS, { rows: [{ examined: '3', can_create: false }] })
   double.scriptStatement(
     ADMIN_ACCESS_TABLES,
-    tables ?? { rows: [{ examined: '40', can_write: false }] }
+    tables ?? { rows: [{ examined: '40', can_write: false, can_write_sequence: false }] }
   )
+  double.scriptStatement(ADMIN_ACCESS_SWITCHABLE, {
+    rows: [
+      {
+        roles_examined: '0',
+        relations_examined: '40',
+        pairs_examined: '0',
+        can_switch_to_privileged: false,
+        can_switch_to_write: false
+      }
+    ]
+  })
 }
 
 /** The role the profile of {@link scriptAdminAccess} folds into. */
@@ -122,7 +134,10 @@ const READ_ONLY_ROLE = {
   canWriteServerFiles: false,
   canCreateInDatabase: false,
   canCreateInSchema: false,
-  canWriteTable: false
+  canWriteTable: false,
+  canWriteSequence: false,
+  canSwitchToPrivilegedRole: false,
+  canSwitchToWritingRole: false
 }
 
 describe('readVacuumSection', () => {
@@ -587,8 +602,8 @@ describe('readServerSection', () => {
   }
 
   it('runs the server statement and the three of §11.7 in one envelope', async () => {
-    // Scenario: the admin-access constants are reused, not copied; statements B and C bind the
-    // scan limit plus one.
+    // Scenario: the admin-access constants are reused, not copied; statements B, C and D bind
+    // the scan limit plus one.
     const { double, pool } = readHarness()
     double.scriptStatement(SECTION_SERVER, { rows: [SERVER_ROW] })
     scriptAdminAccess(double)
@@ -600,7 +615,8 @@ describe('readServerSection', () => {
         [SECTION_SERVER, undefined],
         [ADMIN_ACCESS_ROLE, undefined],
         [ADMIN_ACCESS_SCHEMAS, [10001]],
-        [ADMIN_ACCESS_TABLES, [10001]]
+        [ADMIN_ACCESS_TABLES, [10001]],
+        [ADMIN_ACCESS_SWITCHABLE, [10001]]
       ])
     )
     expect(double.connectCalls).toBe(1)
@@ -634,15 +650,23 @@ describe('readServerSection', () => {
     // grant is null and a granted table is true.
     const { double, pool } = readHarness()
     double.scriptStatement(SECTION_SERVER, { rows: [SERVER_ROW] })
-    scriptAdminAccess(double, { rows: [{ examined: '10001', can_write: false }] })
+    scriptAdminAccess(double, {
+      rows: [{ examined: '10001', can_write: false, can_write_sequence: false }]
+    })
 
     const cut = await dataOf(readServerSection(pool, readContext()))
 
-    expect(cut.adminRole).toEqual({ ...READ_ONLY_ROLE, canWriteTable: null })
+    expect(cut.adminRole).toEqual({
+      ...READ_ONLY_ROLE,
+      canWriteTable: null,
+      canWriteSequence: null
+    })
 
     const granted = readHarness()
     granted.double.scriptStatement(SECTION_SERVER, { rows: [SERVER_ROW] })
-    scriptAdminAccess(granted.double, { rows: [{ examined: '3', can_write: true }] })
+    scriptAdminAccess(granted.double, {
+      rows: [{ examined: '3', can_write: true, can_write_sequence: false }]
+    })
 
     const writes = await dataOf(readServerSection(granted.pool, readContext()))
 
@@ -740,7 +764,10 @@ describe('readServerSection', () => {
       'canCreateInDatabase',
       'canCreateInSchema',
       'canCreateRole',
+      'canSwitchToPrivilegedRole',
+      'canSwitchToWritingRole',
       'canWriteAllData',
+      'canWriteSequence',
       'canWriteServerFiles',
       'canWriteTable',
       'isSuperuser'

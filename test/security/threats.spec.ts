@@ -282,7 +282,10 @@ describe('T8 The admin role reads application data', () => {
   it('names only pg_catalog relations and the extension views in every statement', () => {
     // Arrange
     const relations = RAW_STATEMENTS.flatMap((text) => {
-      const common = [...text.matchAll(/\bWITH\s+(\w+)\s+AS\b/gi)].map(([, name]) => String(name))
+      const common = [
+        ...text.matchAll(/(?:\bWITH|,)\s+(\w+)\s+AS\s+\(/gi),
+        ...text.matchAll(/(?:\bWITH|,)\s+(\w+)\s+AS\s+MATERIALIZED\s+\(/gi)
+      ].map(([, name]) => String(name))
       return [...text.matchAll(/\b(?:FROM|JOIN)\s+([A-Za-z_{][\w.{}$]*)/gi)]
         .map(([, name]) => String(name))
         .filter((name) => !common.includes(name))

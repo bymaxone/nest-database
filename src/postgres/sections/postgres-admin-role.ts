@@ -16,11 +16,14 @@ export interface PostgresAdminRole {
   canCreateRole: boolean | null
   /** `pg_roles.rolcreatedb`: "Role can create databases". */
   canCreateDatabase: boolean | null
-  /** The privileges of `pg_write_all_data` are available to the role without `SET ROLE`. */
+  /**
+   * The role is a direct or indirect member of `pg_write_all_data`, whether or not it inherits the
+   * privileges: a member can `SET ROLE` into it.
+   */
   canWriteAllData: boolean | null
   /**
-   * The privileges of `pg_write_server_files` or of `pg_execute_server_program` are available to
-   * the role without `SET ROLE`.
+   * The role is a direct or indirect member of `pg_write_server_files` or of
+   * `pg_execute_server_program`, whether or not it inherits the privileges.
    */
   canWriteServerFiles: boolean | null
   /** The role holds `CREATE` on the current database. */
@@ -28,8 +31,23 @@ export interface PostgresAdminRole {
   /** The role holds `CREATE` on at least one schema that is not a system schema. */
   canCreateInSchema: boolean | null
   /**
-   * The role holds `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` on at least one ordinary or
-   * partitioned table outside the system schemas, for the whole table or for one column.
+   * The role holds `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` on at least one table, partitioned
+   * table, view or foreign table outside the system schemas, for the whole relation or for one
+   * column. A privilege `pg_write_all_data` confers counts.
    */
   canWriteTable: boolean | null
+  /** The role holds `UPDATE` on at least one sequence outside the system schemas. */
+  canWriteSequence: boolean | null
+  /**
+   * The role can `SET ROLE` to a role that is a superuser or can create roles or databases, or
+   * that holds `CREATE` on the current database. The roles examined are those the role is a member
+   * of, directly or not, and from version 16 only those it may `SET` to.
+   */
+  canSwitchToPrivilegedRole: boolean | null
+  /**
+   * The role can `SET ROLE` to a role that holds `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` on a
+   * relation, or `UPDATE` on a sequence, outside the system schemas. The scan is bounded: the
+   * roles, the relations and their pairs each stop at the scan limit.
+   */
+  canSwitchToWritingRole: boolean | null
 }

@@ -1,7 +1,7 @@
 /**
  * The admin-access read.
  *
- * Layer: PostgreSQL adapter. The three statements of §11.7 answer, check by check, whether the
+ * Layer: PostgreSQL adapter. The four statements of §11.7 answer, check by check, whether the
  * role of the admin pool can do more than read. {@link queryAdminRole} runs them on a connection
  * already inside a read envelope and is reused by the `postgres.server` section, which reports
  * the same answers one by one; {@link readAdminAccess} folds them into the neutral `AdminAccess`.
@@ -11,6 +11,7 @@ import { runInReadEnvelope } from '../read-envelope'
 import {
   ADMIN_ACCESS_ROLE,
   ADMIN_ACCESS_SCHEMAS,
+  ADMIN_ACCESS_SWITCHABLE,
   ADMIN_ACCESS_TABLES
 } from '../sql/admin-access.sql'
 import { onlyRow, toOutcome } from './read-outcome'
@@ -47,6 +48,16 @@ interface SchemaRow {
 interface TableRow {
   readonly examined: string
   readonly can_write: unknown
+  readonly can_write_sequence: unknown
+}
+
+/** The columns of statement D. */
+interface SwitchableRow {
+  readonly roles_examined: string
+  readonly relations_examined: string
+  readonly pairs_examined: string
+  readonly can_switch_to_privileged: unknown
+  readonly can_switch_to_write: unknown
 }
 
 /**
@@ -81,7 +92,7 @@ export function foldScan(examined: number, isGranted: boolean | null): boolean |
 }
 
 /**
- * Runs the three statements of §11.7 on a connection already inside a read envelope.
+ * Runs the four statements of §11.7 on a connection already inside a read envelope.
  *
  * Statement A has at most one row: a missing row or a `NULL` gives `null` for the members it
  * answers, and a predefined role the server lacks gives `null` for its check, never `false`. A
@@ -97,6 +108,16 @@ export async function queryAdminRole(client: PoolClient): Promise<PostgresAdminR
   const bind = [POSTGRES_PRIVILEGE_SCAN_LIMIT + 1]
   const schemas = onlyRow((await client.query<SchemaRow>(ADMIN_ACCESS_SCHEMAS, bind)).rows)
   const tables = onlyRow((await client.query<TableRow>(ADMIN_ACCESS_TABLES, bind)).rows)
+  const switchable = onlyRow(
+    (await client.query<SwitchableRow>(ADMIN_ACCESS_SWITCHABLE, bind)).rows
+  )
+  const tablesExamined = parseExactInteger(tables.examined)
+  const rolesExamined = parseExactInteger(switchable.roles_examined)
+  const writeExamined = Math.max(
+    rolesExamined,
+    parseExactInteger(switchable.relations_examined),
+    parseExactInteger(switchable.pairs_examined)
+  )
   return {
     isSuperuser: asBoolean(role?.is_superuser),
     canCreateRole: asBoolean(role?.can_create_role),
@@ -105,12 +126,18 @@ export async function queryAdminRole(client: PoolClient): Promise<PostgresAdminR
     canWriteServerFiles: asBoolean(role?.can_write_server_files),
     canCreateInDatabase: asBoolean(role?.can_create_in_database),
     canCreateInSchema: foldScan(parseExactInteger(schemas.examined), asBoolean(schemas.can_create)),
-    canWriteTable: foldScan(parseExactInteger(tables.examined), asBoolean(tables.can_write))
+    canWriteTable: foldScan(tablesExamined, asBoolean(tables.can_write)),
+    canWriteSequence: foldScan(tablesExamined, asBoolean(tables.can_write_sequence)),
+    canSwitchToPrivilegedRole: foldScan(
+      rolesExamined,
+      asBoolean(switchable.can_switch_to_privileged)
+    ),
+    canSwitchToWritingRole: foldScan(writeExamined, asBoolean(switchable.can_switch_to_write))
   }
 }
 
 /**
- * Folds the eight checks into the neutral `AdminAccess`.
+ * Folds the eleven checks into the neutral `AdminAccess`.
  *
  * `canWrite` is `true` when any check is `true`, `false` only when every check answered `false`,
  * and `null` otherwise: one unanswered check is enough to withhold a "no".
@@ -127,7 +154,10 @@ export function toAdminAccess(role: PostgresAdminRole): AdminAccess {
     role.canWriteServerFiles,
     role.canCreateInDatabase,
     role.canCreateInSchema,
-    role.canWriteTable
+    role.canWriteTable,
+    role.canWriteSequence,
+    role.canSwitchToPrivilegedRole,
+    role.canSwitchToWritingRole
   ]
   if (checks.includes(true)) {
     return { isSuperuser: role.isSuperuser, canWrite: true }
