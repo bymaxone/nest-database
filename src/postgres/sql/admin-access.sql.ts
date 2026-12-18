@@ -83,8 +83,8 @@ export const ADMIN_ACCESS_TABLES = `SELECT pg_catalog.count(*)::text AS examined
  * `$1` is the scan limit plus one. A role that does not inherit another's privileges can still
  * `SET ROLE` into it, so the privileges of the roles it can switch to are the role's own. "Can
  * switch to" is the `SET` privilege of `pg_has_role` from version 16 and `MEMBER` before it, which
- * has no `SET`. Three bounded scans: the roles, the relations (those of statement C) and their
- * pairs, each in OID order, each with its own count so the reader can tell a cut from an answer.
+ * has no `SET`. Three bounded scans: the roles and the relations (those of statement C), each in OID order,
+ * and their pairs, each with its own count so the reader can tell a cut from an answer.
  */
 export const ADMIN_ACCESS_SWITCHABLE = `WITH reachable AS (
   SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb

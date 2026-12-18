@@ -3288,7 +3288,7 @@ SELECT pg_catalog.current_setting('server_version') AS version,
        pg_catalog.pg_postmaster_start_time() AS started_at;
 ```
 
-The section then runs the four statements of §11.7 in the same envelope and reports their
+The section then runs the statements of §11.7 in the same envelope and reports their
 answers as `adminRole`. Its `version` is the setting `readServerVersion` reads, by the same
 expression (§11.8), so on one server the two agree.
 
@@ -3355,7 +3355,7 @@ name or a setting's value beyond the two version settings.
 ### 11.7 Admin Access
 
 `readAdminAccess` and the `postgres.server` section answer one question: is the role of the admin
-pool able to do more than read? Both run the same four constants; the reader folds the answers
+pool able to do more than read? Both run the same constants; the reader folds the answers
 into the neutral `AdminAccess` (§6.5) and the section reports them one by one.
 
 **DECISION (D33). What "holds a write privilege" means for PostgreSQL.** The role holds a write
@@ -3433,7 +3433,7 @@ SELECT pg_catalog.count(*)::text AS examined,
 ```
 
 **Statement D — roles the current role can switch to.** `$1` is the scan limit plus one. Three
-bounded scans, each in OID order: the roles, the relations of statement C, and their pairs.
+bounded scans: the roles, the relations of statement C, and their pairs.
 
 ```sql
 WITH reachable AS (
@@ -3513,8 +3513,8 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
   `public`. On such a database `canCreateInSchema` is `true` for every role, and that is the correct
   answer to the question asked.
 
-**The scan limit.** Statements B, C and D examine at most `POSTGRES_PRIVILEGE_SCAN_LIMIT` (10000)
-schemas, relations, roles and pairs of role and relation, in OID order, so their cost does not grow without bound with the catalog. It is
+**The scan limit.** Statements B, C and D examine at most `POSTGRES_PRIVILEGE_SCAN_LIMIT`
+schemas, relations, roles and pairs of role and relation, so their cost does not grow without bound with the catalog. It is
 a constant of the adapter, not an option. `examined` tells the adapter whether the scan was cut:
 
 | `examined`        | The aggregate | The check reports                              |
@@ -3528,10 +3528,10 @@ a constant of the adapter, not an option. `examined` tells the adapter whether t
 
 - `isSuperuser` is `rolsuper`, or `null` when statement A returned no row or a `NULL`.
 - `canSwitchToPrivilegedRole` is `null` when the role scan of statement D was cut and found nothing;
-  `canSwitchToWritingRole` is `null` when any of its three scans (roles, relations, pairs) was cut
+  `canSwitchToWritingRole` is `null` when any of its scans was cut
   and found nothing. A `true` stands whatever was cut.
-- `canWrite` is `true` when any of the eleven members of `PostgresAdminRole` is `true`; `false` when
-  all eleven are `false`; `null` otherwise. One unanswered check is enough to withhold a "no".
+- `canWrite` is `true` when any member of `PostgresAdminRole` is `true`; `false` when
+  all are `false`; `null` otherwise. One unanswered check is enough to withhold a "no".
 
 **What the checks do not cover, on purpose.** They do not examine materialized views (nothing can
 write one directly), large objects (no admin read touches them), the schemas, the database and the
@@ -3540,11 +3540,11 @@ database are read), functions (a function that runs with its owner's privileges
 can write on a caller's behalf), default privileges, or `pg_maintain`. They report what the role
 holds, not the session's defaults: a role with `default_transaction_read_only` set to `on` and an
 `INSERT` grant reports `canWriteTable: true`, because the setting is the session's to change. A
-`canWrite: false` therefore means "none of the nine conditions holds", which is what the JSDoc of
+`canWrite: false` therefore means "none of the conditions holds", which is what the JSDoc of
 the field says, and not "this role can change nothing".
 
 **Failure mapping.** SQLSTATE `42501` → `not_available` / `insufficient_privilege`; `57014` →
-`database.read_timeout`. Neither is expected: the four statements read catalogs every role may
+`database.read_timeout`. Neither is expected: the statements read catalogs every role may
 read. In `describeConfig()` a rejected or unavailable admin-access read leaves `adminAccess` as
 `null` and does not fail the call.
 
@@ -4352,7 +4352,7 @@ Consequences for the contract:
 | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Facility      | `pg_roles` and the privilege inquiry functions (§11.7) | The `connectionStatus` command with `showPrivileges: true`                                                                           | `information_schema.USER_PRIVILEGES`, `SCHEMA_PRIVILEGES` and `TABLE_PRIVILEGES`, for the account `CURRENT_USER()` returns                  |
 | `isSuperuser` | `rolsuper`                                             | The role `root` ("full privileges on all resources") among `authInfo.authenticatedUserRoles`                                         | `null`: the engine has no single attribute for it (`SUPER` is deprecated and is one privilege among many)                                   |
-| `canWrite`    | The nine conditions of §11.7                           | An `insert`, `update` or `remove` action in `authInfo.authenticatedUserPrivileges` ("the actions granted to the current connection") | A row whose `PRIVILEGE_TYPE` is `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `DROP` or `ALTER` at the global, schema or table level              |
+| `canWrite`    | The conditions of §11.7                                | An `insert`, `update` or `remove` action in `authInfo.authenticatedUserPrivileges` ("the actions granted to the current connection") | A row whose `PRIVILEGE_TYPE` is `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `DROP` or `ALTER` at the global, schema or table level              |
 | Bound         | A scan limit on schemas and tables                     | One command; the privilege list is the account's own                                                                                 | A `LIMIT` on each table read                                                                                                                |
 | Caveat        | `null` when the scan was cut and found nothing         | The page states no required access for the command. **UNVERIFIED** that an account with only `clusterMonitor` may run it             | The pages do not say which rows an account sees. **UNVERIFIED** that an account sees its own rows without a privilege on the `mysql` schema |
 
@@ -5416,7 +5416,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] A text with a type modifier (`varchar(255)`, `numeric(10, 2)`) or a function-style cast is returned as `text: null` with `possible_literal`
 - [ ] Every client address in a result is masked; masking precedes grouping
 - [ ] The session read takes at most `clientAddressLimit + 1` addresses in one statement; `hasExactCounts` and `isTruncated` are set as in §13.5, and with `hasExactCounts: true` a count is exact for the sessions whose address the admin account can see
-- [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries the eleven members
+- [ ] `describeConfig()` returns `adminAccess`; each condition of §11.7 makes `canWrite` `true`; a check that was not answered is `null`, never `false`; `postgres.server.adminRole` carries every member
 - [ ] `describeConfig()` has no member that carries the store's name, a host or a role name
 - [ ] Every case of §14.12 holds: a repeated read within `cacheTtlMs` sends no statement and is marked `isCached` with the original `readAt`; a rejection is never stored; the cache never exceeds `MAX_ADMIN_CACHE_ENTRIES` and starts no timer
 - [ ] The cache holds finished results only: no raw address and no withheld text is reachable through it
