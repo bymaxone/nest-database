@@ -1846,8 +1846,8 @@ driver lets URL parameters override the pool configuration. With `admin.shouldRe
 the boot reads the admin role's access (§11.7) and refuses with `database.invalid_options` (option
 `admin.shouldRefuseWritableRole`) when it is a superuser or can write; the pools are closed before
 the error is thrown. It refuses only what that read sees: it does not see writable views, sequences
-or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`; a table scan cut at
-10,000 tables that found nothing answers `null` and does not refuse; a role read that throws does
+or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`; a scan of schemas or tables cut at
+its limit that found nothing answers `null` and does not refuse; a role read that throws does
 refuse the boot, with the error the read raised. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
 (C0, DEL, C1), so that the name and the suffix fit the 63 bytes the server keeps; any other value
 is refused with `database.invalid_options` naming `applicationName`. The wait for an admin connection is bounded per read, because the read's time limit
@@ -3638,7 +3638,7 @@ withholds decides `textWithheldReason`:
 The PostgreSQL adapter also withholds, with `sensitive_pattern`, a text that begins a statement
 naming a role: `SET [SESSION|LOCAL] ROLE`, `RESET ROLE`, `SET [SESSION|LOCAL] SESSION AUTHORIZATION`
 and the setting `session_authorization`, `ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ... SET`
-too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, `CREATE|ALTER
+too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, `CREATE|ALTER|DROP
 POLICY`, `CREATE|ALTER|DROP USER MAPPING`, `COMMENT ON` and `SECURITY LABEL ON` a role, user or group,
 and any `ALTER|CREATE|DROP` statement that holds the word `OWNER` or `AUTHORIZATION` (`ALTER ... OWNER
 TO`, `CREATE DATABASE ... OWNER`, `CREATE SCHEMA ... AUTHORIZATION`). It reads the first words of the
