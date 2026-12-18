@@ -2,7 +2,7 @@
  * Threat-matrix gate: every threat of the specification has a test that fails when its mitigation
  * is taken away.
  *
- * The matrix is `test/security/threat-matrix.ts`: twenty entries, T1 to T20, each naming the test
+ * The matrix is `test/security/threat-matrix.ts`: twenty-one entries, T1 to T21, each naming the test
  * that proves a mitigation and a removal patch (a file, an exact text that occurs once, and its
  * replacement). The matrix stays TypeScript, with no syntax Node does not strip, and this script
  * imports it directly, so there is no second copy to drift; a spec in `test/security/` checks the
@@ -34,7 +34,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /** The threat ids of the specification, in order. */
-export const THREAT_IDS = Object.freeze(Array.from({ length: 20 }, (_, index) => `T${index + 1}`))
+export const THREAT_IDS = Object.freeze(Array.from({ length: 21 }, (_, index) => `T${index + 1}`))
 
 /** The matrix, relative to the repository root. */
 export const MATRIX_FILE = join('test', 'security', 'threat-matrix.ts')

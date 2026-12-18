@@ -144,23 +144,23 @@ describe('validateMatrix', () => {
     expect(validateMatrix({})).toStrictEqual(['the matrix is not an array'])
   })
 
-  it('refuses nineteen entries and names the missing threat', () => {
+  it('refuses twenty entries and names the missing threat', () => {
     // Act
-    const problems = validateMatrix(MATRIX.slice(0, 19))
+    const problems = validateMatrix(MATRIX.slice(0, 20))
 
     // Assert
-    expect(problems).toStrictEqual(['expected 20 entries, found 19', 'T20 is missing'])
+    expect(problems).toStrictEqual(['expected 21 entries, found 20', 'T21 is missing'])
   })
 
   it('refuses a repeated id', () => {
     // Arrange
-    const repeated = [...MATRIX.slice(0, 19), entryOf('T19')]
+    const repeated = [...MATRIX.slice(0, 20), entryOf('T19')]
 
     // Act
     const problems = validateMatrix(repeated)
 
     // Assert
-    expect(problems).toStrictEqual(['the id T19 is repeated', 'T20 is missing'])
+    expect(problems).toStrictEqual(['the id T19 is repeated', 'T21 is missing'])
   })
 
   it('refuses an entry with a field missing', () => {
@@ -339,14 +339,14 @@ describe('proveMatrix', () => {
 
   it('answers a malformed matrix with one verdict that names every problem', async () => {
     // Act
-    const verdicts = await proveMatrix(MATRIX.slice(0, 19), '/repo')
+    const verdicts = await proveMatrix(MATRIX.slice(0, 20), '/repo')
 
     // Assert
     expect(verdicts).toStrictEqual([
       {
         id: 'matrix',
         isProven: false,
-        detail: 'expected 20 entries, found 19; T20 is missing'
+        detail: 'expected 21 entries, found 20; T21 is missing'
       }
     ])
   })
@@ -357,13 +357,13 @@ describe('proveMatrix', () => {
     const some = await proveMatrix(MATRIX, '/repo', { only: ['T3', 'T7'], prove, yieldTurn })
 
     // Assert
-    expect(all).toHaveLength(20)
+    expect(all).toHaveLength(21)
     expect(some.map(({ id }) => id)).toStrictEqual(['T3', 'T7'])
   })
 
   it.each([
-    [['T21'], '--only names unknown threat(s): T21'],
-    [['T3', 'T21', 'X'], '--only names unknown threat(s): T21, X'],
+    [['T22'], '--only names unknown threat(s): T22'],
+    [['T3', 'T22', 'X'], '--only names unknown threat(s): T22, X'],
     [[''], '--only names no threat'],
     [[], '--only names no threat']
   ])('fails a selection that proves nothing it names: %j', async (only, detail) => {

@@ -11,8 +11,15 @@ import { join, relative, sep } from 'node:path'
 
 import ts from 'typescript'
 
+/** A file of any TypeScript source extension: `.ts`, `.tsx`, `.mts` or `.cts`. */
+const SOURCE_FILE = /\.[cm]?tsx?$/
+
+/** A spec or a declaration file of any of those extensions, which holds no statement. */
+const NOT_A_SOURCE = /\.(?:spec|d)\.[cm]?tsx?$/
+
 /**
- * Lists the TypeScript sources under a directory, recursively, in a stable order.
+ * Lists the TypeScript sources under a directory, recursively, in a stable order, whatever their
+ * extension: `.ts`, `.tsx`, `.mts` and `.cts`.
  *
  * Specs and declaration files are not sources of statements and are left out. A missing directory
  * yields no files.
@@ -33,11 +40,7 @@ export function listSourceFiles(dir) {
       if (entry.isDirectory()) {
         return listSourceFiles(path)
       }
-      const isSource =
-        entry.name.endsWith('.ts') &&
-        !entry.name.endsWith('.spec.ts') &&
-        !entry.name.endsWith('.d.ts')
-      return isSource ? [path] : []
+      return SOURCE_FILE.test(entry.name) && !NOT_A_SOURCE.test(entry.name) ? [path] : []
     })
     .sort()
 }

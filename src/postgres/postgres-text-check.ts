@@ -380,6 +380,10 @@ export function isQueryStatement(text: string): boolean {
 /**
  * Decides whether a text is a statement that names a role.
  *
+ * Defence in depth behind {@link isQueryStatement}: a text that is not a query statement is already
+ * withheld, and this check withholds a role-naming spelling that a change to that closed set could
+ * let through. It is kept, not redundant.
+ *
  * `SET ROLE`, `SET SESSION AUTHORIZATION` (and the `session_authorization` setting), `ALTER`,
  * `CREATE` and `DROP` of a role, user or group, `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`,
  * `ALTER DEFAULT PRIVILEGES`, a change of owner (`OWNER TO`, `CREATE DATABASE ... OWNER`), `CREATE

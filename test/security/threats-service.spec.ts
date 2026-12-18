@@ -1,11 +1,11 @@
 /**
- * The tests of the threat matrix, T11 to T20 (§13.2).
+ * The tests of the threat matrix, T11 to T21 (§13.2).
  *
  * Layer: security. Each `describe` is one threat, and its test fails when the mitigation named in
  * `threat-matrix.ts` is taken away; `pnpm check:threats` proves that by removing the mitigation in
  * a temporary copy of the repository. The first group is about what the adapter and the core let
  * out (T11, T12, T13), the second about what the admin service does with what an adapter returns
- * (T14 to T20).
+ * (T14 to T21).
  * Mocks: `pg` is replaced by the double of the driver's pool.
  */
 import 'reflect-metadata'
@@ -588,7 +588,7 @@ describe('T19 The monitoring role is over-privileged and nobody notices', () => 
 describe('T20 A read runs past its deadline on the server and nobody notices', () => {
   /** An aborted PostgreSQL read whose cancel cannot be sent reaches the hook and the scrape. */
   it('reports a cancel that was not sent with its reason only, in the hook and in the scrape', async () => {
-    // Arrange: a client of the double has no driver connection to send the cancel from.
+    // Arrange: the double's connection cannot send a cancel, so sending fails and the reason is `failed`.
     resetMockPg()
     const adapter = postgresAdapter({
       host: 'threat-db.invalid',
@@ -691,5 +691,31 @@ describe('T20 A read runs past its deadline on the server and nobody notices', (
     expect(JSON.stringify(reported)).not.toMatch(/ECONNREFUSED|10\.9\.8\.7|threat_app|hunter2/)
     expect(scrape).toMatch(/event="cancel_not_sent"[^\n]* 1\n/)
     expect(scrape).not.toMatch(/ECONNREFUSED|10\.9\.8\.7|threat_app|hunter2|failed/)
+  })
+})
+
+describe('T21 A statement that names a role reaches the response', () => {
+  /** A statement that names a role is withheld whether or not it holds a constant. */
+  it('withholds a role-naming statement and keeps a query', async () => {
+    // Arrange
+    const app = await startPostgresApp()
+    scriptSlowOperations(app.adminPool, [
+      { id: '1', text: 'GRANT SELECT ON orders TO app_reader' },
+      { id: '2', text: 'SET ROLE app_admin' },
+      { id: '3', text: 'SELECT id FROM orders WHERE id = $1' }
+    ])
+
+    // Act
+    const data = dataOfEnvelope(await app.admin.listSlowOperations({ limit: 5 }))
+
+    // Assert
+    expect(
+      data.items.map(({ id, text, textWithheldReason }) => [id, text, textWithheldReason])
+    ).toStrictEqual([
+      ['1', null, 'sensitive_pattern'],
+      ['2', null, 'sensitive_pattern'],
+      ['3', 'SELECT id FROM orders WHERE id = $1', null]
+    ])
+    expect(JSON.stringify(data)).not.toMatch(/app_reader|app_admin/)
   })
 })

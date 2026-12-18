@@ -33,7 +33,7 @@ interface Violation {
  */
 function declaredViolations(fixture: string): Violation[] {
   const root = join(FIXTURES, fixture)
-  return listSourceFiles(join(root, 'postgres')).flatMap((absolute) =>
+  return listSourceFiles(root).flatMap((absolute) =>
     readFileSync(absolute, 'utf8')
       .split('\n')
       .flatMap((text, index) => {
@@ -171,6 +171,44 @@ describe('check-sql-static', () => {
 
       // Assert
       expect(expected).toHaveLength(5)
+      expect(violations).toEqual(expected)
+    })
+
+    /**
+     * Statement text in a file whose extension is not `.ts`.
+     *
+     * A `.mts`, a `.cts` and a `.tsx` file under `postgres/` are sources like any other, so text
+     * assembled in them fails; a declaration file and a spec of those extensions are not scanned.
+     */
+    it('scans every source extension under postgres', () => {
+      // Arrange
+      const expected = declaredViolations('bad-extensions')
+
+      // Act
+      const violations = scanSqlStatic(join(FIXTURES, 'bad-extensions'))
+
+      // Assert
+      expect(expected).toHaveLength(3)
+      expect(violations).toEqual(expected)
+    })
+
+    /**
+     * A `query` member outside `postgres/`.
+     *
+     * Only the adapter's directory may send a statement, so a call, an element call and a bare
+     * read of a `query` member in any other directory, of any source extension, fail; the word in a
+     * comment or a string, and a member of another name, do not. A constant statement inside
+     * `postgres/` stays accepted.
+     */
+    it('fails a query member outside postgres', () => {
+      // Arrange
+      const expected = declaredViolations('bad-outside-postgres')
+
+      // Act
+      const violations = scanSqlStatic(join(FIXTURES, 'bad-outside-postgres'))
+
+      // Assert
+      expect(expected).toHaveLength(4)
       expect(violations).toEqual(expected)
     })
 
