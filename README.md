@@ -362,6 +362,13 @@ The admin pool is configured through `admin`:
 | `admin.maxConnections`           | Most connections the admin pool opens; integer, 1 to 5               | `2`                  |
 | `admin.shouldRefuseWritableRole` | Refuses the boot when the admin role is a superuser or can write     | `false`              |
 
+`admin.shouldRefuseWritableRole` refuses only what it sees: a superuser, the role attributes that
+create roles or databases or write server files, `pg_write_all_data`, the right to create in the
+database or a schema, and a privilege to write on a table (at most 10,000 tables are examined). It does
+not see writable views, sequences or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or
+`rolbypassrls`. A scan cut at 10,000 tables that found nothing answers `null` and does not refuse. A
+role read that throws does refuse the boot, with the error the read raised.
+
 Every admin session starts with `default_transaction_read_only = on`, sent as the `options` startup
 parameter. A connection URL that carries its own `options` parameter replaces it: the driver lets URL
 parameters override the pool configuration. The read envelope stays read-only either way.

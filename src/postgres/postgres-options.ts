@@ -79,7 +79,12 @@ export interface PostgresAdminOptions {
   maxConnections?: number
   /**
    * Refuse to open when the admin role is a superuser or can write. The check reads the role once
-   * at open; an answer the server could not give does not refuse. Default: `false`.
+   * at open and looks at the role's own attributes, `pg_write_all_data`, the right to create in
+   * the database or in a schema, and the privileges on at most 10,000 tables. It does not see
+   * writable views, sequences or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or
+   * `rolbypassrls`. An answer the server could not give, or a table scan cut at 10,000 tables
+   * that found nothing, does not refuse; a read that throws does refuse the boot, with the
+   * error the read raised. Default: `false`.
    */
   shouldRefuseWritableRole?: boolean
 }

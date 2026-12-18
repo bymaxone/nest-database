@@ -13,7 +13,7 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 
 - `authentication_failed` and `store_not_found` join `DATABASE_OUTAGE_REASONS`. A refused login (SQLSTATE `28P01`, `28000`) and a database that does not exist (`3D000`) are now `database.unavailable` (HTTP 503) with that reason, the driver's error only on `cause`. The driver's message names the user or the database; it no longer reaches a response, an error's `details` or a log line other than the raw `error` of the event.
 - `details.reason` of `database.admin_read_failed` is `server_version_unsupported` when the admin version read finds a server older than PostgreSQL 15, instead of a bare failure. The boot is not refused.
-- `PostgresAdminOptions.shouldRefuseWritableRole`: when `true`, the boot reads the admin role's access and is refused with `database.invalid_options` if the role is a superuser or can write. The pools are closed before the error is thrown. Only a `true` answer refuses: an answer that is `null`, or refused for privilege, does not.
+- `PostgresAdminOptions.shouldRefuseWritableRole`: when `true`, the boot reads the admin role's access and is refused with `database.invalid_options` if the role is a superuser or can write. The pools are closed before the error is thrown. Only a `true` answer refuses: an answer that is `null`, or refused for privilege, does not, and neither does a table scan cut at 10,000 tables that found nothing. A role read that throws does refuse the boot, with the error the read raised. The check does not see writable views, sequences or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`.
 
 ### Changed
 
@@ -23,7 +23,7 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 - Every admin session starts with `default_transaction_read_only = on` (the `options` startup parameter), in addition to the read-only transaction of each read.
 - A read aborted by the caller's `signal`, or past its deadline, sends the server a cancel request, so the statement stops on the server and not only on the client. The request goes over a connection with the session's TLS settings. Destroying the socket alone left the statement running.
 - The read envelope pins `search_path` to `pg_catalog` for the transaction, so a schema earlier on a role's `search_path` cannot change what an operator inside a read means.
-- The statement text of a utility statement that names a role is withheld with `textWithheldReason: 'sensitive_pattern'`.
+- The statement text of a utility statement that names a role is withheld with `textWithheldReason: 'sensitive_pattern'`: `SET`/`RESET` of `role`, `authorization` or `session_authorization`, `ALTER|CREATE|DROP` of a role, user or group, `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, any `OWNER` or `AUTHORIZATION` clause, policies, user mappings, and `COMMENT` or `SECURITY LABEL` on a role. A quoted identifier right after the first words of such a statement withholds too, because it may spell the keyword.
 
 ### Fixed
 

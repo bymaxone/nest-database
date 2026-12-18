@@ -1845,7 +1845,10 @@ guarantee. A connection URL that carries its own `options` parameter replaces it
 driver lets URL parameters override the pool configuration. With `admin.shouldRefuseWritableRole`
 the boot reads the admin role's access (§11.7) and refuses with `database.invalid_options` (option
 `admin.shouldRefuseWritableRole`) when it is a superuser or can write; the pools are closed before
-the error is thrown. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
+the error is thrown. It refuses only what that read sees: it does not see writable views, sequences
+or foreign tables, `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`; a table scan cut at
+10,000 tables that found nothing answers `null` and does not refuse; a role read that throws does
+refuse the boot, with the error the read raised. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
 (C0, DEL, C1), so that the name and the suffix fit the 63 bytes the server keeps; any other value
 is refused with `database.invalid_options` naming `applicationName`. The wait for an admin connection is bounded per read, because the read's time limit
 reaches the adapter only in its `DatabaseReadContext`: the reader stops waiting at `timeoutMs`,
@@ -3633,11 +3636,17 @@ withholds decides `textWithheldReason`:
 | 4   | The text matches a sensitive pattern             | Service    | `sensitive_pattern`  |
 
 The PostgreSQL adapter also withholds, with `sensitive_pattern`, a text that begins a statement
-naming a role: `SET [SESSION|LOCAL] ROLE`, `RESET ROLE`, `SET [SESSION|LOCAL] SESSION AUTHORIZATION`,
-`ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ... SET` too), `GRANT`, `REVOKE`,
-`REASSIGN OWNED`, `DROP OWNED` and `ALTER DEFAULT PRIVILEGES`. It reads the first words of the text,
-in any letter case and with any white space between them, so it does not depend on the spelling the
-built-in substring patterns would need. It applies after rule 3, so a text that also holds a
+naming a role: `SET [SESSION|LOCAL] ROLE`, `RESET ROLE`, `SET [SESSION|LOCAL] SESSION AUTHORIZATION`
+and the setting `session_authorization`, `ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ... SET`
+too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`, `ALTER DEFAULT PRIVILEGES`, `CREATE|ALTER
+POLICY`, `CREATE|ALTER|DROP USER MAPPING`, `COMMENT ON` and `SECURITY LABEL ON` a role, user or group,
+and any `ALTER|CREATE|DROP` statement that holds the word `OWNER` or `AUTHORIZATION` (`ALTER ... OWNER
+TO`, `CREATE DATABASE ... OWNER`, `CREATE SCHEMA ... AUTHORIZATION`). It reads the first words of the
+text, in any letter case and with any white space between them, so it does not depend on the spelling
+the built-in substring patterns would need; for the last two groups it reads the words of the whole
+text once, in time linear in its length. A quoted identifier right after the leading words of a
+`SET`, `RESET`, `ALTER`, `CREATE`, `DROP`, `REASSIGN`, `COMMENT` or `SECURITY` statement withholds the
+text as well, because it may spell the keyword (`SET "role" TO x`); the check fails closed. It applies after rule 3, so a text that also holds a
 constant stays `possible_literal`.
 
 A row whose text is withheld keeps its identifier and every figure. Withholding removes a text, never

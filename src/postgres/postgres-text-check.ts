@@ -240,17 +240,42 @@ const ROLE_OBJECT_WORDS = Object.freeze(['role', 'user', 'group'])
 /** The statements made of two fixed words that name a role. */
 const ROLE_STATEMENT_PAIRS = Object.freeze(['reassign owned', 'drop owned', 'alter default'])
 
+/** The words that, anywhere in a definition or a change of an object, put a role in its text. */
+const ROLE_KEYWORDS = Object.freeze(['owner', 'authorization'])
+
+/** The statements that label or describe an object, which name a role when the object is one. */
+const LABEL_STATEMENT_WORDS = Object.freeze(['comment', 'security'])
+
+/** The first words after which a quoted identifier may hide the word that names a role. */
+const QUOTE_SENSITIVE_WORDS = Object.freeze([
+  'set',
+  'reset',
+  'alter',
+  'create',
+  'drop',
+  'reassign',
+  ...LABEL_STATEMENT_WORDS
+])
+
+/** The words a session setting may be spelled with to change the role in force. */
+const ROLE_SETTING_WORDS = Object.freeze(['role', 'authorization', 'session_authorization'])
+
+/** What a scan of the leading words found. */
+interface LeadingScan {
+  /** The words, lower-cased. */
+  readonly words: string[]
+  /** Whether the scan stopped at a quoted identifier. */
+  readonly isQuoted: boolean
+}
+
 /**
- * Reads the first words of a text, lower-cased, white space aside.
- *
- * The scan stops at the first construct that is not a plain word, so a quoted identifier, a
- * parameter symbol or any punctuation ends the list.
+ * Scans the first words of a text, white space aside.
  *
  * @param text - The text.
  * @param count - The most words to read.
- * @returns The words read, at most `count`.
+ * @returns The words read, and whether the scan stopped at a quoted identifier.
  */
-export function leadingWords(text: string, count: number): string[] {
+function scanLeading(text: string, count: number): LeadingScan {
   const words: string[] = []
   let at = 0
   while (words.length < count) {
@@ -264,27 +289,71 @@ export function leadingWords(text: string, count: number): string[] {
     words.push(text.slice(at, end).toLowerCase())
     at = end
   }
-  return words
+  return { words, isQuoted: text.charCodeAt(at) === DOUBLE_QUOTE }
+}
+
+/**
+ * Reads the first words of a text, lower-cased, white space aside.
+ *
+ * The scan stops at the first construct that is not a plain word, so a quoted identifier, a
+ * parameter symbol or any punctuation ends the list.
+ *
+ * @param text - The text.
+ * @param count - The most words to read.
+ * @returns The words read, at most `count`.
+ */
+export function leadingWords(text: string, count: number): string[] {
+  return scanLeading(text, count).words
+}
+
+/**
+ * Tells whether any word of a text is one of the given words, in time linear in the text.
+ *
+ * @param text - The text.
+ * @param wanted - The lower-case words to look for.
+ * @returns `true` when a plain word of the text is one of them.
+ */
+function hasAnyWord(text: string, wanted: readonly string[]): boolean {
+  let at = 0
+  while (at < text.length) {
+    if (isLetter(text.charCodeAt(at))) {
+      const end = skipIdentifier(text, at + 1)
+      if (wanted.includes(text.slice(at, end).toLowerCase())) {
+        return true
+      }
+      at = end
+    } else {
+      at += 1
+    }
+  }
+  return false
 }
 
 /**
  * Decides whether a text is a statement that names a role.
  *
- * `SET ROLE`, `SET SESSION AUTHORIZATION`, `ALTER|CREATE|DROP ROLE|USER|GROUP` (so `ALTER ROLE ...
- * SET` too), `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED` and `ALTER DEFAULT PRIVILEGES` each
- * put a role name in the text, and a role name says who may do what. Such a text is withheld
- * whether or not it holds a constant. The check reads the first words only, in time bounded by
- * their number, and keeps no state.
+ * `SET ROLE`, `SET SESSION AUTHORIZATION` (and the `session_authorization` setting), `ALTER`,
+ * `CREATE` and `DROP` of a role, user or group, `GRANT`, `REVOKE`, `REASSIGN OWNED`, `DROP OWNED`,
+ * `ALTER DEFAULT PRIVILEGES`, a change of owner (`OWNER TO`, `CREATE DATABASE ... OWNER`), `CREATE
+ * SCHEMA ... AUTHORIZATION`, a policy, a user mapping (a `USER` object), and a comment or security label on a role
+ * each put a role name in the text, and a role name says who may do what. Such a text is withheld
+ * whether or not it holds a constant. A quoted identifier where one of those statements would
+ * keep its keyword withholds too, because it may spell that keyword. The check reads the text
+ * once, in time linear in its length, and keeps no state.
  *
  * @param text - The operation text the adapter is about to return.
- * @returns `true` when the text begins with one of those statements.
+ * @returns `true` when the text is, or may be, one of those statements.
  */
 export function namesPostgresRole(text: string): boolean {
-  const [first, ...rest] = leadingWords(text, 4)
+  const { words, isQuoted } = scanLeading(text, 4)
+  const [first, ...rest] = words
   if (first === undefined) {
     return false
   }
   if (ROLE_STATEMENT_WORDS.includes(first)) {
+    return true
+  }
+  if (isQuoted && QUOTE_SENSITIVE_WORDS.includes(first)) {
     return true
   }
   const [second] = rest
@@ -292,16 +361,23 @@ export function namesPostgresRole(text: string): boolean {
     const [target, after] =
       second !== undefined && SESSION_SCOPE_WORDS.includes(second) ? rest.slice(1) : rest
     return (
-      target === 'role' ||
-      target === 'authorization' ||
+      (target !== undefined && ROLE_SETTING_WORDS.includes(target)) ||
       (target === 'session' && after === 'authorization')
     )
+  }
+  if (LABEL_STATEMENT_WORDS.includes(first)) {
+    return hasAnyWord(text, ROLE_OBJECT_WORDS)
   }
   if (second === undefined) {
     return false
   }
   if (first === 'alter' || first === 'create' || first === 'drop') {
-    return ROLE_OBJECT_WORDS.includes(second) || ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`)
+    return (
+      ROLE_OBJECT_WORDS.includes(second) ||
+      second === 'policy' ||
+      ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`) ||
+      hasAnyWord(text, ROLE_KEYWORDS)
+    )
   }
   return ROLE_STATEMENT_PAIRS.includes(`${first} ${second}`)
 }
