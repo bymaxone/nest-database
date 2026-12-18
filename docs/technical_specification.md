@@ -3458,8 +3458,7 @@ SELECT pg_catalog.count(*)::text AS examined,
 ```
 
 **Statement D — roles the current role can switch to, and what the role and they own.** `$1` is the
-scan limit plus one. The scans are bounded: the roles, the relations of statement C, their pairs, and
-what is owned.
+scan limit plus one, and every scan is bounded by it.
 
 ```sql
 WITH reachable AS (
@@ -3598,7 +3597,7 @@ a constant of the adapter, not an option. `examined` tells the adapter whether t
 - `isSuperuser` is `rolsuper`, or `null` when statement A returned no row or a `NULL`.
 - `canSwitchToPrivilegedRole` is `null` when the role scan of statement D was cut and found nothing;
   `canSwitchToWritingRole` is `null` when any of its scans was cut
-  and found nothing. `hasOwnedObject` is `null` when any of the three owned scans was cut and found
+  and found nothing. `hasOwnedObject` is `null` when any owned scan was cut and found
   nothing, and `canSwitchToOwningRole` when one of them or the role scan was. A `true` stands
   whatever was cut.
 - `canWrite` is `true` when any member of `PostgresAdminRole` is `true`; `false` when
