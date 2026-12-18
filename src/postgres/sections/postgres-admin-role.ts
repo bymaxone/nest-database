@@ -18,12 +18,13 @@ export interface PostgresAdminRole {
   canCreateDatabase: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_all_data`, whether or not it inherits the
-   * privileges: a member can `SET ROLE` into it.
+   * privileges: a member can `SET ROLE` into it. From PostgreSQL 16 a membership granted with
+   * neither `INHERIT` nor `SET` is not counted.
    */
   canWriteAllData: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_server_files` or of
-   * `pg_execute_server_program`, whether or not it inherits the privileges.
+   * `pg_execute_server_program`, with the same rule as `canWriteAllData`.
    */
   canWriteServerFiles: boolean | null
   /** The role holds `CREATE` on the current database. */

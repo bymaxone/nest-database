@@ -3304,11 +3304,14 @@ export interface PostgresAdminRole {
   canCreateRole: boolean | null
   /** `pg_roles.rolcreatedb`: "Role can create databases". */
   canCreateDatabase: boolean | null
-  /** The role is a direct or indirect member of `pg_write_all_data`, inheriting it or not. */
+  /**
+   * The role is a direct or indirect member of `pg_write_all_data`, inheriting it or not. From
+   * PostgreSQL 16 a membership granted with neither `INHERIT` nor `SET` is not counted.
+   */
   canWriteAllData: boolean | null
   /**
    * The role is a direct or indirect member of `pg_write_server_files` or of
-   * `pg_execute_server_program`, inheriting it or not.
+   * `pg_execute_server_program`, with the same rule as `canWriteAllData`.
    */
   canWriteServerFiles: boolean | null
   /** The role holds `CREATE` on the current database. */
@@ -3376,8 +3379,9 @@ applicable for permission checking", in the database the connection addresses:
 2. it can create roles or databases;
 3. it is a member of `pg_write_all_data` ("allows writing all data (tables, views, sequences, large
    objects), as if having INSERT, UPDATE, and DELETE rights on those objects"), whether or not it
-   inherits the role's privileges;
-4. it is a member of `pg_write_server_files` or `pg_execute_server_program`, inheriting or not (the
+   inherits the role's privileges (from PostgreSQL 16, unless the membership was granted with
+   neither `INHERIT` nor `SET`);
+4. it is a member of `pg_write_server_files` or `pg_execute_server_program`, with the same rule (the
    documentation warns that these roles "could be used to gain superuser-level access");
 5. it holds `CREATE` on the database;
 6. it holds `CREATE` on a schema that is not a system schema;
@@ -3454,8 +3458,8 @@ SELECT pg_catalog.count(*)::text AS examined,
 ```
 
 **Statement D — roles the current role can switch to, and what the role and they own.** `$1` is the
-scan limit plus one. Six bounded scans: the roles, the relations of statement C, their pairs, and
-the owned relations, schemas and functions.
+scan limit plus one. The scans are bounded: the roles, the relations of statement C, their pairs, and
+what is owned.
 
 ```sql
 WITH reachable AS (
@@ -3565,7 +3569,7 @@ FALSE, SET FALSE` gives the member neither and is not reported, although `MEMBER
   call it. `has_table_privilege` accepts a view and a foreign table.
 - `pg_has_role(…, 'SET')` exists from version 16, where it "denotes whether it is possible to
   change to the given role via the `SET ROLE` command"; version 15 has no such option and errors on
-  it, so statements A and D branch on `server_version_num` and, before 16, takes membership as the
+  it, so statements A and D branch on `server_version_num` and, before 16, take membership as the
   ability to switch (**UNVERIFIED** as documentation, §25.3). The branch is a `CASE`, so only the
   arm that applies is evaluated.
 - **Measured** (PostgreSQL 15.20 and 19.0, the images the end-to-end suite pins): for a role that
