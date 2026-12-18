@@ -314,19 +314,21 @@ export function leadingWords(text: string, count: number): string[] {
  * @returns `true` when a plain word of the text is one of them.
  */
 function hasAnyWord(text: string, wanted: readonly string[]): boolean {
-  let at = 0
-  while (at < text.length) {
-    if (isLetter(text.charCodeAt(at))) {
-      const end = skipIdentifier(text, at + 1)
-      if (wanted.includes(text.slice(at, end).toLowerCase())) {
-        return true
-      }
-      at = end
-    } else {
-      at += 1
+  for (let at = 0; ;) {
+    const code = text.charCodeAt(at)
+    if (Number.isNaN(code)) {
+      return false
     }
+    if (!isLetter(code)) {
+      at += 1
+      continue
+    }
+    const end = skipIdentifier(text, at + 1)
+    if (wanted.includes(text.slice(at, end).toLowerCase())) {
+      return true
+    }
+    at = end
   }
-  return false
 }
 
 /**

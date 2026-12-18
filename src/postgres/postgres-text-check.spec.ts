@@ -423,6 +423,7 @@ describe('namesPostgresRole', () => {
     'SET LOCAL "role" TO x',
     'SET SESSION "session_authorization" TO x',
     'RESET "role"',
+    'REASSIGN "OWNED" BY a TO b',
     'SET "search_path" TO x',
     'ALTER "role" app',
     'CREATE "user" app',
