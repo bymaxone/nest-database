@@ -3394,8 +3394,8 @@ applicable for permission checking", in the database the connection addresses:
 9. it owns, or inherits the rights of a role that owns, a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
    a schema or a function outside the system schemas: an owner can drop, alter or truncate what it
    owns and grant itself any privilege on it, whatever its own privileges say;
-10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7, 8 or 9 holds, or that
-    inherits `pg_write_all_data`, `pg_write_server_files` or `pg_execute_server_program`. A role that does
+10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds, that owns what condition 9 names,
+    or that inherits `pg_write_all_data`, `pg_write_server_files` or `pg_execute_server_program`. A role that does
     not inherit another's privileges holds none of them, and can still `SET ROLE` into it.
 
 **Statement A — role attributes and wide grants.** At most one row, by its shape.
