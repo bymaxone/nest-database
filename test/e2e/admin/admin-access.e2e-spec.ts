@@ -16,6 +16,7 @@ import {
   SUITE_SETUP_TIMEOUT_MS,
   TEST_TIMEOUT_MS,
   bootAdminApp,
+  connectAs,
   createMonitoringRole,
   dataOf,
   dropRole,
@@ -617,6 +618,8 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
       readonly label: string
       /** Builds the target; returns its role name, and the statements that remove what it made. */
       readonly build: (schema: string) => Promise<Built>
+      /** The statement only the target's privileges allow; the server's answer is the ground truth. */
+      readonly act: (schema: string) => string
       /** The members, either of which reads `true` when the login role reaches the target. */
       readonly members: readonly [keyof PostgresAdminRole, keyof PostgresAdminRole]
     }
@@ -624,7 +627,13 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     const TARGETS: readonly Target[] = [
       {
         label: 'a predefined write role',
-        build: () => Promise.resolve({ role: 'pg_write_all_data', drop: 'SELECT 1' }),
+        build: async (schema): Promise<Built> => {
+          const { superuser } = requireFixture(fixture)
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          return { role: 'pg_write_all_data', drop: `DROP SCHEMA IF EXISTS ${schema} CASCADE` }
+        },
+        act: (schema) => `UPDATE ${schema}.t SET col = 1`,
         members: ['canWriteAllData', 'canSwitchToPrivilegedRole']
       },
       {
@@ -637,8 +646,10 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
           await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
           await superuser.query(`ALTER TABLE ${schema}.t OWNER TO ${role}`)
           await superuser.query(`REVOKE ALL ON TABLE ${schema}.t FROM ${role}`)
+          await superuser.query(`GRANT USAGE ON SCHEMA ${schema} TO PUBLIC`)
           return { role, drop: `DROP SCHEMA IF EXISTS ${schema} CASCADE` }
         },
+        act: (schema) => `ALTER TABLE ${schema}.t ADD COLUMN extra integer`,
         members: ['hasOwnedObject', 'canSwitchToOwningRole']
       },
       {
@@ -650,8 +661,10 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
           await superuser.query(`CREATE SCHEMA ${schema}`)
           await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
           await superuser.query(`GRANT UPDATE ON TABLE ${schema}.t TO ${role}`)
+          await superuser.query(`GRANT USAGE ON SCHEMA ${schema} TO PUBLIC`)
           return { role, drop: `DROP SCHEMA IF EXISTS ${schema} CASCADE` }
         },
+        act: (schema) => `UPDATE ${schema}.t SET col = 1`,
         members: ['canWriteTable', 'canSwitchToWritingRole']
       }
     ]
@@ -694,6 +707,39 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
       return ` WITH INHERIT ${edge.isInherit ? 'TRUE' : 'FALSE'}, SET ${edge.isSet ? 'TRUE' : 'FALSE'}`
     }
 
+    /**
+     * Asks the server itself: connects as the login role and tries the statement as the role, as
+     * the bridge and as the target, each in a transaction it rolls back.
+     *
+     * @param account - The login role.
+     * @param roles - The roles to `SET ROLE` to, besides the login role itself.
+     * @param statement - What only the target's privileges allow.
+     * @returns Whether the statement ran as any of them.
+     */
+    async function canAct(
+      account: Account,
+      roles: readonly string[],
+      statement: string
+    ): Promise<boolean> {
+      for (const role of [undefined, ...roles]) {
+        const client = await connectAs(requireFixture(fixture).server, account, 'e2e-truth')
+        try {
+          await client.query('BEGIN')
+          if (role !== undefined) {
+            await client.query(`SET LOCAL ROLE ${role}`)
+          }
+          await client.query(statement)
+          return true
+        } catch {
+          // The server refused: the next role is tried.
+        } finally {
+          await client.query('ROLLBACK').catch(() => undefined)
+          await client.end()
+        }
+      }
+      return false
+    }
+
     // Before 16 the options do not exist, so one chain stands for all sixteen.
     const RUN = major < 16 ? CHAINS.slice(0, 1) : CHAINS
 
@@ -706,12 +752,17 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
           const schema = uniqueName('e2e_chain')
           const account = await createLoginRole('')
           let drop = 'SELECT 1'
+          let built: Built | undefined
           try {
-            const built = await target.build(schema)
+            built = await target.build(schema)
             drop = built.drop
             await superuser.query(`CREATE ROLE ${bridge} NOLOGIN`)
             await superuser.query(`GRANT ${built.role} TO ${bridge}${clause(second)}`)
             await superuser.query(`GRANT ${bridge} TO ${account.user}${clause(first)}`)
+
+            // The ground truth, from the server: the rule below must equal what it does.
+            const isServerAllowed = await canAct(account, [bridge, built.role], target.act(schema))
+            expect({ isServerAllowed }).toEqual({ isServerAllowed: isReached(first, second) })
 
             const { adminAccess, role } = await withApp(account, (app) =>
               readAccess(app, `chain to ${target.label}`)
@@ -722,13 +773,11 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
               isReaching: isReached(first, second),
               canWrite: isReached(first, second)
             })
-
-            await superuser.query(drop)
-            if (built.role !== 'pg_write_all_data') {
-              await dropRole(superuser, built.role)
-            }
           } finally {
             await superuser.query(drop)
+            if (built !== undefined && built.role !== 'pg_write_all_data') {
+              await dropRole(superuser, built.role)
+            }
             await dropRole(superuser, account.user)
             await dropRole(superuser, bridge)
           }
