@@ -114,15 +114,16 @@ function targetOf(client: PoolClient): CancelTarget | null {
  * Opens the cancel connection and sends the request once it is connected.
  *
  * @param target - What the cancel needs.
+ * @returns `false` when the connection does not have the members the cancel calls, else `true`.
  * @throws Whatever the driver throws while connecting; the caller absorbs it.
  */
-function send(target: CancelTarget): void {
+function send(target: CancelTarget): boolean {
   const isSecure = Boolean(target.ssl)
   const connection = new target.Connection(
     isSecure ? { ssl: target.ssl, sslNegotiation: target.sslNegotiation } : {}
   )
   if (!isCancelConnection(connection)) {
-    return
+    return false
   }
   const settle = setTimeout(() => {
     const stream: unknown = Reflect.get(connection, 'stream')
@@ -156,23 +157,32 @@ function send(target: CancelTarget): void {
   } else {
     connection.connect(target.port, target.host)
   }
+  return true
 }
+
+/** What became of a cancel: it was started, the client cannot send one, or sending it threw. */
+export type CancelOutcome = 'sent' | 'unsupported' | 'failed'
 
 /**
  * Asks the server to stop the statement a connection is running.
  *
  * Call it before destroying the connection. It returns at once, never throws and leaves nothing
- * open past {@link CANCEL_SETTLE_MS}.
+ * open past {@link CANCEL_SETTLE_MS}. `'sent'` means the request was started, not that the server
+ * received it.
  *
  * @param client - The connection whose statement should stop.
+ * @returns `'sent'`, `'unsupported'` for a client with no driver connection class to send it
+ * from, or `'failed'` when sending threw.
  */
-export function cancelOnServer(client: PoolClient): void {
+export function cancelOnServer(client: PoolClient): CancelOutcome {
   try {
     const target = targetOf(client)
-    if (target !== null) {
-      send(target)
+    if (target === null) {
+      return 'unsupported'
     }
+    return send(target) ? 'sent' : 'unsupported'
   } catch {
     // The connection is destroyed next either way; a cancel that could not be sent changes nothing.
+    return 'failed'
   }
 }

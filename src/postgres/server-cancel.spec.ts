@@ -232,4 +232,41 @@ describe('cancelOnServer', () => {
     expect(timer.hasRef()).toBe(false)
     spy.mockRestore()
   })
+
+  describe('the outcome', () => {
+    it('is sent when the request was started', () => {
+      // Arrange
+      const { client } = createCancelFixture()
+
+      // Act / Assert
+      expect(cancelOnServer(client)).toBe('sent')
+    })
+
+    it.each([
+      ['a processID that is not a number', { processID: '1' }],
+      ['a port that is not a number', { port: '5432' }],
+      ['a connection whose constructor is not a class', { connection: { constructor: 5 } }],
+      ['a connection of a class without the driver methods', { connection: new Date(0) }]
+    ])('is unsupported for %s', (_label, members) => {
+      // Arrange
+      const { client } = createCancelFixture({}, members)
+
+      // Act / Assert
+      expect(cancelOnServer(client)).toBe('unsupported')
+    })
+
+    it.each([
+      ['a client with no connection', { connection: undefined }],
+      ['a driver that throws while connecting', null]
+    ])('is failed for %s', (_label, members) => {
+      // Arrange
+      const { client } =
+        members === null
+          ? createCancelFixture({ connectError: new Error('no route') })
+          : createCancelFixture({}, members)
+
+      // Act / Assert
+      expect(cancelOnServer(client)).toBe('failed')
+    })
+  })
 })
