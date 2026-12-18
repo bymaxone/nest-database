@@ -246,7 +246,12 @@ export async function runInReadEnvelope<T>(
     const outcome = await waitFor(exchange(client, context.timeoutMs, read), deadline, abort)
     if (outcome.isInterrupted) {
       // Destroying the socket does not stop a running statement: ask the server to.
-      reportUnsentCancel(context, cancelOnServer(client))
+      reportUnsentCancel(
+        context,
+        cancelOnServer(client, (): void => {
+          reportUnsentCancel(context, 'failed')
+        })
+      )
       giveBackClient(client, true)
       throw outcome.error
     }

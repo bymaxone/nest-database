@@ -13,6 +13,7 @@ import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-databas
 import { PoolDouble } from '../../test/doubles/pg.double'
 import { createCancelFixture } from '../../test/support/fake-cancel-connection'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope, sqlStateOf } from './read-envelope'
+import { CANCEL_SETTLE_MS } from './server-cancel'
 import {
   READ_ENVELOPE_BEGIN,
   READ_ENVELOPE_COMMIT,
@@ -565,6 +566,31 @@ describe('runInReadEnvelope', () => {
       expect(outcome).toEqual({ rejection: reason })
       expect(onCancelNotSent).toHaveBeenCalledTimes(1)
       expect(onCancelNotSent).toHaveBeenCalledWith(expected)
+    })
+
+    it('reports failed when the cancel connection fails before the request was written', async () => {
+      // Scenario: the cancel was started, then refused; the statement keeps running on the server.
+      const onCancelNotSent = jest.fn()
+      const fixture = createCancelFixture({ isConnectHung: true })
+      const reason = new Error('caller left')
+
+      const outcome = await abortedWith(
+        {
+          connection: Reflect.get(fixture.client, 'connection'),
+          processID: 1,
+          secretKey: 1,
+          host: 'db.example.test',
+          port: 5432
+        },
+        onCancelNotSent,
+        reason
+      )
+      fixture.connections[0]?.emit('error', new Error('refused'))
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(outcome).toEqual({ rejection: reason })
+      expect(onCancelNotSent).toHaveBeenCalledTimes(1)
+      expect(onCancelNotSent).toHaveBeenCalledWith('failed')
     })
 
     it('reports nothing when the cancel was sent', async () => {

@@ -37,7 +37,7 @@ import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import { ADMIN_ACCESS_ROLE } from '../../src/postgres/sql/admin-access.sql'
 import { STORE_SIZE } from '../../src/postgres/sql/store-size.sql'
-import { createMockPgModule } from '../support/pg-adapter-helpers'
+import { createMockPgModule, mockPgState, resetMockPg } from '../support/pg-adapter-helpers'
 import { scriptSuccess } from './pg-script'
 import {
   dataOfEnvelope,
@@ -586,8 +586,64 @@ describe('T19 The monitoring role is over-privileged and nobody notices', () => 
 })
 
 describe('T20 A read runs past its deadline on the server and nobody notices', () => {
-  /** The event carries the closed-set reason and nothing the adapter handed over beside it. */
+  /** An aborted PostgreSQL read whose cancel cannot be sent reaches the hook and the scrape. */
   it('reports a cancel that was not sent with its reason only, in the hook and in the scrape', async () => {
+    // Arrange: a client of the double has no driver connection to send the cancel from.
+    resetMockPg()
+    const adapter = postgresAdapter({
+      host: 'threat-db.invalid',
+      port: 5432,
+      user: 'threat_app',
+      password: 'threat-password',
+      database: 'threat_db'
+    })
+    const events: { event: string; data: Record<string, unknown> }[] = []
+    const registry = new Registry()
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        BymaxDatabaseModule.forRoot({
+          connections: [{ adapter }],
+          events: { onEvent: (event, data): number => events.push({ event, data: { ...data } }) }
+        })
+      ],
+      providers: [DatabasePoolMetrics]
+    }).compile()
+    await moduleRef.init()
+    moduleRef.get(DatabasePoolMetrics).registerMetrics(registry)
+    const adminPool = mockPgState.pools[1]
+    const client = adminPool?.createClient()
+    if (adminPool === undefined || client === undefined) {
+      throw new Error('The adapter did not build an admin pool.')
+    }
+    Object.assign(client, { query: () => new Promise<never>(() => undefined) })
+    adminPool.queueConnect({ kind: 'client', client })
+    const controller = new AbortController()
+
+    // Act: the caller leaves while the statement runs.
+    const read = adapter
+      .admin()
+      .readStoreSize({ timeoutMs: 60_000, signal: controller.signal })
+      .catch((error: unknown) => error)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    controller.abort(new Error('caller left'))
+    await read
+    const scrape = await registry.metrics()
+    await moduleRef.close()
+
+    // Assert
+    const reported = events.filter(({ event }) => event === 'cancel_not_sent')
+    expect(reported).toStrictEqual([
+      {
+        event: 'cancel_not_sent',
+        data: { connection: 'default', engine: 'postgres', pool: 'admin', reason: 'failed' }
+      }
+    ])
+    expect(JSON.stringify(reported)).not.toMatch(/threat-db|threat_app|threat-password/)
+    expect(scrape).toMatch(/pool="admin",event="cancel_not_sent"\} 1\n/)
+  })
+
+  /** The event carries the closed-set reason and nothing the adapter handed over beside it. */
+  it('drops everything an adapter hands over with a cancel_not_sent but its reason', async () => {
     // Arrange
     let observer: DatabaseAdapterContext['observer'] | undefined
     const events: { event: string; data: Record<string, unknown> }[] = []

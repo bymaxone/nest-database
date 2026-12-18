@@ -130,6 +130,73 @@ describe('cancelOnServer', () => {
     await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
   })
 
+  describe('a cancel that never wrote its request', () => {
+    it('reports once when the cancel connection fails before it connected', async () => {
+      // Scenario: the cancel connection is refused; the statement keeps running on the server.
+      const { client, connections } = createCancelFixture()
+      const onNotSent = jest.fn()
+
+      expect(cancelOnServer(client, onNotSent)).toBe('sent')
+      connections[0]?.emit('error', new Error('refused'))
+      connections[0]?.emit('error', new Error('refused again'))
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(onNotSent).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports when the server closes the cancel connection before the request', () => {
+      // Scenario: the connection ends with nothing written, for example a refused TLS upgrade.
+      const { client, connections } = createCancelFixture({ isClosedByServer: false })
+      const onNotSent = jest.fn()
+
+      cancelOnServer(client, onNotSent)
+      connections[0]?.emit('end')
+
+      expect(onNotSent).toHaveBeenCalledTimes(1)
+      expect(jest.getTimerCount()).toBe(0)
+    })
+
+    it('reports when the cancel connection never connects, at the settle time and not before', async () => {
+      // Scenario: a host that does not answer; the timer destroys the connection and says so.
+      const { client, connections } = createCancelFixture({ isConnectHung: true })
+      const onNotSent = jest.fn()
+
+      cancelOnServer(client, onNotSent)
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS - 1)
+      expect(onNotSent).not.toHaveBeenCalled()
+      await jest.advanceTimersByTimeAsync(1)
+
+      expect(onNotSent).toHaveBeenCalledTimes(1)
+      expect(connections[0]?.stream.isDestroyed).toBe(true)
+    })
+
+    it('reports nothing for a request that was written, whatever happens to the connection after', async () => {
+      // Scenario: the cancel went out; a late error or the close is not a cancel that was not sent.
+      const { client, connections } = createCancelFixture({ isClosedByServer: false })
+      const onNotSent = jest.fn()
+
+      cancelOnServer(client, onNotSent)
+      await jest.advanceTimersByTimeAsync(0)
+      connections[0]?.emit('error', new Error('reset'))
+      connections[0]?.emit('end')
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(connections[0]?.calls.map((call) => call.method)).toContain('cancel')
+      expect(onNotSent).not.toHaveBeenCalled()
+    })
+
+    it('reports nothing on the ordinary path', async () => {
+      // Scenario: the server closes the connection after the request, as it always does.
+      const { client } = createCancelFixture()
+      const onNotSent = jest.fn()
+
+      cancelOnServer(client, onNotSent)
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(onNotSent).not.toHaveBeenCalled()
+    })
+  })
+
   it('never throws when the driver throws while connecting', () => {
     // Scenario: the driver cannot connect; the caller is about to destroy the connection anyway.
     const { client } = createCancelFixture({ connectError: new Error('no route') })

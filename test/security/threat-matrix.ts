@@ -277,9 +277,9 @@ export const THREAT_MATRIX: readonly ThreatEntry[] = Object.freeze([
     testName:
       'T20 A read runs past its deadline on the server and nobody notices reports a cancel that was not sent with its reason only, in the hook and in the scrape',
     removal: {
-      file: 'src/server/tally/adapter-observer.ts',
-      find: "...(event === 'cancel_not_sent' ? { reason } : {})",
-      replace: "...(event === 'cancel_not_sent' ? { reason, error } : {})"
+      file: 'src/postgres/read-envelope.ts',
+      find: "      reportUnsentCancel(\n        context,\n        cancelOnServer(client, (): void => {\n          reportUnsentCancel(context, 'failed')\n        })\n      )",
+      replace: '      cancelOnServer(client)'
     }
   }
 ] as const satisfies readonly ThreatEntry[])
