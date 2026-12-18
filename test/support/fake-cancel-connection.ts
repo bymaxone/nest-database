@@ -11,7 +11,7 @@ import type { PoolClient } from 'pg'
 
 /** One call the cancel made on a connection it built. */
 export interface RecordedCall {
-  readonly method: 'connect' | 'cancel'
+  readonly method: 'connect' | 'cancel' | 'requestSsl'
   readonly args: readonly unknown[]
 }
 
@@ -35,10 +35,12 @@ export interface CancelBehavior {
 export class FakeConnection extends EventEmitter {
   readonly calls: RecordedCall[] = []
   readonly stream = { isDestroyed: false, destroy: (): void => undefined }
+  readonly config: unknown
   #behavior: CancelBehavior
 
-  constructor(behavior: CancelBehavior) {
+  constructor(behavior: CancelBehavior, config?: unknown) {
     super()
+    this.config = config
     this.#behavior = behavior
     this.stream.destroy = (): void => {
       this.stream.isDestroyed = true
@@ -51,6 +53,11 @@ export class FakeConnection extends EventEmitter {
       throw this.#behavior.connectError
     }
     queueMicrotask(() => this.emit('connect'))
+  }
+
+  requestSsl(): void {
+    this.calls.push({ method: 'requestSsl', args: [] })
+    queueMicrotask(() => this.emit('sslconnect'))
   }
 
   cancel(...args: unknown[]): void {
@@ -74,13 +81,13 @@ export function createCancelFixture(
 ): CancelFixture {
   const connections: FakeConnection[] = []
   class Recording extends FakeConnection {
-    constructor() {
-      super(behavior)
+    constructor(config: unknown) {
+      super(behavior, config)
       connections.push(this)
     }
   }
   const client = {
-    connection: new Recording(),
+    connection: new Recording(undefined),
     processID: 4242,
     secretKey: 99,
     host: 'db.example.test',

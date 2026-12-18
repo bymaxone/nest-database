@@ -35,6 +35,45 @@ describe('cancelOnServer', () => {
     ])
   })
 
+  it('upgrades to TLS before it cancels when the client uses TLS', async () => {
+    // Scenario: a TLS client; the request goes out only on the upgraded connection, built with the client's TLS settings.
+    const ssl = { rejectUnauthorized: true }
+    const { client, connections } = createCancelFixture({}, { ssl })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections[0]?.config).toStrictEqual({ ssl, sslNegotiation: undefined })
+    expect(connections[0]?.calls).toStrictEqual([
+      { method: 'connect', args: [5432, 'db.example.test'] },
+      { method: 'requestSsl', args: [] },
+      { method: 'cancel', args: [4242, 99] }
+    ])
+  })
+
+  it('cancels on a direct TLS connection without an SSL request', async () => {
+    // Scenario: direct negotiation upgrades at connect time; no SSLRequest packet is sent.
+    const { client, connections } = createCancelFixture({}, { ssl: true, sslNegotiation: 'direct' })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+    connections[0]?.emit('sslconnect')
+
+    expect(connections[0]?.config).toStrictEqual({ ssl: true, sslNegotiation: 'direct' })
+    expect(connections[0]?.calls.map((call) => call.method)).toStrictEqual(['connect', 'cancel'])
+  })
+
+  it('sends a plain cancel when the client does not use TLS', async () => {
+    // Scenario: ssl false; the connection is built with no TLS settings and never asks for TLS.
+    const { client, connections } = createCancelFixture({}, { ssl: false })
+
+    cancelOnServer(client)
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(connections[0]?.config).toStrictEqual({})
+    expect(connections[0]?.calls.map((call) => call.method)).toStrictEqual(['connect', 'cancel'])
+  })
+
   it('connects to the socket file when the host is a directory', async () => {
     // Scenario: a unix-socket client; the path is host + /.s.PGSQL.port, as the driver builds it.
     const { client, connections } = createCancelFixture({}, { host: '/var/run/postgresql' })
@@ -143,9 +182,10 @@ describe('cancelOnServer', () => {
   })
 
   it.each([
-    ['on', { connect: 1, cancel: 1 }],
-    ['connect', { on: 1, cancel: 1 }],
-    ['cancel', { on: 1, connect: 1 }]
+    ['on', { connect: 1, cancel: 1, requestSsl: 1 }],
+    ['connect', { on: 1, cancel: 1, requestSsl: 1 }],
+    ['cancel', { on: 1, connect: 1, requestSsl: 1 }],
+    ['requestSsl', { on: 1, connect: 1, cancel: 1 }]
   ])('builds no timer for a connection without %s', (_missing, present) => {
     // Scenario: a connection class lacking one driver method is refused before anything is armed.
     class Partial {

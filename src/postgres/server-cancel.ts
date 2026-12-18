@@ -25,6 +25,8 @@ interface CancelTarget {
   readonly secretKey: unknown
   readonly host: unknown
   readonly port: number
+  readonly ssl: unknown
+  readonly sslNegotiation: unknown
 }
 
 /** The members of the driver's connection that the cancel uses. */
@@ -32,6 +34,7 @@ interface CancelConnection {
   on(event: string, listener: () => void): unknown
   connect(portOrPath: number | string, host?: unknown): void
   cancel(processID: number, secretKey: unknown): void
+  requestSsl(): void
 }
 
 /** A stream the cancel may destroy. */
@@ -62,17 +65,18 @@ function isConnectionClass(value: unknown): value is CancelTarget['Connection'] 
 }
 
 /**
- * Tells whether a value has the three members of the driver's connection the cancel calls.
+ * Tells whether a value has the four members of the driver's connection the cancel calls.
  *
  * @param value - The value to test.
- * @returns `true` when `on`, `connect` and `cancel` are functions.
+ * @returns `true` when `on`, `connect`, `cancel` and `requestSsl` are functions.
  */
 function isCancelConnection(value: unknown): value is CancelConnection {
   return (
     isObject(value) &&
     typeof Reflect.get(value, 'on') === 'function' &&
     typeof Reflect.get(value, 'connect') === 'function' &&
-    typeof Reflect.get(value, 'cancel') === 'function'
+    typeof Reflect.get(value, 'cancel') === 'function' &&
+    typeof Reflect.get(value, 'requestSsl') === 'function'
   )
 }
 
@@ -108,7 +112,9 @@ function targetOf(client: PoolClient): CancelTarget | null {
     processID,
     secretKey: Reflect.get(client, 'secretKey'),
     host: Reflect.get(client, 'host'),
-    port
+    port,
+    ssl: Reflect.get(client, 'ssl'),
+    sslNegotiation: Reflect.get(client, 'sslNegotiation')
   }
 }
 
@@ -119,7 +125,10 @@ function targetOf(client: PoolClient): CancelTarget | null {
  * @throws Whatever the driver throws while connecting; the caller absorbs it.
  */
 function send(target: CancelTarget): void {
-  const connection = new target.Connection({})
+  const isSecure = Boolean(target.ssl)
+  const connection = new target.Connection(
+    isSecure ? { ssl: target.ssl, sslNegotiation: target.sslNegotiation } : {}
+  )
   if (!isCancelConnection(connection)) {
     return
   }
@@ -136,9 +145,20 @@ function send(target: CancelTarget): void {
   connection.on('end', (): void => {
     clearTimeout(settle)
   })
-  connection.on('connect', (): void => {
+  const sendCancel = (): void => {
     connection.cancel(target.processID, target.secretKey)
-  })
+  }
+  if (isSecure) {
+    // The driver's own order: the cancel goes out only once the connection is upgraded to TLS.
+    connection.on('sslconnect', sendCancel)
+    connection.on('connect', (): void => {
+      if (target.sslNegotiation !== 'direct') {
+        connection.requestSsl()
+      }
+    })
+  } else {
+    connection.on('connect', sendCancel)
+  }
   if (typeof target.host === 'string' && target.host.startsWith('/')) {
     connection.connect(`${target.host}/.s.PGSQL.${String(target.port)}`)
   } else {
