@@ -131,7 +131,7 @@ const rejectedReads: string[] = []
  *
  * @param app - The application.
  * @param label - What the role is, for the U24 record.
- * @returns The neutral `adminAccess` and the section's eight members.
+ * @returns The neutral `adminAccess` and the section's members.
  */
 async function readAccess(
   app: AdminApp,

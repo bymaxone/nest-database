@@ -510,10 +510,10 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin reads against known data', (
     )
 
     it(
-      'reports the server section: a primary, its version and the eight checks of the admin role',
+      'reports the server section: a primary, its version and every check of the admin role',
       async () => {
         // Scenario: a container is a primary of the pinned major; the admin role section carries
-        // all eight members.
+        // every member of PostgresAdminRole (eleven).
         const section = dataOf(
           await requireApp(app).admin.getEngineSection(POSTGRES_SECTIONS.server, {
             shouldBypassCache: true
@@ -523,7 +523,7 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin reads against known data', (
         expect(section.isInRecovery).toBe(false)
         expect(Math.floor(section.versionNumber / 10_000)).toBe(major)
         expect(section.version.startsWith(String(major))).toBe(true)
-        expect(Object.keys(section.adminRole)).toHaveLength(8)
+        expect(Object.keys(section.adminRole)).toHaveLength(11)
         expect(Number.isNaN(Date.parse(section.startedAt))).toBe(false)
       },
       TEST_TIMEOUT_MS
