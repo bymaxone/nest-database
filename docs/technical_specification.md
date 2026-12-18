@@ -3397,24 +3397,43 @@ applicable for permission checking", in the database the connection addresses:
 10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds, that owns or inherits an owner
     of what condition 9 names, or that inherits `pg_write_all_data`, `pg_write_server_files` or
     `pg_execute_server_program`. A role that does not inherit another's privileges holds none of them, and can
-    still `SET ROLE` into it.
+    still `SET ROLE` into it. From version 16 a role that holds `ADMIN` on a role can grant it to itself with
+    `INHERIT` and `SET`, so a role it holds `ADMIN` on, directly, through a role it inherits or can switch to, or
+    through another such role, counts as a role it can switch to.
 
 **Statement A — role attributes and wide grants.** At most one row, by its shape.
 
 ```sql
+WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+)
 SELECT r.rolsuper AS is_superuser,
        r.rolcreaterole AS can_create_role,
        r.rolcreatedb AS can_create_database,
        (SELECT CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
                     THEN pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')
-                         OR pg_catalog.pg_has_role(current_user, w.oid, 'SET')
+                         OR w.oid IN (SELECT o.oid FROM occupied AS o)
                     ELSE pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
                END
           FROM pg_catalog.pg_roles AS w
          WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,
        (SELECT pg_catalog.bool_or(CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
                                        THEN pg_catalog.pg_has_role(current_user, f.oid, 'USAGE')
-                                            OR pg_catalog.pg_has_role(current_user, f.oid, 'SET')
+                                            OR f.oid IN (SELECT o.oid FROM occupied AS o)
                                        ELSE pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER')
                                   END)
           FROM pg_catalog.pg_roles AS f
@@ -3465,12 +3484,28 @@ SELECT pg_catalog.count(*)::text AS examined,
 scan limit plus one, and every scan is bounded by it.
 
 ```sql
-WITH reachable AS (
+WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+), reachable AS (
   SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb
     FROM pg_catalog.pg_roles AS x
    WHERE x.rolname <> current_user
      AND CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
-              THEN pg_catalog.pg_has_role(current_user, x.oid, 'SET')
+              THEN x.oid IN (SELECT o.oid FROM occupied AS o)
               ELSE pg_catalog.pg_has_role(current_user, x.oid, 'MEMBER')
          END
    ORDER BY x.oid
@@ -3555,7 +3590,11 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
   A reports the role when either holds: `USAGE` ("whether the privileges of the role are immediately
   available without doing `SET ROLE`") is the inheritance, `SET` the switch. A grant `WITH INHERIT
 FALSE, SET FALSE` gives the member neither and is not reported, although `MEMBER` is `true` for
-  it. The predefined roles are looked up by name in `pg_roles` and passed by
+  it, unless it also holds `ADMIN` on the role: that member can `GRANT` the role to itself `WITH INHERIT
+TRUE, SET TRUE`, so the role is one statement away and is reported. The `occupied` set of statements A
+  and D is the roles the current role is, can `SET ROLE` to, or can grant itself that way, followed to
+  a fixed point; `pg_has_role(…, 'MEMBER WITH ADMIN OPTION')` is not used, because it ignores the
+  options and reports a role whose membership confers nothing. The predefined roles are looked up by name in `pg_roles` and passed by
   OID, so a server that lacks every role of a check yields `NULL` for it instead of an error.
   `pg_write_all_data` exists from version 14, and so on every supported version.
 - In the privilege inquiry functions "the user argument can be omitted entirely, in which case the

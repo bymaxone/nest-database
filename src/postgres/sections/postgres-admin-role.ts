@@ -19,7 +19,8 @@ export interface PostgresAdminRole {
   /**
    * The role is a direct or indirect member of `pg_write_all_data`, whether or not it inherits the
    * privileges: a member can `SET ROLE` into it. From PostgreSQL 16 a membership granted with
-   * neither `INHERIT` nor `SET` is not counted.
+   * neither `INHERIT` nor `SET` is not counted, unless it carries `ADMIN`: the member can grant the
+   * role to itself with both.
    */
   canWriteAllData: boolean | null
   /**

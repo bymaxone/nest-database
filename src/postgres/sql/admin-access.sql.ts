@@ -14,25 +14,45 @@
  * At most one row, by its shape. `pg_roles` is a publicly readable view, so it needs no privilege.
  * The predefined roles are looked up by name in `pg_roles` and passed by OID, so a server that
  * lacks every role of a check yields `NULL` for it instead of an error. From version 16 a
- * membership carries two options, `INHERIT` and `SET`, and the role is reported when either holds:
- * `USAGE` of `pg_has_role` is the inheritance of the privileges and `SET` the right to `SET ROLE`
- * into the role. Before 16 the options do not exist and `MEMBER`, "direct or indirect membership
+ * membership carries three options, `INHERIT`, `SET` and `ADMIN`, and the role is reported when
+ * the privileges are inherited (`USAGE` of `pg_has_role`) or the role is one the current role
+ * can become: one it can `SET ROLE` to, or one it holds `ADMIN` on, which it can grant to itself
+ * with `INHERIT` and `SET`. The `occupied` set is that closure: the current role, every role it can
+ * `SET ROLE` to, and every role granted `WITH ADMIN OPTION` to a member it inherits, followed from
+ * each role it reaches. `MEMBER WITH ADMIN OPTION` is not used: it ignores the options. Before 16 the options do not exist and `MEMBER`, "direct or indirect membership
  * in the role without regard to what specific privileges may be conferred", reports a member that
  * does not inherit and could still `SET ROLE`.
  */
-export const ADMIN_ACCESS_ROLE = `SELECT r.rolsuper AS is_superuser,
+export const ADMIN_ACCESS_ROLE = `WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+)
+SELECT r.rolsuper AS is_superuser,
        r.rolcreaterole AS can_create_role,
        r.rolcreatedb AS can_create_database,
        (SELECT CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
                     THEN pg_catalog.pg_has_role(current_user, w.oid, 'USAGE')
-                         OR pg_catalog.pg_has_role(current_user, w.oid, 'SET')
+                         OR w.oid IN (SELECT o.oid FROM occupied AS o)
                     ELSE pg_catalog.pg_has_role(current_user, w.oid, 'MEMBER')
                END
           FROM pg_catalog.pg_roles AS w
          WHERE w.rolname = 'pg_write_all_data') AS can_write_all_data,
        (SELECT pg_catalog.bool_or(CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
                                        THEN pg_catalog.pg_has_role(current_user, f.oid, 'USAGE')
-                                            OR pg_catalog.pg_has_role(current_user, f.oid, 'SET')
+                                            OR f.oid IN (SELECT o.oid FROM occupied AS o)
                                        ELSE pg_catalog.pg_has_role(current_user, f.oid, 'MEMBER')
                                   END)
           FROM pg_catalog.pg_roles AS f
@@ -93,8 +113,8 @@ export const ADMIN_ACCESS_TABLES = `SELECT pg_catalog.count(*)::text AS examined
  *
  * `$1` is the scan limit plus one. A role that does not inherit another's privileges can still
  * `SET ROLE` into it, so the privileges of the roles it can switch to are the role's own. "Can
- * switch to" is the `SET` privilege of `pg_has_role` from version 16 and `MEMBER` before it, which
- * has no `SET`. An owner can drop, alter or truncate what it owns, and grant itself its privileges
+ * switch to" is the `occupied` set of statement A from version 16 (a role it can `SET ROLE` to, or
+ * hold `ADMIN` on) and `MEMBER` before it, which has no `SET`. An owner can drop, alter or truncate what it owns, and grant itself its privileges
  * back, whatever its own privileges say, so the owner of a table (ordinary, partitioned or foreign), a view,
  * a materialized view or a sequence, of a schema or of a function outside the system schemas
  * counts, owned by the role itself or by a role it inherits from, or owned by a role that a role it can
@@ -104,12 +124,28 @@ export const ADMIN_ACCESS_TABLES = `SELECT pg_catalog.count(*)::text AS examined
  * relations of statement C, the pairs of a role and a relation, and the owned relations, schemas
  * and functions, each with its own count so the reader can tell a cut from an answer.
  */
-export const ADMIN_ACCESS_SWITCHABLE = `WITH reachable AS (
+export const ADMIN_ACCESS_SWITCHABLE = `WITH RECURSIVE occupied AS (
+  SELECT u.oid
+    FROM pg_catalog.pg_roles AS u
+   WHERE u.rolname = current_user
+   UNION
+  SELECT y.oid
+    FROM occupied AS n
+    JOIN pg_catalog.pg_roles AS y
+      ON CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
+              THEN pg_catalog.pg_has_role(n.oid, y.oid, 'SET')
+                   OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(n.oid, m.member, 'USAGE'))
+                                  FROM pg_catalog.pg_auth_members AS m
+                                 WHERE m.roleid = y.oid
+                                   AND m.admin_option), false)
+              ELSE false
+         END
+), reachable AS (
   SELECT x.oid, x.rolsuper, x.rolcreaterole, x.rolcreatedb
     FROM pg_catalog.pg_roles AS x
    WHERE x.rolname <> current_user
      AND CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 160000
-              THEN pg_catalog.pg_has_role(current_user, x.oid, 'SET')
+              THEN x.oid IN (SELECT o.oid FROM occupied AS o)
               ELSE pg_catalog.pg_has_role(current_user, x.oid, 'MEMBER')
          END
    ORDER BY x.oid

@@ -604,6 +604,8 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
       readonly isInherit: boolean
       /** Whether the member can `SET ROLE` to the granted role. */
       readonly isSet: boolean
+      /** Whether the member can grant the role to others, itself included, with every option. */
+      readonly isAdmin: boolean
     }
 
     /** What a target's setup made: its role, and the statement that removes the rest. */
@@ -670,28 +672,52 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     ]
 
     const OPTIONS: readonly Edge[] = [true, false].flatMap((isInherit) =>
-      [true, false].map((isSet) => ({ isInherit, isSet }))
+      [true, false].flatMap((isSet) =>
+        [true, false].map((isAdmin) => ({ isInherit, isSet, isAdmin }))
+      )
     )
-    const CHAINS = OPTIONS.flatMap((first) => OPTIONS.map((second) => ({ first, second })))
+    const CHAINS = OPTIONS.flatMap((first) =>
+      OPTIONS.map((second): readonly Edge[] => [first, second])
+    )
+    const FULL: Edge = { isInherit: true, isSet: true, isAdmin: false }
+    const ONLY_INHERIT: Edge = { isInherit: true, isSet: false, isAdmin: false }
+    const ONLY_SET: Edge = { isInherit: false, isSet: true, isAdmin: false }
+    const ONLY_ADMIN: Edge = { isInherit: false, isSet: false, isAdmin: true }
+    const NOTHING: Edge = { isInherit: false, isSet: false, isAdmin: false }
+    // Three hops, each a different mix: transitivity of the rule, which the two-hop cells cannot show.
+    const LONG_CHAINS: readonly (readonly Edge[])[] = [
+      [ONLY_INHERIT, ONLY_INHERIT, ONLY_INHERIT],
+      [ONLY_SET, ONLY_SET, ONLY_SET],
+      [ONLY_SET, ONLY_INHERIT, ONLY_INHERIT],
+      [ONLY_INHERIT, ONLY_SET, ONLY_SET],
+      [ONLY_ADMIN, ONLY_ADMIN, ONLY_ADMIN],
+      [ONLY_SET, ONLY_ADMIN, ONLY_INHERIT],
+      [ONLY_SET, ONLY_INHERIT, ONLY_ADMIN],
+      [ONLY_INHERIT, NOTHING, FULL],
+      [FULL, ONLY_ADMIN, NOTHING]
+    ]
 
     /**
-     * The one rule: a login role reaches the target when it inherits the whole way, when it can
-     * `SET ROLE` the whole way, or when it can `SET ROLE` to the bridge, which then inherits.
-     * Before PostgreSQL 16 a membership carries no options and every grant reaches.
+     * The one rule, folded over the edges. A membership with `ADMIN` can be granted again to the
+     * member with every option, so it counts as both `INHERIT` and `SET`. The login role holds the
+     * privileges of a role it inherits through every edge, or after a `SET ROLE` into the role
+     * before the edge; it can switch to a role through every edge that allows `SET`. Before
+     * PostgreSQL 16 a membership carries no options and every grant reaches.
      *
-     * @param first - The login role's grant of the bridge.
-     * @param second - The bridge's grant of the target.
+     * @param edges - The grants from the login role to the target, in order.
      * @returns Whether the target's privileges are the login role's to use.
      */
-    function isReached(first: Edge, second: Edge): boolean {
+    function isReached(edges: readonly Edge[]): boolean {
       if (major < 16) {
         return true
       }
-      return (
-        (first.isInherit && second.isInherit) ||
-        (first.isSet && second.isSet) ||
-        (first.isSet && second.isInherit)
-      )
+      let isHeld = true
+      let isSwitchable = true
+      for (const edge of edges) {
+        isHeld = (isHeld || isSwitchable) && (edge.isInherit || edge.isAdmin)
+        isSwitchable = isSwitchable && (edge.isSet || edge.isAdmin)
+      }
+      return isHeld || isSwitchable
     }
 
     /**
@@ -704,51 +730,94 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
       if (major < 16) {
         return ''
       }
-      return ` WITH INHERIT ${edge.isInherit ? 'TRUE' : 'FALSE'}, SET ${edge.isSet ? 'TRUE' : 'FALSE'}`
+      const flag = (isOn: boolean): string => (isOn ? 'TRUE' : 'FALSE')
+      return ` WITH INHERIT ${flag(edge.isInherit)}, SET ${flag(edge.isSet)}, ADMIN ${flag(edge.isAdmin)}`
     }
 
     /**
-     * Asks the server itself: connects as the login role and tries the statement as the role, as
-     * the bridge and as the target, each in a transaction it rolls back.
+     * Asks the server itself. Connects as the login role and, in a transaction it rolls back, lets
+     * it do all it may to reach the roles: grant any of them to itself, as itself or after a
+     * `SET ROLE`, until nothing new succeeds; then tries the statement as itself and as each role.
+     * Every attempt runs under a savepoint, so a refusal ends only that attempt.
      *
      * @param account - The login role.
-     * @param roles - The roles to `SET ROLE` to, besides the login role itself.
+     * @param roles - The roles of the chain, the target last.
      * @param statement - What only the target's privileges allow.
-     * @returns Whether the statement ran as any of them.
+     * @returns Whether the statement ran as the login role or as any of the roles.
      */
     async function canAct(
       account: Account,
       roles: readonly string[],
       statement: string
     ): Promise<boolean> {
-      for (const role of [undefined, ...roles]) {
-        const client = await connectAs(requireFixture(fixture).server, account, 'e2e-truth')
+      const client = await connectAs(requireFixture(fixture).server, account, 'e2e-truth')
+      const attempt = async (statements: readonly string[]): Promise<boolean> => {
+        await client.query('SAVEPOINT attempt')
         try {
-          await client.query('BEGIN')
-          if (role !== undefined) {
-            await client.query(`SET LOCAL ROLE ${role}`)
+          for (const sql of statements) {
+            await client.query(sql)
           }
-          await client.query(statement)
+          await client.query('ROLLBACK TO SAVEPOINT attempt')
           return true
         } catch {
-          // The server refused: the next role is tried.
-        } finally {
-          await client.query('ROLLBACK').catch(() => undefined)
-          await client.end()
+          await client.query('ROLLBACK TO SAVEPOINT attempt')
+          return false
         }
       }
-      return false
+      try {
+        await client.query('BEGIN')
+        if (major >= 16) {
+          let remaining = roles.length
+          while (remaining > 0) {
+            remaining -= 1
+            for (const grantor of [undefined, ...roles]) {
+              for (const granted of roles) {
+                // Keep the grant when it succeeds, so the next attempt builds on it.
+                await client.query('SAVEPOINT grant_try')
+                try {
+                  if (grantor !== undefined) {
+                    await client.query(`SET LOCAL ROLE ${grantor}`)
+                  }
+                  await client.query(
+                    `GRANT ${granted} TO ${account.user} WITH INHERIT TRUE, SET TRUE`
+                  )
+                  await client.query('RESET ROLE')
+                  await client.query('RELEASE SAVEPOINT grant_try')
+                } catch {
+                  await client.query('ROLLBACK TO SAVEPOINT grant_try')
+                }
+              }
+            }
+          }
+        }
+        for (const role of [undefined, ...roles]) {
+          if (
+            await attempt([...(role === undefined ? [] : [`SET LOCAL ROLE ${role}`]), statement])
+          ) {
+            return true
+          }
+        }
+        return false
+      } finally {
+        await client.query('ROLLBACK').catch(() => undefined)
+        await client.end()
+      }
     }
 
-    // Before 16 the options do not exist, so one chain stands for all sixteen.
-    const RUN = major < 16 ? CHAINS.slice(0, 1) : CHAINS
+    // Before 16 the options do not exist, so one chain stands for all of them.
+    const RUN = major < 16 ? CHAINS.slice(0, 1) : [...CHAINS, ...LONG_CHAINS]
+
+    const describeChain = (edges: readonly Edge[]): string =>
+      edges
+        .map((e) => `${e.isInherit ? 'I' : '-'}${e.isSet ? 'S' : '-'}${e.isAdmin ? 'A' : '-'}`)
+        .join(' > ')
 
     describe.each(TARGETS)('target: $label', (target) => {
-      it.each(RUN)(
-        'reads the target reached exactly when the rule says, for $first and $second',
-        async ({ first, second }) => {
+      it.each(RUN.map((edges) => ({ edges, name: describeChain(edges) })))(
+        'reads the target reached exactly when the rule says, for $name',
+        async ({ edges }) => {
           const { superuser } = requireFixture(fixture)
-          const bridge = uniqueName('e2e_bridge')
+          const bridges = edges.slice(1).map(() => uniqueName('e2e_bridge'))
           const schema = uniqueName('e2e_chain')
           const account = await createLoginRole('')
           let drop = 'SELECT 1'
@@ -756,13 +825,28 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
           try {
             built = await target.build(schema)
             drop = built.drop
-            await superuser.query(`CREATE ROLE ${bridge} NOLOGIN`)
-            await superuser.query(`GRANT ${built.role} TO ${bridge}${clause(second)}`)
-            await superuser.query(`GRANT ${bridge} TO ${account.user}${clause(first)}`)
+            // The chain: login > bridge[0] > ... > bridge[n-1] > target.
+            const path = [account.user, ...bridges, built.role]
+            for (const bridge of bridges) {
+              await superuser.query(`CREATE ROLE ${bridge} NOLOGIN`)
+            }
+            for (let index = edges.length - 1; index >= 0; index -= 1) {
+              const edge = edges[index]
+              const member = path[index]
+              const granted = path[index + 1]
+              if (edge === undefined || member === undefined || granted === undefined) {
+                throw new Error('the chain has a gap')
+              }
+              await superuser.query(`GRANT ${granted} TO ${member}${clause(edge)}`)
+            }
 
             // The ground truth, from the server: the rule below must equal what it does.
-            const isServerAllowed = await canAct(account, [bridge, built.role], target.act(schema))
-            expect({ isServerAllowed }).toEqual({ isServerAllowed: isReached(first, second) })
+            const isServerAllowed = await canAct(
+              account,
+              [...bridges, built.role],
+              target.act(schema)
+            )
+            expect({ isServerAllowed }).toEqual({ isServerAllowed: isReached(edges) })
 
             const { adminAccess, role } = await withApp(account, (app) =>
               readAccess(app, `chain to ${target.label}`)
@@ -770,8 +854,8 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
             const isReaching = target.members.some((member) => role[member] === true)
 
             expect({ isReaching, canWrite: adminAccess?.canWrite }).toEqual({
-              isReaching: isReached(first, second),
-              canWrite: isReached(first, second)
+              isReaching: isReached(edges),
+              canWrite: isReached(edges)
             })
           } finally {
             await superuser.query(drop)
@@ -779,7 +863,9 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
               await dropRole(superuser, built.role)
             }
             await dropRole(superuser, account.user)
-            await dropRole(superuser, bridge)
+            for (const bridge of bridges) {
+              await dropRole(superuser, bridge)
+            }
           }
         },
         TEST_TIMEOUT_MS

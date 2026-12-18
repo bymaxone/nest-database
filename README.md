@@ -364,8 +364,8 @@ The admin pool is configured through `admin`:
 
 `admin.shouldRefuseWritableRole` refuses only what it sees: a superuser, the role attributes that
 create roles or databases, membership of `pg_write_all_data` or of a server-file role (from
-PostgreSQL 16 a grant `WITH INHERIT FALSE, SET FALSE` counts for neither; before 16 any membership
-counts), the ownership of a table, view, sequence, materialized view, schema or function outside the
+PostgreSQL 16 a grant `WITH INHERIT FALSE, SET FALSE` counts for neither unless it carries `ADMIN`,
+which lets the member grant the role to itself; before 16 any membership counts), the ownership of a table, view, sequence, materialized view, schema or function outside the
 system schemas, the right to create in the database or a schema, a privilege to write on a table, a view or a
 foreign table, `UPDATE` on a sequence, and the ability to `SET ROLE` to a role that holds or owns any of
 these (the schemas, relations and roles examined are each bounded). It does not see `EXECUTE` on a
