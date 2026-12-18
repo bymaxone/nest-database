@@ -4330,9 +4330,8 @@ Consequences for the contract:
   caller's. This is the MySQL counterpart of PostgreSQL's quoted schema name: one audited place
   where a non-caller value completes a statement.
 - A client deadline that destroys the connection does not by itself stop the statement on the
-  server. An adapter that asks the server to stop it reports `onCancelNotSent` (§7.5) when no such
-  request could be sent, whatever the engine's way of asking; MongoDB and MySQL adapters follow the
-  same rule.
+  server. An adapter that asks the server to stop it reports `onCancelNotSent` (§6.2) when no such
+  request could be sent.
 - The driver-level `timeoutMS` option of the MongoDB driver is deprecated and has no effect since
   driver 7.8; the adapter must not rely on it.
 
