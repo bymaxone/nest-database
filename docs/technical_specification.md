@@ -1955,8 +1955,7 @@ has no driver connection class to send it from; `failed`: sending threw), the ad
 `cancel_not_sent` on the admin pool with that reason and nothing else, and the read still rejects
 with the original abort or deadline error. A sent cancel reports nothing. `cancel_not_sent` means an
 admin read was cut short and the server was not told to stop it: alert on it. A cancel that fails
-after the adapter has closed is not reported (no channel remains: the observer and the hooks are
-torn down with the pools).
+after the adapter has closed is not reported (no channel remains).
 
 ### 7.6 Ping
 
