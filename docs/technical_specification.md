@@ -3640,13 +3640,10 @@ The PostgreSQL adapter returns the text of a query statement only. After rule 3 
 `MERGE`, `WITH`, `VALUES` or `TABLE`, or `EXPLAIN` followed by an optional `ANALYZE` or `VERBOSE` and
 one of those. Every utility statement (`SET`, `RESET`, `ALTER`, `CREATE`, `DROP`, `GRANT`, `COMMENT`,
 `DO`, `CALL`, `COPY`, ...) and every text the check does not read (a quoted or `U&"..."` first word,
-a parenthesised start, a leading comment, a text cut before its first word ends) is withheld whatever
+a parenthesised start, a text cut before its first word ends) is withheld whatever
 it says: the grammar of the utility statements is too wide to list the ones that name a role, so the
 set that is returned is the one that is listed. The first words are read in any letter case and with
-any white space between them. A query statement that still names a role (the list of
-`SET`/`RESET` of `role`, `authorization` or `session_authorization`, `GRANT`, `REVOKE`, an `OWNER` or
-`AUTHORIZATION` clause, a policy, a user mapping, `COMMENT ON` or `SECURITY LABEL ON` a role) is
-withheld too, as a second gate that is extended and never shortened. The check reads the text once,
+any white space between them. The check reads the text once,
 in time linear in its length. It applies after rule 3, so a text that also holds a constant stays
 `possible_literal`.
 
