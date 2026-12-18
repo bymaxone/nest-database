@@ -3337,9 +3337,10 @@ export interface PostgresAdminRole {
    */
   canSwitchToWritingRole: boolean | null
   /**
-   * The role owns a table, partitioned table, view, foreign table, materialized view or sequence,
-   * a schema or a function outside the system schemas. An owner can drop, alter or truncate what
-   * it owns and grant itself its privileges back, whatever its own privileges say.
+   * The role, or a role it inherits from, owns a table, partitioned table, view, foreign table,
+   * materialized view or sequence, a schema or a function outside the system schemas. An owner
+   * can drop, alter or truncate what it owns and grant itself its privileges back, whatever its
+   * own privileges say.
    */
   hasOwnedObject: boolean | null
   /**
@@ -3389,7 +3390,7 @@ applicable for permission checking", in the database the connection addresses:
    a foreign table outside the system schemas, table-wide or, for `INSERT` and `UPDATE`, on a
    column;
 8. it holds `UPDATE` on a sequence outside the system schemas;
-9. it owns a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
+9. it owns, or inherits the rights of a role that owns, a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
    a schema or a function outside the system schemas: an owner can drop, alter or truncate what it
    owns and grant itself any privilege on it, whatever its own privileges say;
 10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7, 8 or 9 holds. A role that does
@@ -3531,8 +3532,7 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
                          OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')
                     END)
                    FROM pairs AS p), false) AS can_switch_to_write,
-       coalesce((SELECT pg_catalog.bool_or(o.owner_oid = (SELECT m.oid FROM pg_catalog.pg_roles AS m
-                                                           WHERE m.rolname = current_user))
+       coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))
                    FROM owners AS o), false) AS has_owned_object,
        coalesce((SELECT pg_catalog.bool_or(o.owner_oid IN (SELECT a.oid FROM reachable AS a))
                    FROM owners AS o), false) AS can_switch_to_owning;
@@ -3561,8 +3561,9 @@ FALSE, SET FALSE` gives the member neither and is not reported, although `MEMBER
   users"; those and `information_schema` are the system schemas the scans leave out.
 - `relkind` `r` is an "ordinary table", `p` a "partitioned table", `v` a "view", `f` a "foreign
   table", `S` a "sequence" and `m` a "materialized view". `pg_class.relowner`,
-  `pg_namespace.nspowner` and `pg_proc.proowner` are the owner's OID; a role that is a member of
-  the owner without being able to switch to it owns nothing.
+  `pg_namespace.nspowner` and `pg_proc.proowner` are the owner's OID; `pg_has_role(..., 'USAGE')` is true for the role itself and for a role it
+  inherits from, so an inheriting member of the owner counts although it cannot switch to it. A
+  member that neither inherits nor can switch owns nothing.
 - `has_sequence_privilege` accepts `USAGE`, `SELECT` and `UPDATE`, and raises an error for a
   relation that is not a sequence, which is why statements C and D branch on `relkind` before they
   call it. `has_table_privilege` accepts a view and a foreign table.

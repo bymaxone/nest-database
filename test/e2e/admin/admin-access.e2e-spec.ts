@@ -770,6 +770,36 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
         TEST_TIMEOUT_MS
       )
 
+      it.each(OWNED)(
+        'reports hasOwnedObject true for an inheriting member of the owner of $label that cannot SET ROLE',
+        async (owned) => {
+          // Scenario: WITH INHERIT TRUE, SET FALSE the member holds the owner's rights, which
+          // include dropping and altering what the owner owns, without the switch.
+          const { superuser } = requireFixture(fixture)
+          const group = uniqueName('e2e_owner')
+          const schema = uniqueName('e2e_own')
+          const account = await createLoginRole('')
+          try {
+            await superuser.query(`CREATE ROLE ${group} NOLOGIN`)
+            await buildOwned(owned, group, schema)
+            await superuser.query(`GRANT ${group} TO ${account.user} WITH INHERIT TRUE, SET FALSE`)
+
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, `inherit owner of ${owned.label}`)
+            )
+
+            expect(role.canSwitchToOwningRole).toBe(false)
+            expect(role.hasOwnedObject).toBe(true)
+            expect(adminAccess?.canWrite).toBe(true)
+          } finally {
+            await superuser.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
+            await dropRole(superuser, account.user)
+            await dropRole(superuser, group)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+
       it.each(['pg_write_all_data', 'pg_write_server_files'] as const)(
         'does not count a grant of %s with INHERIT FALSE and SET FALSE',
         async (predefined) => {

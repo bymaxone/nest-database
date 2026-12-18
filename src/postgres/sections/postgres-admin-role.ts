@@ -52,9 +52,10 @@ export interface PostgresAdminRole {
    */
   canSwitchToWritingRole: boolean | null
   /**
-   * The role owns a table, partitioned table, view, foreign table, materialized view or sequence,
-   * a schema or a function outside the system schemas. An owner can drop, alter or truncate what
-   * it owns and grant itself its privileges back, whatever its own privileges say.
+   * The role, or a role it inherits from, owns a table, partitioned table, view, foreign table,
+   * materialized view or sequence, a schema or a function outside the system schemas. An owner
+   * can drop, alter or truncate what it owns and grant itself its privileges back, whatever its
+   * own privileges say.
    */
   hasOwnedObject: boolean | null
   /**

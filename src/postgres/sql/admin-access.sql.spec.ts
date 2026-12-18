@@ -170,8 +170,7 @@ describe('the admin-access statements', () => {
         "                         OR pg_catalog.has_any_column_privilege(p.role_oid, p.relation_oid, 'INSERT, UPDATE')",
         '                    END)',
         '                   FROM pairs AS p), false) AS can_switch_to_write,',
-        '       coalesce((SELECT pg_catalog.bool_or(o.owner_oid = (SELECT m.oid FROM pg_catalog.pg_roles AS m',
-        '                                                           WHERE m.rolname = current_user))',
+        "       coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))",
         '                   FROM owners AS o), false) AS has_owned_object,',
         '       coalesce((SELECT pg_catalog.bool_or(o.owner_oid IN (SELECT a.oid FROM reachable AS a))',
         '                   FROM owners AS o), false) AS can_switch_to_owning'
