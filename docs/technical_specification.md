@@ -1953,8 +1953,8 @@ A read that the caller aborted, or that passed its deadline, makes the adapter s
 cancel request before it destroys the connection. When none can be sent (`unsupported`: the client
 has no driver connection class to send it from; `failed`: sending threw), the adapter reports
 `cancel_not_sent` on the admin pool with that reason and nothing else, and the read still rejects
-with the original abort or deadline error. A sent cancel reports nothing. `cancel_not_sent` at any
-rate means admin reads run past their deadline on the server: treat it as a signal worth an alert.
+with the original abort or deadline error. A sent cancel reports nothing. `cancel_not_sent` means an
+admin read was cut short and the server was not told to stop it: alert on it.
 
 ### 7.6 Ping
 
