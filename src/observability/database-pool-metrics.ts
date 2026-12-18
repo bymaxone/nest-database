@@ -244,7 +244,7 @@ function registerPoolEvents(registry: MetricsRegistry, database: DatabaseService
     registry,
     {
       name: DATABASE_POOL_EVENTS_METRIC,
-      help: 'Pool lifecycle events, by event: connection_opened, connection_closed or idle_error.',
+      help: 'Pool lifecycle events, by event: connection_opened, connection_closed, idle_error or cancel_not_sent.',
       labelNames: ['connection', 'engine', 'pool', 'event']
     },
     (advance) => {

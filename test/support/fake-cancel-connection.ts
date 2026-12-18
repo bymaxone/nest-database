@@ -27,6 +27,8 @@ export interface CancelFixture {
 export interface CancelBehavior {
   /** When true the fake closes at once after the cancel, as a server does. Default: true. */
   readonly isClosedByServer?: boolean
+  /** When true the fake never connects, as a server that does not answer. Default: false. */
+  readonly isConnectHung?: boolean
   /** When set, `connect` throws this. */
   readonly connectError?: Error
 }
@@ -52,7 +54,9 @@ export class FakeConnection extends EventEmitter {
     if (this.#behavior.connectError !== undefined) {
       throw this.#behavior.connectError
     }
-    queueMicrotask(() => this.emit('connect'))
+    if (this.#behavior.isConnectHung !== true) {
+      queueMicrotask(() => this.emit('connect'))
+    }
   }
 
   requestSsl(): void {

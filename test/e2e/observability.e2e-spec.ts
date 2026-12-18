@@ -49,7 +49,7 @@ const ENGINES = ['postgres']
 const POOLS = ['application', 'admin']
 const STATES = ['in_use', 'idle']
 const OUTCOMES = ['acquired', 'timeout', 'error']
-const EVENTS = ['connection_opened', 'connection_closed', 'idle_error']
+const EVENTS = ['connection_opened', 'connection_closed', 'idle_error', 'cancel_not_sent']
 const READS = [
   'store_size',
   'datasets',

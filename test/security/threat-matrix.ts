@@ -20,7 +20,7 @@ export interface MitigationRemoval {
 
 /** One threat, the test that proves its mitigation and the patch that removes that mitigation. */
 export interface ThreatEntry {
-  /** `T1` to `T19`. */
+  /** `T1` to `T20`. */
   readonly id: string
   /** The threat as the specification's table names it. */
   readonly title: string
@@ -268,6 +268,18 @@ export const THREAT_MATRIX: readonly ThreatEntry[] = Object.freeze([
       file: 'src/admin/services/database-admin.service.ts',
       find: 'adminAccess: members.adminAccess,',
       replace: 'adminAccess: null,'
+    }
+  },
+  {
+    id: 'T20',
+    title: 'A read runs past its deadline on the server and nobody notices',
+    testFile: SERVICE,
+    testName:
+      'T20 A read runs past its deadline on the server and nobody notices reports a cancel that was not sent with its reason only, in the hook and in the scrape',
+    removal: {
+      file: 'src/postgres/read-envelope.ts',
+      find: "      reportUnsentCancel(\n        context,\n        cancelOnServer(client, (): void => {\n          reportUnsentCancel(context, 'failed')\n        })\n      )",
+      replace: '      cancelOnServer(client)'
     }
   }
 ] as const satisfies readonly ThreatEntry[])

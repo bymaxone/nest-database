@@ -20,6 +20,7 @@ describe('event name set', () => {
       'connection_opened',
       'connection_closed',
       'idle_error',
+      'cancel_not_sent',
       'unavailable',
       'closing',
       'closed',

@@ -96,6 +96,19 @@ describe('buildPools', () => {
     expect(events).toStrictEqual([{ pool: name, event: 'idle_error', error: failure }])
   })
 
+  /** The reporter of an unsent cancel names the admin pool and carries the reason, nothing else. */
+  it.each(['unsupported', 'failed'] as const)(
+    'reports cancel_not_sent with %s on the admin pool',
+    (reason) => {
+      // Scenario: reads run on the admin pool only; the observer learns why no cancel was sent.
+      const { pools, events } = build()
+
+      pools.reportCancelNotSent(reason)
+
+      expect(events).toStrictEqual([{ pool: 'admin', event: 'cancel_not_sent', reason }])
+    }
+  )
+
   /** Each pool reports its own name for the events it emits. */
   it('maps the connect and remove events to each pool by name', () => {
     // Scenario: the observer can tell the two pools apart.

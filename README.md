@@ -823,15 +823,15 @@ one slow dependency removes every instance from rotation at once. If you prefer 
 registry. A scrape performs no I/O. Every label is a member of a closed set, and a sample exists for
 each combination from the first scrape. `pool` is `application` or `admin`.
 
-| Name                                           | Type      | Labels                                    | Meaning                                                                  |
-| ---------------------------------------------- | --------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `bymax_database_pool_connections`              | gauge     | `connection`, `engine`, `pool`, `state`   | Open connections. `state`: `in_use`, `idle`                              |
-| `bymax_database_pool_waiting`                  | gauge     | `connection`, `engine`, `pool`            | Callers queued for a connection; absent when the driver cannot report it |
-| `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | The most connections the pool may open                                   |
-| `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | Time to obtain a connection. `outcome`: `acquired`, `timeout`, `error`   |
-| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | `connection_opened`, `connection_closed`, `idle_error`                   |
-| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads not answered from the cache, by outcome                      |
-| `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | Admin reads answered from the cache                                      |
+| Name                                           | Type      | Labels                                    | Meaning                                                                   |
+| ---------------------------------------------- | --------- | ----------------------------------------- | ------------------------------------------------------------------------- |
+| `bymax_database_pool_connections`              | gauge     | `connection`, `engine`, `pool`, `state`   | Open connections. `state`: `in_use`, `idle`                               |
+| `bymax_database_pool_waiting`                  | gauge     | `connection`, `engine`, `pool`            | Callers queued for a connection; absent when the driver cannot report it  |
+| `bymax_database_pool_limit`                    | gauge     | `connection`, `engine`, `pool`            | The most connections the pool may open                                    |
+| `bymax_database_pool_acquire_duration_seconds` | histogram | `connection`, `engine`, `pool`, `outcome` | Time to obtain a connection. `outcome`: `acquired`, `timeout`, `error`    |
+| `bymax_database_pool_events_total`             | counter   | `connection`, `engine`, `pool`, `event`   | `connection_opened`, `connection_closed`, `idle_error`, `cancel_not_sent` |
+| `bymax_database_admin_reads_total`             | counter   | `connection`, `engine`, `read`, `outcome` | Admin reads not answered from the cache, by outcome                       |
+| `bymax_database_admin_cache_hits_total`        | counter   | `connection`, `engine`, `read`            | Admin reads answered from the cache                                       |
 
 - Histogram buckets, in seconds: `0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10`.
   The histogram counts the acquisitions that end after the metrics were registered.
@@ -852,6 +852,7 @@ embeds no logger. Each event has a stable log code in `DATABASE_LOG_EVENTS`:
 | `connection_opened` | `DATABASE_CONNECTION_OPENED` |
 | `connection_closed` | `DATABASE_CONNECTION_CLOSED` |
 | `idle_error`        | `DATABASE_IDLE_ERROR`        |
+| `cancel_not_sent`   | `DATABASE_CANCEL_NOT_SENT`   |
 | `unavailable`       | `DATABASE_UNAVAILABLE`       |
 | `closing`           | `DATABASE_CLOSING`           |
 | `closed`            | `DATABASE_CLOSED`            |

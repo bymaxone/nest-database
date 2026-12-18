@@ -114,10 +114,12 @@ function targetOf(client: PoolClient): CancelTarget | null {
  * Opens the cancel connection and sends the request once it is connected.
  *
  * @param target - What the cancel needs.
+ * @param onNotSent - Called once when the cancel connection fails or closes before the request was
+ * written.
  * @returns `false` when the connection does not have the members the cancel calls, else `true`.
  * @throws Whatever the driver throws while connecting; the caller absorbs it.
  */
-function send(target: CancelTarget): boolean {
+function send(target: CancelTarget, onNotSent: (() => void) | undefined): boolean {
   const isSecure = Boolean(target.ssl)
   const connection = new target.Connection(
     isSecure ? { ssl: target.ssl, sslNegotiation: target.sslNegotiation } : {}
@@ -125,21 +127,17 @@ function send(target: CancelTarget): boolean {
   if (!isCancelConnection(connection)) {
     return false
   }
-  const settle = setTimeout(() => {
-    const stream: unknown = Reflect.get(connection, 'stream')
-    if (isDestroyable(stream)) {
-      stream.destroy()
+  let isSettled = false
+  const reportNotSent = (): void => {
+    if (!isSettled) {
+      isSettled = true
+      onNotSent?.()
     }
-  }, CANCEL_SETTLE_MS)
-  settle.unref()
-  connection.on('error', (): void => {
-    // Nothing to do: the cancel is best effort and the caller has already moved on.
-  })
-  connection.on('end', (): void => {
-    clearTimeout(settle)
-  })
+  }
+  connection.on('error', reportNotSent)
   const sendCancel = (): void => {
     connection.cancel(target.processID, target.secretKey)
+    isSettled = true
   }
   if (isSecure) {
     // The driver's own order: the cancel goes out only once the connection is upgraded to TLS.
@@ -157,6 +155,19 @@ function send(target: CancelTarget): boolean {
   } else {
     connection.connect(target.port, target.host)
   }
+  // Armed once the connect did not throw: a throw is the caller's outcome, and nothing may report again.
+  const settle = setTimeout(() => {
+    reportNotSent()
+    const stream: unknown = Reflect.get(connection, 'stream')
+    if (isDestroyable(stream)) {
+      stream.destroy()
+    }
+  }, CANCEL_SETTLE_MS)
+  settle.unref()
+  connection.on('end', (): void => {
+    clearTimeout(settle)
+    reportNotSent()
+  })
   return true
 }
 
@@ -168,19 +179,21 @@ export type CancelOutcome = 'sent' | 'unsupported' | 'failed'
  *
  * Call it before destroying the connection. It returns at once, never throws and leaves nothing
  * open past {@link CANCEL_SETTLE_MS}. `'sent'` means the request was started, not that the server
- * received it.
+ * received it: a connection that then fails or closes before the request was written is reported
+ * through `onNotSent`, once, when it happens.
  *
  * @param client - The connection whose statement should stop.
+ * @param onNotSent - Called when a started cancel never wrote its request; it must not throw.
  * @returns `'sent'`, `'unsupported'` for a client with no driver connection class to send it
  * from, or `'failed'` when sending threw.
  */
-export function cancelOnServer(client: PoolClient): CancelOutcome {
+export function cancelOnServer(client: PoolClient, onNotSent?: () => void): CancelOutcome {
   try {
     const target = targetOf(client)
     if (target === null) {
       return 'unsupported'
     }
-    return send(target) ? 'sent' : 'unsupported'
+    return send(target, onNotSent) ? 'sent' : 'unsupported'
   } catch {
     // The connection is destroyed next either way; a cancel that could not be sent changes nothing.
     return 'failed'

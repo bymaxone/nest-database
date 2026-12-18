@@ -98,6 +98,80 @@ describe('the ping of the adapter', () => {
     jest.useRealTimers()
   })
 
+  /** A read cut short with no cancel to send reaches the observer as a `cancel_not_sent` event. */
+  it('reports cancel_not_sent on the admin pool when an aborted read had no cancel to send', async () => {
+    // Scenario: the statement keeps running on the server, so the host is told, with the reason only.
+    jest.useFakeTimers()
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const client = opened.admin.createClient()
+    Object.assign(client, { query: () => new Promise<never>(() => undefined) })
+    opened.admin.queueConnect({ kind: 'client', client })
+    const { context, controller } = readContextOf(60_000)
+    const outcome = opened.adapter
+      .admin()
+      .readStoreSize(context)
+      .catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(1)
+
+    controller.abort(new Error('caller left'))
+    await outcome
+
+    expect(opened.events.filter((event) => event.event === 'cancel_not_sent')).toStrictEqual([
+      { pool: 'admin', event: 'cancel_not_sent', reason: 'failed' }
+    ])
+  })
+
+  /** A read cut short while the pools drain still reaches the observer. */
+  it('reports cancel_not_sent for a read aborted while the adapter is closing', async () => {
+    // Scenario: the close waits for checked-out clients, so an in-flight read can still be aborted.
+    jest.useFakeTimers()
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const client = opened.admin.createClient()
+    Object.assign(client, { query: () => new Promise<never>(() => undefined) })
+    opened.admin.queueConnect({ kind: 'client', client })
+    const { context, controller } = readContextOf(60_000)
+    const outcome = opened.adapter
+      .admin()
+      .readStoreSize(context)
+      .catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(1)
+    const closing = opened.adapter.close({ deadlineMs: 5000 })
+
+    controller.abort(new Error('caller left'))
+    await outcome
+    await jest.advanceTimersByTimeAsync(5000)
+    await closing
+
+    expect(opened.events.filter((event) => event.event === 'cancel_not_sent')).toStrictEqual([
+      { pool: 'admin', event: 'cancel_not_sent', reason: 'failed' }
+    ])
+  })
+
+  /** A read cut short after the adapter closed has no pool to report through. */
+  it('reports nothing for a read aborted after the adapter closed, and still rejects it', async () => {
+    // Scenario: the close deadline passed and the pools are gone; the original error is not lost.
+    jest.useFakeTimers()
+    const opened = await openOnDouble(postgresAdapter(SMALL_POOL))
+    const client = opened.admin.createClient()
+    Object.assign(client, { query: () => new Promise<never>(() => undefined) })
+    opened.admin.queueConnect({ kind: 'client', client })
+    const { context, controller } = readContextOf(60_000)
+    const outcome = opened.adapter
+      .admin()
+      .readStoreSize(context)
+      .catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(1)
+    const closing = opened.adapter.close({ deadlineMs: 0 })
+    await jest.advanceTimersByTimeAsync(0)
+    await closing
+
+    controller.abort(new Error('caller left'))
+    const failure = await outcome
+
+    expect(failure).toBeInstanceOf(Error)
+    expect(opened.events.filter((event) => event.event === 'cancel_not_sent')).toStrictEqual([])
+  })
+
   /** The ping is the constant statement on a client of the application pool. */
   it('sends SELECT 1 on the application pool and never touches the admin pool', async () => {
     // Scenario: readiness is a statement about the pool requests use (§2.4).

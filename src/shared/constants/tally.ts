@@ -27,11 +27,25 @@ export type DatabaseAcquireOutcome = (typeof DATABASE_ACQUIRE_OUTCOMES)[number]
 export const DATABASE_POOL_EVENT_NAMES = Object.freeze([
   'connection_opened', // the pool opened a connection
   'connection_closed', // the pool closed a connection
-  'idle_error' // an idle connection failed
+  'idle_error', // an idle connection failed
+  'cancel_not_sent' // a read ran past its deadline and the server was not told to stop it
 ] as const)
 
 /** One pool event name: a member of {@link DATABASE_POOL_EVENT_NAMES}. */
 export type DatabasePoolEventName = (typeof DATABASE_POOL_EVENT_NAMES)[number]
+
+/**
+ * Why a cancel request could not be sent for a read that ran past its deadline.
+ *
+ * The array is frozen: a reason is a field of an event, so no caller can add a member at run time.
+ */
+export const DATABASE_CANCEL_NOT_SENT_REASONS = Object.freeze([
+  'unsupported', // the driver's client has no way to send a cancel request
+  'failed' // sending the cancel request threw
+] as const)
+
+/** One reason a cancel was not sent: a member of {@link DATABASE_CANCEL_NOT_SENT_REASONS}. */
+export type DatabaseCancelNotSentReason = (typeof DATABASE_CANCEL_NOT_SENT_REASONS)[number]
 
 /**
  * The reads `./admin` counts: the common reads, the source probe, the server version and any engine

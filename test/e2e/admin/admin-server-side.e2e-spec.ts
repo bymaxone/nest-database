@@ -62,9 +62,10 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i read envelope on the server', (maj
       const applicationName = uniqueName('e2e_cancel')
       const pool = poolFor(server.monitor, applicationName)
       const controller = new AbortController()
+      const onCancelNotSent = jest.fn()
       const reading = runInReadEnvelope(
         pool,
-        { timeoutMs: 120_000, signal: controller.signal },
+        { timeoutMs: 120_000, signal: controller.signal, onCancelNotSent },
         (client) => client.query('SELECT pg_sleep(60)')
       ).then(
         () => undefined,
@@ -93,6 +94,8 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i read envelope on the server', (maj
           async () => (await countRunning()) === 0,
           8000
         )
+        // A cancel the driver could send is the ordinary path: nothing is reported for it.
+        expect(onCancelNotSent).not.toHaveBeenCalled()
       } finally {
         await pool.end().catch(() => undefined)
       }

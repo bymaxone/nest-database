@@ -13,6 +13,7 @@ import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-databas
 import { PoolDouble } from '../../test/doubles/pg.double'
 import { createCancelFixture } from '../../test/support/fake-cancel-connection'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope, sqlStateOf } from './read-envelope'
+import { CANCEL_SETTLE_MS } from './server-cancel'
 import {
   READ_ENVELOPE_BEGIN,
   READ_ENVELOPE_COMMIT,
@@ -21,7 +22,7 @@ import {
 } from './sql/read-envelope.sql'
 
 import type { ClientDouble } from '../../test/doubles/pg.double'
-import type { DatabaseReadContext } from '@bymax-one/nest-database'
+import type { DatabaseCancelNotSentReason, DatabaseReadContext } from '@bymax-one/nest-database'
 import type { Pool, PoolClient } from 'pg'
 
 /** The text of the read these tests run inside the envelope. */
@@ -517,6 +518,160 @@ describe('runInReadEnvelope', () => {
         'cancel'
       ])
       pending.resolve(null)
+    })
+
+    /**
+     * Opens a read the caller aborts, on a client given `members`, with a recording callback.
+     *
+     * @param members - What to assign to the client; a client with no driver connection when empty.
+     * @param onCancelNotSent - The callback the context carries.
+     * @param reason - What the caller aborts with.
+     * @returns How the read ended.
+     */
+    async function abortedWith(
+      members: Record<string, unknown>,
+      onCancelNotSent: (reason: DatabaseCancelNotSentReason) => void,
+      reason: Error
+    ): Promise<{ readonly value: unknown } | { readonly rejection: unknown }> {
+      const { double, pool } = harness()
+      const client = double.createClient()
+      Object.assign(client, members)
+      double.queueConnect({ kind: 'client', client })
+      const controller = new AbortController()
+      const result = settle(
+        runInReadEnvelope(
+          pool,
+          { ...contextOf(TIMEOUT_MS, controller.signal), onCancelNotSent },
+          () => new Promise<null>(() => undefined)
+        )
+      )
+      await jest.advanceTimersByTimeAsync(1)
+      controller.abort(reason)
+      return result
+    }
+
+    it.each([
+      ['unsupported', { processID: '1' }],
+      ['failed', {}]
+    ] as const)('reports %s when no cancel could be sent', async (expected, members) => {
+      // Scenario: the statement keeps running on the server and the host is told so.
+      const onCancelNotSent = jest.fn()
+      const reason = new Error('caller left')
+      const fixture = createCancelFixture()
+      const connection = Reflect.get(fixture.client, 'connection') as unknown
+      const given = expected === 'unsupported' ? { ...members, connection } : members
+
+      const outcome = await abortedWith(given, onCancelNotSent, reason)
+
+      expect(outcome).toEqual({ rejection: reason })
+      expect(onCancelNotSent).toHaveBeenCalledTimes(1)
+      expect(onCancelNotSent).toHaveBeenCalledWith(expected)
+    })
+
+    it('reports failed when the cancel connection fails before the request was written', async () => {
+      // Scenario: the cancel was started, then refused; the statement keeps running on the server.
+      const onCancelNotSent = jest.fn()
+      const fixture = createCancelFixture({ isConnectHung: true })
+      const reason = new Error('caller left')
+
+      const outcome = await abortedWith(
+        {
+          connection: Reflect.get(fixture.client, 'connection'),
+          processID: 1,
+          secretKey: 1,
+          host: 'db.example.test',
+          port: 5432
+        },
+        onCancelNotSent,
+        reason
+      )
+      fixture.connections[0]?.emit('error', new Error('refused'))
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(outcome).toEqual({ rejection: reason })
+      expect(onCancelNotSent).toHaveBeenCalledTimes(1)
+      expect(onCancelNotSent).toHaveBeenCalledWith('failed')
+    })
+
+    it('reports nothing when the cancel was sent', async () => {
+      // Scenario: a sent cancel is the ordinary path and emits no event.
+      const fixture = createCancelFixture()
+      const onCancelNotSent = jest.fn()
+
+      const outcome = await abortedWith(
+        {
+          connection: Reflect.get(fixture.client, 'connection'),
+          processID: 1,
+          secretKey: 1,
+          host: 'db.example.test',
+          port: 5432
+        },
+        onCancelNotSent,
+        new Error('caller left')
+      )
+
+      await jest.advanceTimersByTimeAsync(0)
+      expect(outcome).toHaveProperty('rejection')
+      expect(fixture.connections).toHaveLength(1)
+      expect(onCancelNotSent).not.toHaveBeenCalled()
+    })
+
+    it('rejects with the original error by identity when the callback throws', async () => {
+      // Scenario: a reporter that fails must not replace the abort error or leak a rejection.
+      const unhandled = jest.fn()
+      process.on('unhandledRejection', unhandled)
+      const reason = new Error('caller left')
+      const onCancelNotSent = jest.fn(() => {
+        throw new Error('reporter failed')
+      })
+
+      const outcome = await abortedWith({}, onCancelNotSent, reason)
+      await jest.advanceTimersByTimeAsync(0)
+      process.off('unhandledRejection', unhandled)
+
+      expect(onCancelNotSent).toHaveBeenCalledTimes(1)
+      expect(outcome).toEqual({ rejection: reason })
+      expect((outcome as { rejection: unknown }).rejection).toBe(reason)
+      expect(unhandled).not.toHaveBeenCalled()
+    })
+
+    it('reports once when the deadline passes with no cancel to send', async () => {
+      // Scenario: the client deadline, not the caller, ended the read.
+      const { double, pool } = harness()
+      double.queueConnect({ kind: 'client', client: double.createClient() })
+      const onCancelNotSent = jest.fn()
+      const result = settle(
+        runInReadEnvelope(
+          pool,
+          { ...contextOf(), onCancelNotSent },
+          () => new Promise<null>(() => undefined)
+        )
+      )
+
+      await jest.advanceTimersByTimeAsync(TIMEOUT_MS + ENVELOPE_DEADLINE_GRACE_MS)
+      await result
+
+      expect(onCancelNotSent).toHaveBeenCalledTimes(1)
+      expect(onCancelNotSent).toHaveBeenCalledWith('failed')
+    })
+
+    it('rejects as before when the context carries no callback', async () => {
+      // Scenario: a caller outside the adapter's reader sets none.
+      const reason = new Error('caller left')
+      const { double, pool } = harness()
+      double.queueConnect({ kind: 'client', client: double.createClient() })
+      const controller = new AbortController()
+      const result = settle(
+        runInReadEnvelope(
+          pool,
+          contextOf(TIMEOUT_MS, controller.signal),
+          () => new Promise<null>(() => undefined)
+        )
+      )
+      await jest.advanceTimersByTimeAsync(1)
+      controller.abort(reason)
+
+      expect(await result).toEqual({ rejection: reason })
     })
 
     it('sends no cancel when the read failed on its own and was rolled back', async () => {

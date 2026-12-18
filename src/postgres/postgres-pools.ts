@@ -10,6 +10,7 @@ import { attachPoolEvents, createInstrumentedPoolClass, readPoolFigures } from '
 
 import type { ResolvedPostgresOptions } from './postgres-options'
 import type {
+  DatabaseCancelNotSentReason,
   DatabaseCloseResult,
   DatabasePoolFigures,
   DatabasePoolName,
@@ -28,6 +29,8 @@ export interface PoolPair {
   readonly checkedOut: Readonly<Record<DatabasePoolName, Map<PoolClient, () => void>>>
   /** The resolved `max` of each pool, which is the `limit` of its figures. */
   readonly limits: Readonly<Record<DatabasePoolName, number>>
+  /** Reports, through the observer, a read cut short whose server cancel could not be sent. */
+  readonly reportCancelNotSent: (reason: DatabaseCancelNotSentReason) => void
 }
 
 /** The figures of a pool that is not open. */
@@ -104,7 +107,10 @@ export function buildPools(
     ),
     admin: buildPool(InstrumentedPool, resolved.admin, 'admin', observer, checkedOut.admin),
     checkedOut,
-    limits: { application: resolved.pool.max, admin: resolved.adminMaxConnections }
+    limits: { application: resolved.pool.max, admin: resolved.adminMaxConnections },
+    reportCancelNotSent: (reason): void => {
+      observer.event({ pool: 'admin', event: 'cancel_not_sent', reason })
+    }
   }
 }
 

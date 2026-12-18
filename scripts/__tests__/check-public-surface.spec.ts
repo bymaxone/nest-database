@@ -95,12 +95,12 @@ describe('the lists of the subpaths', () => {
   it('has the six subpaths, with the sizes the specification gives', () => {
     // Act / Assert
     expect(SUBPATHS.map(({ subpath, names }) => [subpath, names.length])).toStrictEqual([
-      ['.', 60],
+      ['.', 62],
       ['./admin', 21],
       ['./observability', 11],
       ['./postgres', 16],
       ['./testing', 5],
-      ['./shared', 56]
+      ['./shared', 58]
     ])
     for (const { names } of SUBPATHS) {
       expect(new Set(names).size).toBe(names.length)

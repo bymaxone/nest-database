@@ -25,6 +25,7 @@ import {
 } from './sql/read-envelope.sql'
 
 import type { Interrupter } from './interrupters'
+import type { CancelOutcome } from './server-cancel'
 import type { DatabaseReadContext } from '@bymax-one/nest-database'
 import type { Pool, PoolClient } from 'pg'
 
@@ -191,6 +192,26 @@ async function acquire(pool: Pool, timeoutMs: number, abort: Interrupter): Promi
 }
 
 /**
+ * Reports a cancel the server was not asked to send, once the read was cut short.
+ *
+ * A callback that throws is absorbed: it must never replace the abort or deadline error the read
+ * rejects with. Nothing is reported for a cancel that was sent.
+ *
+ * @param context - The read's context; its `onCancelNotSent` is called when set.
+ * @param outcome - What became of the cancel.
+ */
+function reportUnsentCancel(context: DatabaseReadContext, outcome: CancelOutcome): void {
+  if (outcome === 'sent') {
+    return
+  }
+  try {
+    context.onCancelNotSent?.(outcome)
+  } catch {
+    // A reporter that fails changes nothing about how the read ends.
+  }
+}
+
+/**
  * Runs one admin read inside the read envelope, on one connection of the admin pool.
  *
  * The statements go out one at a time, never as one multi-statement string: BEGIN, the limits,
@@ -225,7 +246,12 @@ export async function runInReadEnvelope<T>(
     const outcome = await waitFor(exchange(client, context.timeoutMs, read), deadline, abort)
     if (outcome.isInterrupted) {
       // Destroying the socket does not stop a running statement: ask the server to.
-      cancelOnServer(client)
+      reportUnsentCancel(
+        context,
+        cancelOnServer(client, (): void => {
+          reportUnsentCancel(context, 'failed')
+        })
+      )
       giveBackClient(client, true)
       throw outcome.error
     }

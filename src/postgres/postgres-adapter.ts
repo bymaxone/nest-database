@@ -240,7 +240,13 @@ export function postgresAdapter(options: PostgresAdapterOptions): IDatabaseAdapt
   }
   const reader = createPostgresAdminReader(
     () => openPools(runtime).admin,
-    (error) => failureOf(runtime, error)
+    (error) => failureOf(runtime, error),
+    (reason) => {
+      // A read the close is still waiting for can be cut short, so `closing` reports as well.
+      if ('pools' in runtime.phase) {
+        runtime.phase.pools.reportCancelNotSent(reason)
+      }
+    }
   )
   return {
     engine: 'postgres',

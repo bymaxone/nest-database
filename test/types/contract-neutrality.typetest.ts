@@ -241,7 +241,7 @@ export type SectionAndBoundRows = [
   Expect<Equal<Parameters<Reader['readSection']>[0], string>>,
   Expect<Equal<Parameters<Reader['readSection']>[1], { limit: number }>>,
   Expect<Equal<ReturnType<Reader['readSection']>, Promise<AdminReadOutcome<unknown>>>>,
-  Expect<Equal<keyof DatabaseReadContext, 'timeoutMs' | 'signal'>>,
+  Expect<Equal<keyof DatabaseReadContext, 'timeoutMs' | 'signal' | 'onCancelNotSent'>>,
   Expect<Equal<DatabaseReadContext['timeoutMs'], number>>,
   Expect<Equal<DatabaseReadContext['signal'], AbortSignal>>,
   Expect<Equal<DatabaseCapabilities['slowOperations']['needsServerSetup'], boolean>>,
