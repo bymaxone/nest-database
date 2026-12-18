@@ -3583,7 +3583,7 @@ FALSE, SET FALSE` gives the member neither and is not reported, although `MEMBER
   answer to the question asked.
 
 **The scan limit.** Statements B, C and D examine at most `POSTGRES_PRIVILEGE_SCAN_LIMIT`
-schemas, relations, roles, pairs of role and relation, and owned relations, schemas and functions, so their cost does not grow without bound with the catalog. It is
+rows in each scan, so their cost does not grow without bound with the catalog. It is
 a constant of the adapter, not an option. `examined` tells the adapter whether the scan was cut:
 
 | `examined`        | The aggregate | The check reports                              |

@@ -737,7 +737,7 @@ member for the name of the store, a host or a user name.
 - `adminAccess` is `{ isSuperuser, canWrite }`, each `null` when the check was not answered. On a
   monitoring account `isSuperuser: true` or `canWrite: true` is a finding. `canWrite: false` is not
   a proof of read-only: it means none of the documented conditions holds, and it does not examine
-  functions, default privileges or large objects, and it does not see a privilege a superuser
+  the privileges on functions, default privileges or large objects, and it does not see a privilege a superuser
   deliberately granted on an object of `pg_catalog`.
 
 ### Engine-specific sections
