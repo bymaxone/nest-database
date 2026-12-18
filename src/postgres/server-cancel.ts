@@ -56,8 +56,8 @@ function isObject(value: unknown): value is object {
  * @param value - The value to test.
  * @returns `true` for a function.
  */
-// Stryker disable next-line ConditionalExpression: a constructor that is not a function makes `new` throw, and the caller absorbs the throw, so the guard changes the path and not the outcome.
 function isConnectionClass(value: unknown): value is CancelTarget['Connection'] {
+  // Stryker disable next-line ConditionalExpression: a constructor that is not a function makes `new` throw, and the caller absorbs the throw, so the guard changes the path and not the outcome.
   return typeof value === 'function'
 }
 
