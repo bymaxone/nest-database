@@ -185,6 +185,18 @@ describe('cancelOnServer', () => {
       expect(onNotSent).not.toHaveBeenCalled()
     })
 
+    it('does not report a second time for a connect that threw, whose outcome the caller has', async () => {
+      // Scenario: the driver throws while connecting; the caller reports `failed`, the timer must not.
+      const { client } = createCancelFixture({ connectError: new Error('no route') })
+      const onNotSent = jest.fn()
+
+      expect(cancelOnServer(client, onNotSent)).toBe('failed')
+      await jest.advanceTimersByTimeAsync(CANCEL_SETTLE_MS)
+
+      expect(onNotSent).not.toHaveBeenCalled()
+      expect(jest.getTimerCount()).toBe(0)
+    })
+
     it('reports nothing on the ordinary path', async () => {
       // Scenario: the server closes the connection after the request, as it always does.
       const { client } = createCancelFixture()
@@ -269,8 +281,9 @@ describe('cancelOnServer', () => {
       port: 3
     } as unknown as PoolClient
 
-    cancelOnServer(client)
+    const outcome = cancelOnServer(client)
 
+    expect(outcome).toBe('unsupported')
     expect(jest.getTimerCount()).toBe(0)
   })
 

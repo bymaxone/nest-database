@@ -134,19 +134,7 @@ function send(target: CancelTarget, onNotSent: (() => void) | undefined): boolea
       onNotSent?.()
     }
   }
-  const settle = setTimeout(() => {
-    reportNotSent()
-    const stream: unknown = Reflect.get(connection, 'stream')
-    if (isDestroyable(stream)) {
-      stream.destroy()
-    }
-  }, CANCEL_SETTLE_MS)
-  settle.unref()
   connection.on('error', reportNotSent)
-  connection.on('end', (): void => {
-    clearTimeout(settle)
-    reportNotSent()
-  })
   const sendCancel = (): void => {
     connection.cancel(target.processID, target.secretKey)
     isSettled = true
@@ -167,6 +155,19 @@ function send(target: CancelTarget, onNotSent: (() => void) | undefined): boolea
   } else {
     connection.connect(target.port, target.host)
   }
+  // Armed once the connect did not throw: a throw is the caller's outcome, and nothing may report again.
+  const settle = setTimeout(() => {
+    reportNotSent()
+    const stream: unknown = Reflect.get(connection, 'stream')
+    if (isDestroyable(stream)) {
+      stream.destroy()
+    }
+  }, CANCEL_SETTLE_MS)
+  settle.unref()
+  connection.on('end', (): void => {
+    clearTimeout(settle)
+    reportNotSent()
+  })
   return true
 }
 
