@@ -281,5 +281,17 @@ export const THREAT_MATRIX: readonly ThreatEntry[] = Object.freeze([
       find: "      reportUnsentCancel(\n        context,\n        cancelOnServer(client, (): void => {\n          reportUnsentCancel(context, 'failed')\n        })\n      )",
       replace: '      cancelOnServer(client)'
     }
+  },
+  {
+    id: 'T21',
+    title: 'A statement that names a role reaches the response',
+    testFile: SERVICE,
+    testName:
+      'T21 A statement that names a role reaches the response withholds a role-naming statement and keeps a query',
+    removal: {
+      file: 'src/postgres/reads/slow-operations.read.ts',
+      find: 'if (!isQueryStatement(text) || namesPostgresRole(text)) {',
+      replace: 'if (text.length === 0) {'
+    }
   }
 ] as const satisfies readonly ThreatEntry[])

@@ -1954,7 +1954,9 @@ cancel request before it destroys the connection. When none can be sent (`unsupp
 has no driver connection class to send it from; `failed`: sending threw), the adapter reports
 `cancel_not_sent` on the admin pool with that reason and nothing else, and the read still rejects
 with the original abort or deadline error. A sent cancel reports nothing. `cancel_not_sent` means an
-admin read was cut short and the server was not told to stop it: alert on it.
+admin read was cut short and the server was not told to stop it: alert on it. A cancel that fails
+after the adapter has closed is not reported (no channel remains: the observer and the hooks are
+torn down with the pools).
 
 ### 7.6 Ping
 
@@ -3624,6 +3626,7 @@ default English messages, none of which interpolates a value.
 | T18 | **An application-supplied pattern becomes an injection or a denial of service**                       | A pattern is a literal substring compared in the process against text already returned; it is never sent to a server, never compiled as a regular expression, and is bounded in count and length (§13.4)                                                                                                        |
 | T19 | **The monitoring role is over-privileged and nobody notices**                                         | `describeConfig().adminAccess` and `postgres.server.adminRole` report it from the server's own catalogs (§11.7); the read grants and changes nothing                                                                                                                                                            |
 | T20 | **A read runs past its deadline on the server and nobody notices**                                    | A read cut short by the caller or by its deadline asks the server to cancel the statement; when no request can be sent, the adapter reports `cancel_not_sent` with a reason from a closed set and nothing else, so the host sees reads that outlive their deadline (§7.5, §9.3)                                 |
+| T21 | **A statement that names a role reaches the response**                                                | Only a query statement (§11.5) is returned, and a text that names a role (`SET ROLE`, `GRANT`, `ALTER ROLE`, an owner change and the like) is withheld as `sensitive_pattern` whether or not it holds a constant: a role name says who may do what                                                              |
 
 ### 13.3 The Dedicated Monitoring Role
 
@@ -4636,6 +4639,18 @@ set to `none`".
 Do not set `statement_timeout` in `postgresql.conf`: the documentation advises against it "because
 it would affect all sessions". The library sets it per admin read, inside the read's transaction.
 For the application pool use `statementTimeoutMs`, or set it on the application's role.
+
+### 17.3.1 Adopting the Library
+
+The library applies no default to the application pool's `statementTimeoutMs`, `lockTimeoutMs` or
+`idleInTransactionSessionTimeoutMs`, and none to `ssl`. An application or a template that adopts it
+sets the three timeouts (or sets them on the application's role), sets `ssl` explicitly for every
+remote host, and gives `./admin` a dedicated role that is a member of `pg_monitor` and holds no
+privilege on application schemas (§17.1). It registers `BymaxDatabaseModule` once, with every
+connection under `connections`; a second `forRoot` is not supported.
+
+Catalog identifiers (schema, table and index names) and `serverVersion` are returned exactly as the
+server spells them. The host encodes them for the medium that shows them.
 
 ### 17.4 Remedy Codes
 

@@ -29,7 +29,12 @@ Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Ad
 
 ### Fixed
 
+- `check:sql-static` scans every TypeScript source extension (`.ts`, `.tsx`, `.mts`, `.cts`) under `src`, and fails a `query` member outside `src/postgres/`; before, it read only `.ts` files under `src/postgres/`.
 - A boot ping that fails now closes every pool the boot opened before the error is thrown; before, a failed start left them open because no shutdown hook runs.
+
+### Documentation
+
+- Adoption notes for an application or a template: set the application pool's timeouts, set `ssl` explicitly for a remote host, give `./admin` a dedicated `pg_monitor` role, register the module once. Catalog identifiers and versions are returned verbatim and the host encodes them. A cancel that fails after the adapter has closed is not reported. `SECURITY.md` cites Node's security policy for the same-process trust statement. Threat T21 (a role-naming statement) joins the matrix.
 
 ### Apply to a consumer
 

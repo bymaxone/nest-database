@@ -1033,6 +1033,21 @@ Do not set `statement_timeout` in `postgresql.conf`: the documentation advises a
 would affect all sessions". The library sets it per admin read, inside the read's transaction. For the
 application pool use `statementTimeoutMs`, or set it on the application's role.
 
+### 4. Adopting the library in an application or a template
+
+- **Set the application pool's timeouts.** `statementTimeoutMs`, `lockTimeoutMs` and
+  `idleInTransactionSessionTimeoutMs` have no default: left unset, a statement, a lock wait or an
+  idle transaction is bounded only by the server's own setting. Choose values, or set them on the
+  application's role (required behind a pooler, see [PgBouncer](#pgbouncer-in-transaction-mode)).
+- **Set `ssl` explicitly for every remote host.** The library adds no default, so an absent `ssl`
+  leaves the choice to the driver's environment. Use `ssl: true` or Node TLS options, and keep
+  certificate verification on. Check `describe().isTlsEnabled`: `null` means the options do not decide.
+- **Give `./admin` its own role.** The admin pool connects as a dedicated monitoring role that is a
+  member of `pg_monitor` and holds no privilege on application schemas (section 1 above), never as the
+  application's role.
+- **Register the module once.** Declare every connection under `connections` of a single
+  `BymaxDatabaseModule.forRoot()` or `forRootAsync()`. A second registration is not supported.
+
 ---
 
 ## 🛠️ Operating Notes
@@ -1114,7 +1129,9 @@ within `shutdownTimeoutMs`. A connection still checked out at the deadline is de
 11. **Some harmless texts are withheld.** A statement with a number, a type modifier (`varchar(255)`) or a comment the server left in place is returned without its text.
 12. **The cache is per process.** Each instance keeps its own.
 13. **`canWrite: false` is not a proof.** It means none of the documented conditions holds; it does not examine functions, sequences or large objects.
-14. **Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is a lower bound, and the result says so.
+14. **A cancel that fails after the adapter has closed is not reported** (no channel remains).
+15. **Catalog identifiers and versions are returned verbatim.** A schema, table or index name, and `serverVersion`, reach the response exactly as the server spelled them. The host encodes them for the medium it shows them in (HTML, a terminal, a log line).
+16. **Client groups can be floors.** Beyond `clientAddressLimit` distinct addresses a count is a lower bound, and the result says so.
 
 ---
 

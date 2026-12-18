@@ -1,6 +1,10 @@
 /**
  * Static-SQL gate: no statement text is assembled at run time.
  *
+ * Outside `src/postgres/` no member named `query` may be called or read at all: only the adapter's
+ * directory sends a statement, so a call elsewhere is a violation of the rule `query-outside-postgres`
+ * whatever it receives.
+ *
  * Every call of a method named `query` under `src/postgres/` (specs excluded) must receive, as its
  * statement text, one of three things and nothing else:
  *
@@ -536,11 +540,15 @@ function createScanner(srcDir, completion, program) {
     return isGlobalObject ? 'reflect' : null
   }
 
-  return (sourceFile) => {
+  return (sourceFile, isInPostgres) => {
     const violations = []
     const report = (node, rule) => violations.push({ rule, line: lineOf(sourceFile, node) })
     const visit = (node) => {
-      if (isQueryMember(node) && isCallee(node)) {
+      if (!isInPostgres) {
+        if (isQueryMember(node)) {
+          report(node, 'query-outside-postgres')
+        }
+      } else if (isQueryMember(node) && isCallee(node)) {
         const rule = textRule(node.parent.arguments[0])
         if (rule !== null) {
           report(node.parent, rule)
@@ -559,9 +567,10 @@ function createScanner(srcDir, completion, program) {
 }
 
 /**
- * Scans the PostgreSQL sources for a statement text that is not a constant.
+ * Scans the sources for a statement text that is not a constant, and for any `query` member
+ * outside `src/postgres/`.
  *
- * @param {string} srcDir - The `src/` directory; its `postgres/` child is scanned.
+ * @param {string} srcDir - The `src/` directory; every source under it is scanned.
  * @param {{ completion?: { file: string | null, name: string | null } }} [options] - The audited
  *   completion, which tests replace.
  * @returns {{ file: string, line: number, rule: string }[]} One entry per violation, with the file
@@ -570,14 +579,15 @@ function createScanner(srcDir, completion, program) {
 export function scanSqlStatic(srcDir, options = {}) {
   const completion = options.completion ?? AUDITED_COMPLETION
   const root = resolve(srcDir)
-  const files = listSourceFiles(join(root, 'postgres'))
+  const files = listSourceFiles(root)
   const program = ts.createProgram(files, { ...COMPILER_OPTIONS })
   const scan = createScanner(root, completion, program)
   return files.flatMap((file) => {
     const sourceFile = program.getSourceFile(file)
+    const isInPostgres = relativePosix(root, file).startsWith('postgres/')
     return sourceFile === undefined
       ? []
-      : scan(sourceFile).map(({ rule, line }) => ({
+      : scan(sourceFile, isInPostgres).map(({ rule, line }) => ({
           file: relativePosix(root, file),
           line,
           rule
