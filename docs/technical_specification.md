@@ -3623,7 +3623,7 @@ default English messages, none of which interpolates a value.
 | T17 | **A stale result hides an incident**                                                                  | A rejection is never cached; every result carries `readAt` and `isCached`; the lifetime is at most 60 seconds and 5 by default; `shouldBypassCache` reads now (§10.8)                                                                                                                                           |
 | T18 | **An application-supplied pattern becomes an injection or a denial of service**                       | A pattern is a literal substring compared in the process against text already returned; it is never sent to a server, never compiled as a regular expression, and is bounded in count and length (§13.4)                                                                                                        |
 | T19 | **The monitoring role is over-privileged and nobody notices**                                         | `describeConfig().adminAccess` and `postgres.server.adminRole` report it from the server's own catalogs (§11.7); the read grants and changes nothing                                                                                                                                                            |
-| T20 | **A read runs past its deadline on the server and nobody notices**                                    | A read cut short by the caller or by its deadline asks the server to cancel the statement; when no request can be sent, the adapter reports `cancel_not_sent` with a reason from a closed set (`unsupported`, `failed`) and nothing else, so the host sees reads that outlive their deadline (§7.5, §9.3)       |
+| T20 | **A read runs past its deadline on the server and nobody notices**                                    | A read cut short by the caller or by its deadline asks the server to cancel the statement; when no request can be sent, the adapter reports `cancel_not_sent` with a reason from a closed set and nothing else, so the host sees reads that outlive their deadline (§7.5, §9.3)                                 |
 
 ### 13.3 The Dedicated Monitoring Role
 
@@ -5326,7 +5326,7 @@ test in §18.4 that would fail if the statement were false.
 - [ ] The secrets test of §18.3 passes
 - [ ] No method of any subpath accepts statement text, a filter, an identifier or a connection string
 - [ ] No metric label is drawn from an open set
-- [ ] Each threat of §13.2, T16 to T20 included, has a test that would fail if its mitigation were removed
+- [ ] Each threat of §13.2 has a test that would fail if its mitigation were removed
 
 **Quality and documentation**
 
