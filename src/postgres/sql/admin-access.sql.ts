@@ -97,7 +97,9 @@ export const ADMIN_ACCESS_TABLES = `SELECT pg_catalog.count(*)::text AS examined
  * has no `SET`. An owner can drop, alter or truncate what it owns, and grant itself its privileges
  * back, whatever its own privileges say, so the owner of a table (ordinary, partitioned or foreign), a view,
  * a materialized view or a sequence, of a schema or of a function outside the system schemas
- * counts, owned by the role itself or by a role it inherits from. Each scan is bounded and in OID order: the roles, the
+ * counts, owned by the role itself or by a role it inherits from. A role it can switch to also
+ * counts when it inherits one of the predefined roles of statement A, which the role itself
+ * neither inherits nor can switch to. Each scan is bounded and in OID order: the roles, the
  * relations of statement C, the pairs of a role and a relation, and the owned relations, schemas
  * and functions, each with its own count so the reader can tell a cut from an answer.
  */
@@ -163,7 +165,12 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
        (SELECT pg_catalog.count(*) FROM owned_schemas)::text AS owned_schemas_examined,
        (SELECT pg_catalog.count(*) FROM owned_functions)::text AS owned_functions_examined,
        coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb
-                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))
+                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE')
+                    OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, w.oid, 'USAGE'))
+                          FROM pg_catalog.pg_roles AS w
+                         WHERE w.rolname IN ('pg_write_all_data', 'pg_write_server_files',
+                                             'pg_execute_server_program')
+                           AND w.oid <> a.oid), false))
                    FROM reachable AS a), false) AS can_switch_to_privileged,
        coalesce((SELECT pg_catalog.bool_or(CASE WHEN p.relkind = 'S'
                     THEN pg_catalog.has_sequence_privilege(p.role_oid, p.relation_oid, 'UPDATE')

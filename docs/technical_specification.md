@@ -3327,8 +3327,9 @@ export interface PostgresAdminRole {
   /** The role holds `UPDATE` on at least one sequence outside the system schemas. */
   canWriteSequence: boolean | null
   /**
-   * The role can switch to a role that is a superuser, can create roles or databases, or holds
-   * `CREATE` on the current database.
+   * The role can switch to a role that is a superuser, can create roles or databases, holds
+   * `CREATE` on the current database, or inherits `pg_write_all_data`, `pg_write_server_files` or
+   * `pg_execute_server_program`.
    */
   canSwitchToPrivilegedRole: boolean | null
   /**
@@ -3393,7 +3394,8 @@ applicable for permission checking", in the database the connection addresses:
 9. it owns, or inherits the rights of a role that owns, a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
    a schema or a function outside the system schemas: an owner can drop, alter or truncate what it
    owns and grant itself any privilege on it, whatever its own privileges say;
-10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7, 8 or 9 holds. A role that does
+10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7, 8 or 9 holds, or that
+    inherits `pg_write_all_data`, `pg_write_server_files` or `pg_execute_server_program`. A role that does
     not inherit another's privileges holds none of them, and can still `SET ROLE` into it.
 
 **Statement A — role attributes and wide grants.** At most one row, by its shape.
@@ -3524,7 +3526,12 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
        (SELECT pg_catalog.count(*) FROM owned_schemas)::text AS owned_schemas_examined,
        (SELECT pg_catalog.count(*) FROM owned_functions)::text AS owned_functions_examined,
        coalesce((SELECT pg_catalog.bool_or(a.rolsuper OR a.rolcreaterole OR a.rolcreatedb
-                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE'))
+                    OR pg_catalog.has_database_privilege(a.oid, pg_catalog.current_database()::text, 'CREATE')
+                    OR coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, w.oid, 'USAGE'))
+                          FROM pg_catalog.pg_roles AS w
+                         WHERE w.rolname IN ('pg_write_all_data', 'pg_write_server_files',
+                                             'pg_execute_server_program')
+                           AND w.oid <> a.oid), false))
                    FROM reachable AS a), false) AS can_switch_to_privileged,
        coalesce((SELECT pg_catalog.bool_or(CASE WHEN p.relkind = 'S'
                     THEN pg_catalog.has_sequence_privilege(p.role_oid, p.relation_oid, 'UPDATE')

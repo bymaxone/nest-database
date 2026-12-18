@@ -800,6 +800,53 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
         TEST_TIMEOUT_MS
       )
 
+      it.each([
+        { predefined: 'pg_write_all_data', options: 'INHERIT TRUE, SET FALSE', isPrivileged: true },
+        {
+          predefined: 'pg_write_server_files',
+          options: 'INHERIT TRUE, SET FALSE',
+          isPrivileged: true
+        },
+        {
+          predefined: 'pg_execute_server_program',
+          options: 'INHERIT TRUE, SET FALSE',
+          isPrivileged: true
+        },
+        {
+          predefined: 'pg_write_server_files',
+          options: 'INHERIT FALSE, SET FALSE',
+          isPrivileged: false
+        }
+      ])(
+        'reads canSwitchToPrivilegedRole $isPrivileged for a role it can SET ROLE to that holds $predefined with $options',
+        async ({ predefined, options, isPrivileged }) => {
+          // Scenario: the bridge holds the predefined role's privileges only by inheritance, and the
+          // login role can SET ROLE to the bridge without inheriting it: neither check of statement
+          // A sees the predefined role, yet after SET ROLE the privileges are the role's own.
+          const { superuser } = requireFixture(fixture)
+          const bridge = uniqueName('e2e_bridge')
+          const account = await createLoginRole('')
+          try {
+            await superuser.query(`CREATE ROLE ${bridge} NOLOGIN`)
+            await superuser.query(`GRANT ${predefined} TO ${bridge} WITH ${options}`)
+            await superuser.query(`GRANT ${bridge} TO ${account.user} WITH INHERIT FALSE, SET TRUE`)
+
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, `bridge to ${predefined}`)
+            )
+
+            expect(role.canWriteAllData).toBe(false)
+            expect(role.canWriteServerFiles).toBe(false)
+            expect(role.canSwitchToPrivilegedRole).toBe(isPrivileged)
+            expect(adminAccess?.canWrite).toBe(isPrivileged)
+          } finally {
+            await dropRole(superuser, account.user)
+            await dropRole(superuser, bridge)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+
       it.each(['pg_write_all_data', 'pg_write_server_files'] as const)(
         'does not count a grant of %s with INHERIT FALSE and SET FALSE',
         async (predefined) => {

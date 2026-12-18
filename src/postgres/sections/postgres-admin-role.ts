@@ -41,7 +41,8 @@ export interface PostgresAdminRole {
   canWriteSequence: boolean | null
   /**
    * The role can `SET ROLE` to a role that is a superuser or can create roles or databases, or
-   * that holds `CREATE` on the current database. The roles examined are those the role is a member
+   * that holds `CREATE` on the current database, or that inherits `pg_write_all_data`,
+   * `pg_write_server_files` or `pg_execute_server_program`. The roles examined are those the role is a member
    * of, directly or not, and from version 16 only those it may `SET` to.
    */
   canSwitchToPrivilegedRole: boolean | null
