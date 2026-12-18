@@ -4316,7 +4316,7 @@ of `mongodb.replica_set`.
 | Rows                    | `LIMIT $n`                                              | `$limit` stage / `limit` option                                             | `LIMIT ?`                                                                                                          |
 | Server-side time        | `statement_timeout`, transaction-local via `set_config` | The `maxTimeMS` option of the operation (error code 50, `MaxTimeMSExpired`) | The `MAX_EXECUTION_TIME(n)` optimizer hint, in milliseconds, for read-only `SELECT`; error 3024 `ER_QUERY_TIMEOUT` |
 | Read-only on the server | `BEGIN TRANSACTION READ ONLY`                           | No read-only transaction mode; the guarantee is the role's privileges       | `START TRANSACTION READ ONLY` (error 1792 on a write)                                                              |
-| Client deadline         | Destroy the connection                                  | Abort the operation                                                         | Destroy the connection                                                                                             |
+| Client deadline         | Send a cancel on a separate connection, then destroy it | Abort the operation                                                         | Destroy the connection                                                                                             |
 
 Consequences for the contract:
 
@@ -4329,6 +4329,10 @@ Consequences for the contract:
   `timeoutMs` after checking it is an integer within bounds; it is a value the core produced, not a
   caller's. This is the MySQL counterpart of PostgreSQL's quoted schema name: one audited place
   where a non-caller value completes a statement.
+- A client deadline that destroys the connection does not by itself stop the statement on the
+  server. An adapter that asks the server to stop it reports `onCancelNotSent` (§7.5) when no such
+  request could be sent, whatever the engine's way of asking; MongoDB and MySQL adapters follow the
+  same rule.
 - The driver-level `timeoutMS` option of the MongoDB driver is deprecated and has no effect since
   driver 7.8; the adapter must not rely on it.
 

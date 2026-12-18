@@ -242,7 +242,10 @@ export function postgresAdapter(options: PostgresAdapterOptions): IDatabaseAdapt
     () => openPools(runtime).admin,
     (error) => failureOf(runtime, error),
     (reason) => {
-      openPools(runtime).reportCancelNotSent(reason)
+      // A read the close is still waiting for can be cut short, so `closing` reports as well.
+      if ('pools' in runtime.phase) {
+        runtime.phase.pools.reportCancelNotSent(reason)
+      }
     }
   )
   return {
