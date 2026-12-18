@@ -61,7 +61,7 @@ export interface PostgresAdminRole {
   hasOwnedObject: boolean | null
   /**
    * The role can `SET ROLE` to a role that owns what {@link PostgresAdminRole.hasOwnedObject}
-   * names. The roles examined are those of `canSwitchToPrivilegedRole`.
+   * names, or that inherits from the owner. The roles examined are those of `canSwitchToPrivilegedRole`.
    */
   canSwitchToOwningRole: boolean | null
 }

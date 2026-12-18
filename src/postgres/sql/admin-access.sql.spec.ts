@@ -177,8 +177,9 @@ describe('the admin-access statements', () => {
         '                   FROM pairs AS p), false) AS can_switch_to_write,',
         "       coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))",
         '                   FROM owners AS o), false) AS has_owned_object,',
-        '       coalesce((SELECT pg_catalog.bool_or(o.owner_oid IN (SELECT a.oid FROM reachable AS a))',
-        '                   FROM owners AS o), false) AS can_switch_to_owning'
+        "       coalesce((SELECT pg_catalog.bool_or((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, o.owner_oid, 'USAGE'))",
+        '                                          FROM reachable AS a))',
+        '                   FROM (SELECT DISTINCT owner_oid FROM owners) AS o), false) AS can_switch_to_owning'
       ].join('\n')
     )
   })

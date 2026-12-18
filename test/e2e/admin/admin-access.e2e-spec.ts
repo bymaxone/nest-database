@@ -596,6 +596,148 @@ describe.each(POSTGRES_MAJORS)('PostgreSQL %i admin access', (major) => {
     )
   })
 
+  describe('grant chains (the class of INHERIT and SET paths)', () => {
+    /** A membership option pair of one edge of the chain. */
+    interface Edge {
+      /** Whether the member inherits the granted role's privileges. */
+      readonly isInherit: boolean
+      /** Whether the member can `SET ROLE` to the granted role. */
+      readonly isSet: boolean
+    }
+
+    /** What a target's setup made: its role, and the statement that removes the rest. */
+    interface Built {
+      readonly role: string
+      readonly drop: string
+    }
+
+    /** One target at the end of the chain, how it is built, and which members must show it. */
+    interface Target {
+      /** What the target is. */
+      readonly label: string
+      /** Builds the target; returns its role name, and the statements that remove what it made. */
+      readonly build: (schema: string) => Promise<Built>
+      /** The members, either of which reads `true` when the login role reaches the target. */
+      readonly members: readonly [keyof PostgresAdminRole, keyof PostgresAdminRole]
+    }
+
+    const TARGETS: readonly Target[] = [
+      {
+        label: 'a predefined write role',
+        build: () => Promise.resolve({ role: 'pg_write_all_data', drop: 'SELECT 1' }),
+        members: ['canWriteAllData', 'canSwitchToPrivilegedRole']
+      },
+      {
+        label: 'the owner of a relation',
+        build: async (schema): Promise<Built> => {
+          const { superuser } = requireFixture(fixture)
+          const role = uniqueName('e2e_target')
+          await superuser.query(`CREATE ROLE ${role} NOLOGIN`)
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          await superuser.query(`ALTER TABLE ${schema}.t OWNER TO ${role}`)
+          await superuser.query(`REVOKE ALL ON TABLE ${schema}.t FROM ${role}`)
+          return { role, drop: `DROP SCHEMA IF EXISTS ${schema} CASCADE` }
+        },
+        members: ['hasOwnedObject', 'canSwitchToOwningRole']
+      },
+      {
+        label: 'a member role that holds a write privilege',
+        build: async (schema): Promise<Built> => {
+          const { superuser } = requireFixture(fixture)
+          const role = uniqueName('e2e_target')
+          await superuser.query(`CREATE ROLE ${role} NOLOGIN`)
+          await superuser.query(`CREATE SCHEMA ${schema}`)
+          await superuser.query(`CREATE TABLE ${schema}.t (col integer)`)
+          await superuser.query(`GRANT UPDATE ON TABLE ${schema}.t TO ${role}`)
+          return { role, drop: `DROP SCHEMA IF EXISTS ${schema} CASCADE` }
+        },
+        members: ['canWriteTable', 'canSwitchToWritingRole']
+      }
+    ]
+
+    const OPTIONS: readonly Edge[] = [true, false].flatMap((isInherit) =>
+      [true, false].map((isSet) => ({ isInherit, isSet }))
+    )
+    const CHAINS = OPTIONS.flatMap((first) => OPTIONS.map((second) => ({ first, second })))
+
+    /**
+     * The one rule: a login role reaches the target when it inherits the whole way, when it can
+     * `SET ROLE` the whole way, or when it can `SET ROLE` to the bridge, which then inherits.
+     * Before PostgreSQL 16 a membership carries no options and every grant reaches.
+     *
+     * @param first - The login role's grant of the bridge.
+     * @param second - The bridge's grant of the target.
+     * @returns Whether the target's privileges are the login role's to use.
+     */
+    function isReached(first: Edge, second: Edge): boolean {
+      if (major < 16) {
+        return true
+      }
+      return (
+        (first.isInherit && second.isInherit) ||
+        (first.isSet && second.isSet) ||
+        (first.isSet && second.isInherit)
+      )
+    }
+
+    /**
+     * Names a membership grant.
+     *
+     * @param edge - The options.
+     * @returns The clause, empty before PostgreSQL 16, which has no options.
+     */
+    function clause(edge: Edge): string {
+      if (major < 16) {
+        return ''
+      }
+      return ` WITH INHERIT ${edge.isInherit ? 'TRUE' : 'FALSE'}, SET ${edge.isSet ? 'TRUE' : 'FALSE'}`
+    }
+
+    // Before 16 the options do not exist, so one chain stands for all sixteen.
+    const RUN = major < 16 ? CHAINS.slice(0, 1) : CHAINS
+
+    describe.each(TARGETS)('target: $label', (target) => {
+      it.each(RUN)(
+        'reads the target reached exactly when the rule says, for $first and $second',
+        async ({ first, second }) => {
+          const { superuser } = requireFixture(fixture)
+          const bridge = uniqueName('e2e_bridge')
+          const schema = uniqueName('e2e_chain')
+          const account = await createLoginRole('')
+          let drop = 'SELECT 1'
+          try {
+            const built = await target.build(schema)
+            drop = built.drop
+            await superuser.query(`CREATE ROLE ${bridge} NOLOGIN`)
+            await superuser.query(`GRANT ${built.role} TO ${bridge}${clause(second)}`)
+            await superuser.query(`GRANT ${bridge} TO ${account.user}${clause(first)}`)
+
+            const { adminAccess, role } = await withApp(account, (app) =>
+              readAccess(app, `chain to ${target.label}`)
+            )
+            const isReaching = target.members.some((member) => role[member] === true)
+
+            expect({ isReaching, canWrite: adminAccess?.canWrite }).toEqual({
+              isReaching: isReached(first, second),
+              canWrite: isReached(first, second)
+            })
+
+            await superuser.query(drop)
+            if (built.role !== 'pg_write_all_data') {
+              await dropRole(superuser, built.role)
+            }
+          } finally {
+            await superuser.query(drop)
+            await dropRole(superuser, account.user)
+            await dropRole(superuser, bridge)
+          }
+        },
+        TEST_TIMEOUT_MS
+      )
+    })
+  })
+
   describe('ownership (D33)', () => {
     /** What an owner holds that its own privileges do not show. */
     const OWNED = [

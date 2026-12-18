@@ -3394,9 +3394,10 @@ applicable for permission checking", in the database the connection addresses:
 9. it owns, or inherits the rights of a role that owns, a table, a partitioned table, a view, a foreign table, a materialized view or a sequence,
    a schema or a function outside the system schemas: an owner can drop, alter or truncate what it
    owns and grant itself any privilege on it, whatever its own privileges say;
-10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds, that owns what condition 9 names,
-    or that inherits `pg_write_all_data`, `pg_write_server_files` or `pg_execute_server_program`. A role that does
-    not inherit another's privileges holds none of them, and can still `SET ROLE` into it.
+10. it can switch to a role (`SET ROLE`) for which condition 1, 2, 5, 7 or 8 holds, that owns or inherits an owner
+    of what condition 9 names, or that inherits `pg_write_all_data`, `pg_write_server_files` or
+    `pg_execute_server_program`. A role that does not inherit another's privileges holds none of them, and can
+    still `SET ROLE` into it.
 
 **Statement A — role attributes and wide grants.** At most one row, by its shape.
 
@@ -3541,8 +3542,9 @@ SELECT (SELECT pg_catalog.count(*) FROM reachable)::text AS roles_examined,
                    FROM pairs AS p), false) AS can_switch_to_write,
        coalesce((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(current_user, o.owner_oid, 'USAGE'))
                    FROM owners AS o), false) AS has_owned_object,
-       coalesce((SELECT pg_catalog.bool_or(o.owner_oid IN (SELECT a.oid FROM reachable AS a))
-                   FROM owners AS o), false) AS can_switch_to_owning;
+       coalesce((SELECT pg_catalog.bool_or((SELECT pg_catalog.bool_or(pg_catalog.pg_has_role(a.oid, o.owner_oid, 'USAGE'))
+                                          FROM reachable AS a))
+                   FROM (SELECT DISTINCT owner_oid FROM owners) AS o), false) AS can_switch_to_owning;
 ```
 
 - `pg_roles` is "a publicly readable view of `pg_authid` that blanks out the password field", so
