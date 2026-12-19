@@ -6,4 +6,25 @@ pnpm-lock.yaml
 etc/api
 
 # Byte-identical copies of the shared script templates: a reformat would break the comparison.
-scripts/check-dist-fresh.mjs scripts/check-dist-fresh.test.mjs scripts/check-double-assertions.mjs scripts/check-file-length.mjs scripts/check-function-length.mjs scripts/function-length-key.mjs scripts/check-spec-headers.mjs scripts/check-suppressions-baseline.mjs scripts/check-suppressions-baseline.test.mjs scripts/check-trufflehog-version.mjs scripts/check-trufflehog-version.test.mjs scripts/commitlint-no-ai-attribution.cjs scripts/git-env-isolation.test.mjs scripts/published-surface-links.mjs src/check-double-assertions.spec.ts src/check-file-length.spec.ts src/check-function-length.baseline.spec.ts src/check-function-length.key.spec.ts src/check-function-length.spec.ts src/check-spec-headers.spec.ts src/stryker-scope.spec.ts src/stryker-scope.types.ts
+scripts/check-dist-fresh.mjs
+scripts/check-dist-fresh.test.mjs
+scripts/check-double-assertions.mjs
+scripts/check-file-length.mjs
+scripts/check-function-length.mjs
+scripts/function-length-key.mjs
+scripts/check-spec-headers.mjs
+scripts/check-suppressions-baseline.mjs
+scripts/check-suppressions-baseline.test.mjs
+scripts/check-trufflehog-version.mjs
+scripts/check-trufflehog-version.test.mjs
+scripts/commitlint-no-ai-attribution.cjs
+scripts/git-env-isolation.test.mjs
+scripts/published-surface-links.mjs
+src/check-double-assertions.spec.ts
+src/check-file-length.spec.ts
+src/check-function-length.baseline.spec.ts
+src/check-function-length.key.spec.ts
+src/check-function-length.spec.ts
+src/check-spec-headers.spec.ts
+src/stryker-scope.spec.ts
+src/stryker-scope.types.ts

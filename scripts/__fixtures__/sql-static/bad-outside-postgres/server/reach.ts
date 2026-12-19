@@ -17,3 +17,16 @@ export function reach(client: Queryable, key: string, other: Record<string, unkn
   const viaIndex = [client][0]
   void [query, renamed, label, dynamic, viaKey, viaReflect, unrelated, viaName, viaIndex]
 }
+
+/** A variable named `query` that is not a member of anything sends nothing. */
+export function named(items: number[]): void {
+  const [query] = items
+  const [first, ...rest] = items
+  void [query, first, rest]
+}
+
+/** A rest element named `query` is a variable, not a member read. */
+export function rest(items: number[]): void {
+  const [first, ...query] = items
+  void [first, query]
+}

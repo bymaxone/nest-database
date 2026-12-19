@@ -558,7 +558,11 @@ function createScanner(srcDir, completion, program) {
     if (isQueryMember(node)) {
       return 'query-outside-postgres'
     }
-    if (ts.isBindingElement(node)) {
+    if (
+      ts.isBindingElement(node) &&
+      ts.isObjectBindingPattern(node.parent) &&
+      !node.dotDotDotToken
+    ) {
       const key = node.propertyName ?? node.name
       const isQueryKey = (ts.isIdentifier(key) || isPlainString(key)) && key.text === 'query'
       return isQueryKey ? 'query-outside-postgres' : null
