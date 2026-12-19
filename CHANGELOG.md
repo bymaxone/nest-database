@@ -5,6 +5,23 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
+## [1.2.0] - 2026-12-19
+
+The boot check of `PostgresAdminOptions.shouldRefuseWritableRole` now translates an outage into `database.unavailable`, a **breaking change** for an application that catches the raw driver error from `open()`; it ships in a minor release by the policy above. **Apply to a consumer** below.
+
+### Fixed
+
+- With `shouldRefuseWritableRole: true`, the boot reads the admin role before the module is ready. When that read failed on an outage, `open()` rethrew the driver's own error: its message names the host, the user or the database, and it carried no `database.*` code. The adapter now throws `database.unavailable` with the closed `reason` and the driver's error only on `cause`, as every other outage already does. A read that fails for any other reason still rethrows the error it raised. The pools are closed before either error is thrown.
+- `SECURITY.md` listed `0.1.x` as the supported version; it lists `1.2.x`.
+
+### Changed
+
+- The `./postgres` size budget is raised for the translation above.
+
+### Apply to a consumer
+
+- An application that catches the error `open()` throws when the admin role check cannot connect must read `err.cause.code` (the driver's code, such as `ECONNREFUSED`) where it read `err.code`, and may match `err.code === 'database.unavailable'` and `err.details.reason` instead. An application that does not set `shouldRefuseWritableRole`, or that only lets the boot fail, has nothing to change.
+
 ## [1.1.0] - 2026-12-19
 
 The `@bymax-one/nest-core` peer range starts at 1.8.3, a **breaking change** for an application that has 1.8.0, 1.8.1 or 1.8.2 installed; it ships in a minor release by the policy above. The library's own code and its API are unchanged: **Apply to a consumer** below.
