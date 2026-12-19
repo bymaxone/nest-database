@@ -290,7 +290,8 @@ jobs:
         run: |
           set -euo pipefail
           have=$(npm --version)
-          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" != "11.5.1" ]; then
+          # `sed -n 1p` reads the whole list, where `head -n 1` would stop and break the pipe.
+          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | sed -n 1p)" != "11.5.1" ]; then
             echo "::error title=release::npm 11.5.1 or newer is required for trusted publishing."
             exit 1
           fi
@@ -353,6 +354,7 @@ jobs:
           set -euo pipefail
           npm publish "$RUNNER_TEMP/package/$TARBALL" --dry-run --access public
       - name: Create the GitHub release
+        id: release-note
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -362,9 +364,11 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          # The note is the version's changelog entry, read from the published package.
-          tar -xzOf "$RUNNER_TEMP/package/$TARBALL" package/CHANGELOG.md \
-            | awk -v heading="## [$version] " 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found' \
-            > "$RUNNER_TEMP/notes.md"
+          # The note is the version's changelog entry, read from the published package. The changelog
+          # goes to a file first: a reader that stops at the next heading would break the pipe of a
+          # tar still writing, and `pipefail` would fail the step.
+          tar -xzOf "$RUNNER_TEMP/package/$TARBALL" package/CHANGELOG.md > "$RUNNER_TEMP/changelog.md"
+          awk -v heading="## [$version] " 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found' \
+            "$RUNNER_TEMP/changelog.md" > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ]
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
