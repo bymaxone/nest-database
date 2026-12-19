@@ -8,9 +8,9 @@
 #   `gates`    runs `pnpm verify`, `pnpm test:e2e` and `pnpm check:threats`, then packs the
 #              package ONCE and records the tarball's sha256. It holds `contents: read` and
 #              nothing else: it runs the dependency tree and the toolchain.
-#   `mutation` runs `pnpm mutation:full` cold, one job per shard of `scripts/mutation-shards.mjs`:
-#              the whole run takes longer than one hosted job may. The shards together mutate
-#              every file the Stryker configuration does, and each must score 100.
+#   `mutation` runs `pnpm mutation:full` cold, one job per shard of `scripts/mutation-shards.json`:
+#              the whole run takes longer than one hosted job may. The 18 shards together mutate
+#              every file the Stryker configuration does, each file once, and each must score 100.
 #   `publish`  holds the OIDC token (`id-token: write`) and installs nothing: it checks the tarball
 #              against the digest `gates` reported and hands that exact file to `npm publish`.
 #
@@ -190,13 +190,35 @@ jobs:
     # A skipped guard (a manual run) does not skip the mutation run; a failed guard stops it.
     if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.guard.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # One shard re-runs the related tests for every mutant of its directories.
-    timeout-minutes: 360
+    # One shard re-runs the related tests for every mutant of its files. The ceiling is set from the
+    # estimate in scripts/mutation-shards.json; the first cold run on these shards replaces it with
+    # 1.5 times its slowest shard.
+    timeout-minutes: 180
     permissions:
       contents: read
     strategy:
       matrix:
-        shard: [server, admin, postgres, testing-cases, support]
+        shard:
+          [
+            shard-01,
+            shard-02,
+            shard-03,
+            shard-04,
+            shard-05,
+            shard-06,
+            shard-07,
+            shard-08,
+            shard-09,
+            shard-10,
+            shard-11,
+            shard-12,
+            shard-13,
+            shard-14,
+            shard-15,
+            shard-16,
+            shard-17,
+            shard-18
+          ]
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

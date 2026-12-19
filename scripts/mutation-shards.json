@@ -1,0 +1,179 @@
+{
+  "shard-01": {
+    "src/server/config/validate-options.ts": 51
+  },
+  "shard-02": {
+    "src/postgres/postgres-options.ts": 30,
+    "src/postgres/postgres-timestamps.ts": 1,
+    "src/postgres/sql/server-version.sql.ts": 1,
+    "src/server/bymax-database.module-definition.ts": 2,
+    "src/server/outage/database-outage.interceptor.ts": 3,
+    "src/shared/constants/event-names.ts": 1,
+    "src/testing/cases/admin-budget-cases.ts": 8,
+    "src/testing/index.ts": 1
+  },
+  "shard-03": {
+    "src/observability/constants.ts": 3,
+    "src/postgres/interrupters.ts": 1,
+    "src/postgres/postgres-outage.ts": 4,
+    "src/postgres/postgres-text-check.ts": 34,
+    "src/postgres/reads/sessions.read.ts": 2,
+    "src/postgres/sql/read-envelope.sql.ts": 1,
+    "src/shared/constants/engines.ts": 1,
+    "src/testing/conformance-cases.ts": 1
+  },
+  "shard-04": {
+    "src/testing/cases/admin-read-cases.ts": 46,
+    "src/testing/cases/define.ts": 1
+  },
+  "shard-05": {
+    "src/postgres/postgres-admin-reader.ts": 1,
+    "src/postgres/reads/slow-operations.read.ts": 6,
+    "src/postgres/sections/section-keys.ts": 2,
+    "src/postgres/sql/sections.sql.ts": 1,
+    "src/server/errors/database.exception.ts": 3,
+    "src/shared/constants/error-codes.ts": 1,
+    "src/testing/cases/shapes.ts": 32,
+    "src/testing/conformance-types.ts": 1
+  },
+  "shard-06": {
+    "src/admin/config/validate-admin-options.ts": 16,
+    "src/admin/services/translate-admin-error.ts": 3,
+    "src/postgres/held-client.ts": 1,
+    "src/postgres/postgres-adapter.ts": 6,
+    "src/postgres/reads/admin-access.read.ts": 2,
+    "src/postgres/sql/datasets.sql.ts": 1,
+    "src/server/interfaces/database-module-options.interface.ts": 1,
+    "src/shared/types/read-model.ts": 1,
+    "src/testing/fake-adapter-defaults.ts": 15
+  },
+  "shard-07": {
+    "src/admin/config/validate-read-params.ts": 17,
+    "src/admin/services/read-live-config.ts": 3,
+    "src/admin/utils/cap-text.ts": 6,
+    "src/postgres/driver-messages.ts": 1,
+    "src/postgres/postgres-pools.ts": 2,
+    "src/postgres/sql/admin-access.sql.ts": 1,
+    "src/server/interfaces/database-events.interface.ts": 1,
+    "src/server/tally/adapter-observer.ts": 14,
+    "src/shared/types/pool.ts": 1
+  },
+  "shard-08": {
+    "src/admin/cache/admin-read-key.ts": 1,
+    "src/admin/cache/deep-freeze.ts": 5,
+    "src/admin/types/index.ts": 1,
+    "src/observability/database-pool-metrics.ts": 20,
+    "src/postgres/sections/index.ts": 1,
+    "src/server/config/default-options.ts": 4,
+    "src/server/errors/database-exception-details.ts": 1,
+    "src/server/services/ping.ts": 12,
+    "src/shared/types/capabilities.ts": 1
+  },
+  "shard-09": {
+    "src/admin/cache/cached-read.ts": 7,
+    "src/admin/utils/group-client-addresses.ts": 3,
+    "src/postgres/index.ts": 1,
+    "src/postgres/reads/sections.read.ts": 2,
+    "src/postgres/sql/ping.sql.ts": 1,
+    "src/server/config/validate-pool-options.ts": 15,
+    "src/server/internal-tokens.ts": 1,
+    "src/shared/types/tally.ts": 1,
+    "src/testing/cases/secrets-cases.ts": 15
+  },
+  "shard-10": {
+    "src/admin/internal-tokens.ts": 1,
+    "src/admin/services/finish-slow-operations.ts": 2,
+    "src/postgres/postgres-numbers.ts": 2,
+    "src/postgres/reads/slow-operation-source.read.ts": 1,
+    "src/server/config/resolved-options.ts": 1,
+    "src/server/connection/connection-lifecycle.ts": 22,
+    "src/server/outage/cause-chain.ts": 10,
+    "src/shared/types/adapter-description.ts": 1,
+    "src/testing/cases/capabilities-cases.ts": 6
+  },
+  "shard-11": {
+    "src/admin/config/resolve-admin-options.ts": 1,
+    "src/admin/services/read-cached-live-config.ts": 6,
+    "src/observability/index.ts": 1,
+    "src/postgres/sections/section-types.ts": 1,
+    "src/server/connection/database-event-hook.ts": 13,
+    "src/server/interfaces/database-adapter.interface.ts": 1,
+    "src/server/outage/classify.ts": 18,
+    "src/shared/types/pool-options.ts": 1,
+    "src/testing/cases/admin-support.ts": 4
+  },
+  "shard-12": {
+    "src/admin/bymax-database-admin.module-definition.ts": 1,
+    "src/admin/cache/admin-read-cache.ts": 5,
+    "src/admin/types/admin-params.ts": 1,
+    "src/postgres/read-envelope.ts": 4,
+    "src/postgres/reads/store-size.read.ts": 1,
+    "src/server/connection/boot-verification.ts": 1,
+    "src/server/services/database.service.ts": 21,
+    "src/server/tally/connection-tally.ts": 11,
+    "src/shared/types/admin-read.ts": 1
+  },
+  "shard-13": {
+    "src/admin/bymax-database-admin.module.ts": 1,
+    "src/admin/services/admin-read-runner.ts": 6,
+    "src/admin/services/database-admin.service.ts": 10,
+    "src/admin/types/engine-section-key.ts": 1,
+    "src/postgres/remedy-codes.ts": 1,
+    "src/server/bymax-database.providers.ts": 4,
+    "src/server/connection/connection-registry.ts": 1,
+    "src/server/services/ping-options.ts": 21,
+    "src/shared/types/admin-results.ts": 1
+  },
+  "shard-14": {
+    "src/admin/bymax-database-admin.constants.ts": 2,
+    "src/admin/interfaces/database-admin-options.interface.ts": 1,
+    "src/postgres/postgres-capabilities.ts": 2,
+    "src/postgres/reads/server-version.read.ts": 1,
+    "src/postgres/server-cancel.ts": 9,
+    "src/server/bymax-database.constants.ts": 1,
+    "src/server/tally/closed-set.ts": 5,
+    "src/shared/index.ts": 1,
+    "src/testing/cases/lifecycle-cases.ts": 24
+  },
+  "shard-15": {
+    "src/admin/index.ts": 1,
+    "src/postgres/load-driver.ts": 2,
+    "src/postgres/postgres-ping.ts": 4,
+    "src/postgres/providers.ts": 1,
+    "src/postgres/sql/sessions.sql.ts": 1,
+    "src/server/errors/database-error-codes.ts": 8,
+    "src/shared/constants/outage-reasons.ts": 1,
+    "src/testing/cases/outage-cases.ts": 28
+  },
+  "shard-16": {
+    "src/admin/utils/deadline.ts": 5,
+    "src/admin/utils/mask-client-address.ts": 8,
+    "src/postgres/reads/datasets.read.ts": 1,
+    "src/postgres/sql/slow-operations.sql.ts": 1,
+    "src/server/bymax-database.module.ts": 2,
+    "src/server/outage/outage-interceptor.provider.ts": 3,
+    "src/shared/constants/read-model.ts": 1,
+    "src/testing/cases/pool-cases.ts": 25
+  },
+  "shard-17": {
+    "src/observability/database-health-indicator.ts": 8,
+    "src/postgres/instrumented-pool.ts": 5,
+    "src/postgres/reads/read-outcome.ts": 1,
+    "src/postgres/sql/store-size.sql.ts": 1,
+    "src/shared/constants/tally.ts": 1,
+    "src/testing/cases/read-only-cases.ts": 3,
+    "src/testing/cases/sections-cases.ts": 2,
+    "src/testing/cases/support.ts": 25
+  },
+  "shard-18": {
+    "src/admin/cache/in-flight-reads.ts": 5,
+    "src/admin/config/default-admin-options.ts": 1,
+    "src/admin/utils/sensitive-patterns.ts": 1,
+    "src/postgres/sections/postgres-admin-role.ts": 1,
+    "src/server/index.ts": 1,
+    "src/server/tally/acquisition-listeners.ts": 4,
+    "src/shared/types/names.ts": 1,
+    "src/testing/cases/reads.ts": 13,
+    "src/testing/fake-adapter.ts": 19
+  }
+}

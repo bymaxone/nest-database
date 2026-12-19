@@ -1,0 +1,39 @@
+# The full cold mutation run, weekly and on demand. The logic lives once in `bymaxone/.github`;
+# what stays here is when it runs and how long it may take.
+#
+# `mutation.yml` runs after each push to main, incrementally: it reuses stored verdicts, which for
+# static mutants can be stale. This run is cold on purpose, and it refreshes the baseline that
+# push run restores. It runs on `main` only: the reusable refuses any other ref. The release
+# workflow (`release.yml`) keeps its own mutation matrix, because the reusable's sharded path
+# cannot run on a tag.
+name: Mutation (full)
+
+on:
+  schedule:
+    # Off the working day.
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+# One run at a time for the whole repository, not keyed by the ref: two runs would race over one
+# incremental baseline. A cold run cancelled halfway leaves none, so a second run queues instead.
+concurrency:
+  group: mutation-full
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The reusable reads `gh run list` to decide whether anything can have moved the score.
+  actions: read
+
+jobs:
+  full:
+    uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
+    with:
+      node-version: '26'
+      shards: 18
+      # The ceiling of one shard. Until a cold run on this file split has been measured it is three
+      # times the estimate of the heaviest shard in scripts/mutation-shards.json; the first run on
+      # main replaces it with 1.5 times the slowest measured shard, with the run id written here.
+      timeout-minutes: 150
+      # NestJS 12 is ESM-only, so Jest needs this to load the suite the inventory lists.
+      inventory-node-options: --experimental-vm-modules

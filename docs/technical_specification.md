@@ -5090,7 +5090,7 @@ floor is conservative and can be lowered with proof (§25.3).
 
 ```json
 {
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.30.1",
   "engines": { "node": ">=26.0.0" }
 }
 ```

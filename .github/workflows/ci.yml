@@ -100,6 +100,43 @@ jobs:
       - name: Run the end-to-end suites
         run: pnpm test:e2e
 
+  # The peer floor of `@bymax-one/nest-core`: the README and the specification claim the library is
+  # proved on the floor and on the latest 1.x. Every other job installs the version the lockfile
+  # names (the latest), so this one installs exactly the floor in its place and runs the unit gates
+  # and the end-to-end suites on it. It changes `package.json` and the lockfile in this job's
+  # checkout only, so nothing it does is committed. It stays a job of its own, so the required
+  # `Verify` check keeps its name. Keep the version in step with the peer range in `package.json`.
+  floor:
+    name: nest-core floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install nest-core at its peer floor
+        run: |
+          set -euo pipefail
+          floor=$(node -p "require('./package.json').peerDependencies['@bymax-one/nest-core'].replace(/^\^/, '')")
+          pnpm add --save-dev --save-exact "@bymax-one/nest-core@$floor"
+          installed=$(node -p "require('@bymax-one/nest-core/package.json').version")
+          echo "nest-core installed: $installed (floor $floor)"
+          [ "$installed" = "$floor" ]
+      - name: Run every gate
+        run: pnpm verify
+      - name: Run the end-to-end suites
+        run: pnpm test:e2e
+
   # A pull request and a push scan the commits they add, so they need the history. A manual run scans
   # the checked-out tree.
   secret-scan:
@@ -135,7 +172,7 @@ jobs:
   ci-pass:
     name: CI passed
     if: always()
-    needs: [verify, e2e, secret-scan, security]
+    needs: [verify, e2e, floor, secret-scan, security]
     runs-on: ubuntu-latest
     # The job is one comparison; a short ceiling bounds how long a hung runner can hold a merge.
     timeout-minutes: 5

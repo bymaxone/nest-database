@@ -155,10 +155,10 @@ describe('package.json', () => {
    *
    * The Node.js floor and the package manager are the ones the specification fixes.
    */
-  it('requires Node.js 26 and pins pnpm 12.28.0', () => {
+  it('requires Node.js 26 and pins pnpm 12.30.1', () => {
     // Arrange / Act / Assert
     expect(manifest.engines).toStrictEqual({ node: '>=26.0.0' })
-    expect(manifest.packageManager).toBe('pnpm@12.28.0')
+    expect(manifest.packageManager).toBe('pnpm@12.30.1')
   })
 
   /**
