@@ -12,7 +12,6 @@ import { AssertionError } from 'node:assert'
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import { NO_COMMON_READS } from '../../../test/support/case-helpers'
-import { asDouble } from '../../../test/support/casts'
 import {
   CLIENT_ADDRESS_LIMIT,
   CLIENT_ADDRESS_LIMIT_EXTREMES,
@@ -276,7 +275,7 @@ describe('reads', () => {
           calls[name] = args
           return Promise.resolve(null)
         }
-      const reader = asDouble<IDatabaseAdminReader>({
+      const reader = {
         readStoreSize: spy('readStoreSize'),
         readDatasets: spy('readDatasets'),
         readSessions: spy('readSessions'),
@@ -285,7 +284,7 @@ describe('reads', () => {
         readServerVersion: spy('readServerVersion'),
         readSlowOperations: spy('readSlowOperations'),
         readSection: spy('readSection')
-      })
+      } as unknown as IDatabaseAdminReader
       const context = readContext()
 
       // Act

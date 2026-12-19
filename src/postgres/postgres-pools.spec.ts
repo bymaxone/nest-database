@@ -9,7 +9,6 @@
  * Mocks: the `pg` double stands in for the driver's pool; time is advanced with fake timers.
  */
 import { ClientDouble, poolDoubleClass } from '../../test/doubles/pg.double'
-import { asPoolDouble } from '../../test/support/casts'
 import { stubPoolEnd } from '../../test/support/pg-adapter-helpers'
 import { resolvePostgresOptions } from './postgres-options'
 import { buildPools, closePools, livePoolFigures, noPoolFigures } from './postgres-pools'
@@ -52,8 +51,8 @@ function build(overrides: { max?: number; adminMax?: number } = {}): {
   const pools = buildPools(poolDoubleClass(), resolved, observer)
   return {
     pools,
-    application: asPoolDouble(pools.application),
-    admin: asPoolDouble(pools.admin),
+    application: pools.application as unknown as PoolDouble,
+    admin: pools.admin as unknown as PoolDouble,
     events
   }
 }
@@ -87,7 +86,7 @@ describe('buildPools', () => {
   it.each(['application', 'admin'] as const)('listens for idle errors on the %s pool', (name) => {
     // Scenario: emitting `error` on an EventEmitter with no listener throws; here it is reported.
     const { pools, events } = build()
-    const pool = asPoolDouble(pools[name])
+    const pool = pools[name] as unknown as PoolDouble
     const failure = new Error('idle failure')
 
     expect(pool.listenerCount('error')).toBe(1)

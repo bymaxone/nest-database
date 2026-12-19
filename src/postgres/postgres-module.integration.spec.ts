@@ -16,7 +16,6 @@ import { Test } from '@nestjs/testing'
 import { BymaxDatabaseModule, DatabaseService } from '@bymax-one/nest-database'
 
 import { PoolDouble } from '../../test/doubles/pg.double'
-import { asPool } from '../../test/support/casts'
 import { createMockPgModule, mockPgState, resetMockPg } from '../../test/support/pg-adapter-helpers'
 import { postgresAdapter } from './postgres-adapter'
 import { InjectPostgresPool, providePostgresPool } from './providers'
@@ -71,7 +70,7 @@ describe('postgresAdapter inside BymaxDatabaseModule', () => {
     expect(application?.board.statements).toStrictEqual([{ text: PING, values: undefined }])
     expect(application?.board.releases).toStrictEqual([{ isDestroyed: false }])
     expect(admin?.connectCalls).toBe(0)
-    expect(moduleRef.get(OrdersRepository).pool).toBe(asPool(application))
+    expect(moduleRef.get(OrdersRepository).pool).toBe(application as unknown as Pool)
     await moduleRef.close()
   })
 
@@ -169,7 +168,7 @@ describe('postgresAdapter inside BymaxDatabaseModule', () => {
     expect(pools).toHaveLength(4)
     const order = endSpy.mock.contexts.map((pool) => pools.findIndex((built) => built === pool))
     expect(order).toStrictEqual([2, 3, 0, 1])
-    expect(moduleRef.get(OrdersRepository).pool).toBe(asPool(pools[0]))
-    expect(moduleRef.get(ReportsRepository).pool).toBe(asPool(pools[2]))
+    expect(moduleRef.get(OrdersRepository).pool).toBe(pools[0] as unknown as Pool)
+    expect(moduleRef.get(ReportsRepository).pool).toBe(pools[2] as unknown as Pool)
   })
 })

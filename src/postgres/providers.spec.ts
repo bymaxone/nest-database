@@ -21,16 +21,15 @@ import {
 } from '@bymax-one/nest-database'
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
-import { asPool } from '../../test/support/casts'
 import { getPostgresPoolToken, InjectPostgresPool, providePostgresPool } from './providers'
 
 import type { Pool } from 'pg'
 
 /** The pool object the fake adapter hands out for the default connection. */
-const DEFAULT_POOL = asPool({ kind: 'default pool' })
+const DEFAULT_POOL = { kind: 'default pool' } as unknown as Pool
 
 /** The pool object of the connection named `replica`. */
-const REPLICA_POOL = asPool({ kind: 'replica pool' })
+const REPLICA_POOL = { kind: 'replica pool' } as unknown as Pool
 
 /** A consumer of the default pool. */
 @Injectable()

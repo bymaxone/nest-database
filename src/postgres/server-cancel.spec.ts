@@ -7,9 +7,10 @@
  * driver connection is left alone; and nothing it opened outlives {@link CANCEL_SETTLE_MS}.
  * Mocks: a fake connection class stands in for the driver's; time is Jest's fake clock.
  */
-import { asPoolClient } from '../../test/support/casts'
 import { createCancelFixture } from '../../test/support/fake-cancel-connection'
 import { CANCEL_SETTLE_MS, cancelOnServer } from './server-cancel'
+
+import type { PoolClient } from 'pg'
 
 describe('cancelOnServer', () => {
   beforeEach(() => {
@@ -246,13 +247,13 @@ describe('cancelOnServer', () => {
   it('tolerates a connection whose class lacks the driver methods', () => {
     // Scenario: a connection class with no `connect` or `cancel`; the calls are skipped.
     const Bare = Object
-    const client = asPoolClient({
+    const client = {
       connection: new Bare(),
       processID: 1,
       secretKey: 2,
       host: 'h',
       port: 3
-    })
+    } as unknown as PoolClient
 
     expect(() => {
       cancelOnServer(client)
@@ -272,13 +273,13 @@ describe('cancelOnServer', () => {
     for (const name of Object.keys(present)) {
       Reflect.set(Partial.prototype, name, (): void => undefined)
     }
-    const client = asPoolClient({
+    const client = {
       connection: new Partial(),
       processID: 1,
       secretKey: 2,
       host: 'h',
       port: 3
-    })
+    } as unknown as PoolClient
 
     const outcome = cancelOnServer(client)
 

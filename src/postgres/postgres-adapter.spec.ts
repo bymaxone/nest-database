@@ -17,7 +17,6 @@ import {
 } from '@bymax-one/nest-database'
 
 import { PoolDouble } from '../../test/doubles/pg.double'
-import { asPool } from '../../test/support/casts'
 import {
   createMockPgModule,
   createObserverSpy,
@@ -98,6 +97,7 @@ describe('postgresAdapter', () => {
     it('names the engine and the contract version', () => {
       // Scenario: the registry checks both before it opens the adapter.
       const adapter = postgresAdapter(BASIC)
+
       expect(adapter.engine).toBe('postgres')
       expect(adapter.contractVersion).toBe(DATABASE_ADAPTER_CONTRACT_VERSION)
     })
@@ -472,8 +472,8 @@ describe('postgresAdapter', () => {
       const second = adapter.handle()
 
       expect(first).toBe(second)
-      expect(first).toBe(asPool(application))
-      expect(first).not.toBe(asPool(admin))
+      expect(first).toBe(application as unknown as Pool)
+      expect(first).not.toBe(admin as unknown as Pool)
     })
 
     /** The handle is the instrumented pool: an acquisition through it is observed. */

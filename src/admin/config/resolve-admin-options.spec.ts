@@ -9,7 +9,6 @@
  */
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
-import { asDouble } from '../../../test/support/casts'
 import { BUILT_IN_SENSITIVE_PATTERNS } from '../bymax-database-admin.constants'
 import { resolveAdminOptions } from './resolve-admin-options'
 
@@ -115,7 +114,7 @@ describe('resolveAdminOptions', () => {
   it('freezes the options and the pattern list', () => {
     // Arrange
     const resolved = resolveAdminOptions({ additionalSensitivePatterns: ['ssn'] })
-    const mutable = asDouble<{ maxLimit: number; sensitivePatterns: string[] }>(resolved)
+    const mutable = resolved as unknown as { maxLimit: number; sensitivePatterns: string[] }
 
     // Act / Assert
     expect(Object.isFrozen(resolved)).toBe(true)

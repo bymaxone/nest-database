@@ -11,7 +11,6 @@
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
 import { PoolDouble } from '../../test/doubles/pg.double'
-import { asClientDouble, asPool } from '../../test/support/casts'
 import { createCancelFixture } from '../../test/support/fake-cancel-connection'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope, sqlStateOf } from './read-envelope'
 import { CANCEL_SETTLE_MS } from './server-cancel'
@@ -48,7 +47,7 @@ interface Harness {
  */
 function harness(): Harness {
   const double = new PoolDouble()
-  return { double, pool: asPool(double) }
+  return { double, pool: double as unknown as Pool }
 }
 
 /**
@@ -134,6 +133,7 @@ describe('runInReadEnvelope', () => {
       // Scenario: BEGIN, the limits as text (the smaller of the time and 1000 for the lock), the
       // read, COMMIT; the connection goes back to the pool undestroyed.
       const { double, pool } = harness()
+
       const value = await runInReadEnvelope(pool, contextOf(timeoutMs), probe('rows'))
 
       expect(value).toBe('rows')
@@ -808,7 +808,7 @@ describe('runInReadEnvelope', () => {
 
       const outcome = await settle(
         runInReadEnvelope(pool, contextOf(), (client) => {
-          asClientDouble(client).emit('error', dropped)
+          ;(client as unknown as ClientDouble).emit('error', dropped)
           return Promise.reject(dropped)
         })
       )
@@ -827,7 +827,7 @@ describe('runInReadEnvelope', () => {
       let checkedOut: ClientDouble | undefined
       const outcome = await settle(
         runInReadEnvelope(pool, contextOf(), (client) => {
-          checkedOut = asClientDouble(client)
+          checkedOut = client as unknown as ClientDouble
           expect(checkedOut.listenerCount('error')).toBe(1)
           return read(client)
         })
@@ -844,7 +844,7 @@ describe('runInReadEnvelope', () => {
       const pending = Promise.withResolvers<null>()
       const result = settle(
         runInReadEnvelope(pool, contextOf(), (client) => {
-          checkedOut = asClientDouble(client)
+          checkedOut = client as unknown as ClientDouble
           return pending.promise
         })
       )

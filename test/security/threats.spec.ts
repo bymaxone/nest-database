@@ -25,7 +25,6 @@ import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 import { checkStatement } from '../../scripts/check-admin-readonly.mjs'
 import { ENVELOPE_DEADLINE_GRACE_MS, runInReadEnvelope } from '../../src/postgres/read-envelope'
 import { PoolDouble } from '../doubles/pg.double'
-import { asPool } from '../support/casts'
 import { createMockPgModule } from '../support/pg-adapter-helpers'
 import { scriptSuccess } from './pg-script'
 import { RAW_STATEMENTS, SENDABLE_STATEMENTS } from './sql-constants'
@@ -39,6 +38,7 @@ import {
 
 import type { PostgresThreatApp } from './threat-harness'
 import type { DatasetListParams } from '@bymax-one/nest-database/admin'
+import type { Pool } from 'pg'
 
 jest.mock('pg', () => createMockPgModule())
 
@@ -229,7 +229,7 @@ describe('T6 A slow statistics read holds a connection or loads the server', () 
     const pending = Promise.withResolvers<null>()
     const timeoutMs = 30_000
     const outcome = runInReadEnvelope(
-      asPool(double),
+      double as unknown as Pool,
       { timeoutMs, signal: new AbortController().signal },
       () => pending.promise
     ).then(

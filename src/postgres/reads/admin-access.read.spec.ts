@@ -10,7 +10,6 @@
  */
 import { DATABASE_ERROR_CODES } from '@bymax-one/nest-database'
 
-import { asPoolClient } from '../../../test/support/casts'
 import {
   inEnvelope,
   inFailedEnvelope,
@@ -37,6 +36,7 @@ import {
 import type { PoolDouble, StatementOutcome } from '../../../test/doubles/pg.double'
 import type { PostgresAdminRole } from '../sections/postgres-admin-role'
 import type { DatabaseException } from '@bymax-one/nest-database'
+import type { PoolClient } from 'pg'
 
 /** The scan limit plus one, which statements B, C and D bind. */
 const BOUND = [10001]
@@ -226,7 +226,7 @@ describe('queryAdminRole', () => {
     const { double } = readHarness()
     script(double)
 
-    await queryAdminRole(asPoolClient(double.createClient()))
+    await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(sentStatements(double)).toEqual([
       [ADMIN_ACCESS_ROLE, undefined],
@@ -273,7 +273,7 @@ describe('queryAdminRole', () => {
       }
     })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role).toEqual({
       isSuperuser: true,
@@ -300,7 +300,7 @@ describe('queryAdminRole', () => {
       role: { rows: [{ rolsuper: true, rolcreaterole: true, rolcreatedb: true }] }
     })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role).toMatchObject({
       isSuperuser: null,
@@ -314,7 +314,7 @@ describe('queryAdminRole', () => {
     const { double } = readHarness()
     script(double, { role: { rows: [] } })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role).toEqual({
       isSuperuser: null,
@@ -343,7 +343,7 @@ describe('queryAdminRole', () => {
       }
     })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role.canWriteAllData).toBeNull()
     expect(role.canWriteServerFiles).toBeNull()
@@ -370,7 +370,7 @@ describe('queryAdminRole', () => {
       }
     })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role).toMatchObject({
       isSuperuser: null,
@@ -460,7 +460,7 @@ describe('queryAdminRole', () => {
       const { double } = readHarness()
       script(double, answers)
 
-      const role = await queryAdminRole(asPoolClient(double.createClient()))
+      const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
       expect(role[member]).toBeNull()
     }
@@ -498,7 +498,7 @@ describe('queryAdminRole', () => {
       const { double } = readHarness()
       script(double, answers)
 
-      const role = await queryAdminRole(asPoolClient(double.createClient()))
+      const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
       expect(role[member]).toBe(true)
     }
@@ -514,7 +514,9 @@ describe('queryAdminRole', () => {
     const { double } = readHarness()
     script(double, answers)
 
-    const failure = await rejectionOf(queryAdminRole(asPoolClient(double.createClient())))
+    const failure = await rejectionOf(
+      queryAdminRole(double.createClient() as unknown as PoolClient)
+    )
 
     expect((failure as Error).message).toMatch(/failed$/)
   })
@@ -537,7 +539,9 @@ describe('queryAdminRole', () => {
     const { double } = readHarness()
     script(double, answers)
 
-    const failure = await rejectionOf(queryAdminRole(asPoolClient(double.createClient())))
+    const failure = await rejectionOf(
+      queryAdminRole(double.createClient() as unknown as PoolClient)
+    )
 
     expect((failure as DatabaseException).code).toBe(DATABASE_ERROR_CODES.ADMIN_READ_FAILED)
   })
@@ -581,7 +585,7 @@ describe('the admin-role output carries no secret', () => {
       }
     })
 
-    const role = await queryAdminRole(asPoolClient(double.createClient()))
+    const role = await queryAdminRole(double.createClient() as unknown as PoolClient)
 
     expect(role).toEqual(roleOf(null))
     expectNoSentinel(role)

@@ -18,8 +18,6 @@
  */
 import { EventEmitter } from 'node:events'
 
-import { asClientDouble, asDouble, asPoolClient } from '../support/casts'
-
 import type { Pool, PoolClient, PoolConfig, QueryResult } from 'pg'
 
 /** A statement as a client received it. */
@@ -373,7 +371,7 @@ export class PoolDouble
    * @param error - The error the event carries.
    */
   failIdleClient(client: PoolClient, error: Error): void {
-    const failed = asClientDouble(client)
+    const failed = client as unknown as ClientDouble
     this.#forget(failed)
     Object.assign(error, { client: failed })
     this.emit('error', error, failed)
@@ -571,7 +569,7 @@ export class PoolDouble
       }
       this.#pulse()
     })
-    return asPoolClient(client)
+    return client as unknown as PoolClient
   }
 
   /**
@@ -637,5 +635,5 @@ export class PoolDouble
  * @returns The double's class, typed as `typeof Pool`.
  */
 export function poolDoubleClass(): typeof Pool {
-  return asDouble<typeof Pool>(PoolDouble)
+  return PoolDouble as unknown as typeof Pool
 }

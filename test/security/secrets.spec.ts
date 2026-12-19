@@ -34,7 +34,6 @@ import {
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
 import { AdminReadCache } from '../../src/admin/cache/admin-read-cache'
-import { asDouble } from '../support/casts'
 import { createMockPgModule, mockPgState, resetMockPg } from '../support/pg-adapter-helpers'
 import {
   OutputLog,
@@ -415,7 +414,7 @@ describe('the secrets test: what the admin cache holds', () => {
 
     await app.rig.admin.getSessionsByState({ connection: 'default' })
     await app.rig.admin.listSlowOperations({ connection: 'default', limit: 10 })
-    const stored = asDouble<[string, { value: unknown }][]>(app.stored.mock.calls)
+    const stored = app.stored.mock.calls as unknown as [string, { value: unknown }][]
     const serialised = JSON.stringify(stored)
     const sessions = (
       stored.find(([key]) => key.includes('sessions'))?.[1].value as {
