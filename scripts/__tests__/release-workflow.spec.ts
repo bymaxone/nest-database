@@ -9,7 +9,16 @@
  * Mocks: none; the files are read from the repository.
  */
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -293,5 +302,112 @@ describe('the forward-only step', () => {
   ])('accepts %s', (_label, version, onNpm, tags) => {
     // Scenario: a version above npm's and no tag above it passes, the compare is numeric.
     expect(run(version, onNpm, tags).status).toBe(0)
+  })
+})
+
+describe('the release note step', () => {
+  const script = runScript(stepText(jobText('publish'), 'release-note'))
+  const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+  let work = ''
+
+  /** The lines of one version's entry in the changelog, without its heading. */
+  function entryOf(version: string): string {
+    const lines = changelog.split('\n')
+    const start = lines.findIndex((line) => line.startsWith(`## [${version}] `))
+    const end = lines.findIndex((line, index) => index > start && line.startsWith('## ['))
+    return `${lines.slice(start + 1, end).join('\n')}\n`
+  }
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), 'release-note-'))
+    mkdirSync(join(work, 'bin'))
+    mkdirSync(join(work, 'out'))
+    mkdirSync(join(work, 'tmp', 'package'), { recursive: true })
+    writeFileSync(join(work, 'release-note.sh'), script)
+    // `gh` records its arguments and the note it was given.
+    writeFileSync(
+      join(work, 'bin', 'gh'),
+      [
+        '#!/bin/sh',
+        'printf "%s\\n" "$@" > "$STUB_OUT/args"',
+        'while [ $# -gt 0 ]; do',
+        '  if [ "$1" = --notes-file ]; then cat "$2" > "$STUB_OUT/notes"; fi',
+        '  shift',
+        'done',
+        ''
+      ].join('\n')
+    )
+    chmodSync(join(work, 'bin', 'gh'), 0o755)
+    // The package carries the repository's own changelog, so its older entries sit below the one
+    // read. Those older entries are repeated past the capacity of a pipe, so that whichever `tar`
+    // runs is still writing when a reader that stops at the next heading has gone.
+    const older = changelog.slice(changelog.indexOf('\n## [', changelog.indexOf('## [') + 1))
+    const pkg = join(work, 'pkg', 'package')
+    mkdirSync(pkg, { recursive: true })
+    writeFileSync(join(pkg, 'CHANGELOG.md'), `${changelog}${older.repeat(200)}`)
+    spawnSync('tar', [
+      '-czf',
+      join(work, 'tmp', 'package', 'a.tgz'),
+      '-C',
+      join(work, 'pkg'),
+      'package'
+    ])
+  })
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true })
+  })
+
+  /** Runs the step the way the runner does, for the tag `tag`. */
+  function run(tag: string): { status: number; output: string } {
+    const result = spawnSync('bash', ['-euo', 'pipefail', join(work, 'release-note.sh')], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${join(work, 'bin')}:${process.env.PATH ?? ''}`,
+        RUNNER_TEMP: join(work, 'tmp'),
+        TARBALL: 'a.tgz',
+        TAG: tag,
+        STUB_OUT: join(work, 'out')
+      }
+    })
+    return { status: result.status ?? -1, output: `${result.stdout}${result.stderr}` }
+  }
+
+  it('creates the release from the version entry of a changelog that has older entries below it', () => {
+    // Scenario: a reader that stops at the next heading breaks the pipe of the `tar` that feeds it,
+    // and `pipefail` fails the step before `gh release create` runs.
+    const result = run('v1.2.0')
+    expect(result.output).toBe('')
+    expect(result.status).toBe(0)
+    expect(readFileSync(join(work, 'out', 'notes'), 'utf8')).toBe(entryOf('1.2.0'))
+    expect(readFileSync(join(work, 'out', 'args'), 'utf8').split('\n')).toEqual(
+      expect.arrayContaining(['release', 'create', 'v1.2.0', '--verify-tag'])
+    )
+  })
+
+  it('creates no release for a version the changelog has no entry for', () => {
+    // Scenario: a tag whose entry is missing must not publish an empty note.
+    expect(run('v9.9.9').status).not.toBe(0)
+    expect(existsSync(join(work, 'out', 'args'))).toBe(false)
+  })
+})
+
+describe('the workflows', () => {
+  /** A pipe into a reader that can stop before its writer has finished. */
+  const EARLY_READER =
+    /\|\s*(head\b|grep\b[^|]*\s(-\w*m|--max-count)|awk\b[^|]*\bexit\b|sed\b[^|]*\bq\b)/
+
+  it('never pipes into a reader that stops early, where `pipefail` turns the broken pipe into a failure', () => {
+    // Scenario: `| head -n 1`, `| grep -m 1` or an `awk` that calls `exit` ends before a writer that
+    // has more to say, the writer gets SIGPIPE and `set -o pipefail` reports it as the pipeline's status.
+    const dir = join(ROOT, '.github', 'workflows')
+    const files = readdirSync(dir).filter((name) => name.endsWith('.yml'))
+    expect(files.length).toBeGreaterThan(0)
+    for (const name of files) {
+      const hits = readFileSync(join(dir, name), 'utf8')
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('#') && EARLY_READER.test(line))
+      expect({ name, hits }).toEqual({ name, hits: [] })
+    }
   })
 })
