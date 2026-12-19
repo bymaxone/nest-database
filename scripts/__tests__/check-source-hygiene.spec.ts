@@ -106,18 +106,25 @@ describe('check-source-hygiene', () => {
   })
 
   /**
-   * A spec under `src/` may read the environment, to hand a child process its own, and may not
-   * declare a request-scoped provider.
+   * Only the template-owned copies may read the environment.
+   *
+   * A spec copied from a shared template (listed in `template-copies.json`) hands a child process
+   * its own environment and passes; a spec the repository owns that reads it still fails, and a
+   * request-scoped provider fails in the copy too.
    */
-  it('allows an environment read in a spec under src, and refuses a request scope there', () => {
+  it('lets a template copy read the environment and keeps the rule for repository specs', () => {
     // Arrange
-    plant('src/server/x.spec.ts', `${ENVIRONMENT_READ}\n${REQUEST_SCOPE}\n`)
+    plant('src/check-file-length.spec.ts', `${ENVIRONMENT_READ}\n${REQUEST_SCOPE}\n`)
+    plant('src/server/x.spec.ts', `${ENVIRONMENT_READ}\n`)
 
     // Act
     const violations = scanHygiene(root)
 
     // Assert
-    expect(violations).toEqual([{ file: 'src/server/x.spec.ts', line: 2, rule: 'request-scope' }])
+    expect(violations).toEqual([
+      { file: 'src/check-file-length.spec.ts', line: 2, rule: 'request-scope' },
+      { file: 'src/server/x.spec.ts', line: 1, rule: 'environment-read' }
+    ])
   })
 
   /**

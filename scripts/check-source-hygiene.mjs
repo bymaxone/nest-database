@@ -12,10 +12,24 @@
  * Usage: `node scripts/check-source-hygiene.mjs [rootDir]`. Exits non-zero on a violation.
  */
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { dirname, join, relative, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import ts from 'typescript'
+
+/**
+ * The files copied byte-identical from the shared script templates, from `template-copies.json`
+ * beside this script. Their code is governed by the templates' own gates and the drift check, so
+ * the repository rules about the process environment do not apply to the specs among them; every
+ * other file under `src/` keeps the whole rule.
+ */
+const TEMPLATE_COPIES = new Set(
+  Object.values(
+    JSON.parse(
+      readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'template-copies.json'), 'utf8')
+    ).templates
+  ).flat()
+)
 
 /** Directories that never hold repository source: tools, build output and local agent state. */
 const SKIPPED_DIRECTORIES = new Set([
@@ -122,9 +136,10 @@ function planningReferenceLines(text) {
  */
 function checkFile(path, text) {
   const isSource = path.startsWith('src/')
-  const isSpec = path.endsWith('.spec.ts')
-  // A spec may read the environment to hand a child process its own; only shipped code may not.
-  const sourceRules = SOURCE_ONLY.filter(({ rule }) => !(isSpec && rule === 'environment-read'))
+  const isTemplateCopy = TEMPLATE_COPIES.has(path)
+  const sourceRules = SOURCE_ONLY.filter(
+    ({ rule }) => !(isTemplateCopy && rule === 'environment-read')
+  )
   const rules = isSource ? [...SUPPRESSIONS, ...sourceRules] : SUPPRESSIONS
   const lines = text.split('\n')
   const matches = rules.flatMap(({ rule, pattern }) =>
