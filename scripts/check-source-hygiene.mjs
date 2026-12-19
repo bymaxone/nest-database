@@ -153,11 +153,11 @@ function disabledTestLines(text) {
   const found = []
   const lineOf = (node) => sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
   const visit = (node) => {
-    if (
+    const isReceiverOrCallee =
       ts.isIdentifier(node) &&
-      ts.isCallExpression(node.parent) &&
+      (ts.isCallExpression(node.parent) || ts.isPropertyAccessExpression(node.parent)) &&
       node.parent.expression === node
-    ) {
+    if (isReceiverOrCallee) {
       if (FOCUSED_FUNCTIONS.has(node.text)) found.push({ line: lineOf(node), rule: 'focused-test' })
       if (DISABLED_FUNCTIONS.has(node.text))
         found.push({ line: lineOf(node), rule: 'disabled-test' })
