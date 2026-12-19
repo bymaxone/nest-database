@@ -29,7 +29,7 @@ describe('tally closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_ACQUIRE_OUTCOMES)).toBe(true)
     expect(() => {
-      ;(DATABASE_ACQUIRE_OUTCOMES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_ACQUIRE_OUTCOMES, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -47,7 +47,7 @@ describe('tally closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_POOL_EVENT_NAMES)).toBe(true)
     expect(() => {
-      ;(DATABASE_POOL_EVENT_NAMES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_POOL_EVENT_NAMES, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -65,7 +65,7 @@ describe('tally closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_CANCEL_NOT_SENT_REASONS)).toBe(true)
     expect(() => {
-      ;(DATABASE_CANCEL_NOT_SENT_REASONS as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_CANCEL_NOT_SENT_REASONS, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -92,7 +92,7 @@ describe('tally closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_ADMIN_READ_NAMES)).toBe(true)
     expect(() => {
-      ;(DATABASE_ADMIN_READ_NAMES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_ADMIN_READ_NAMES, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -118,7 +118,7 @@ describe('tally closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_ADMIN_READ_OUTCOMES)).toBe(true)
     expect(() => {
-      ;(DATABASE_ADMIN_READ_OUTCOMES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_ADMIN_READ_OUTCOMES, 'extra')
     }).toThrow(TypeError)
   })
 })

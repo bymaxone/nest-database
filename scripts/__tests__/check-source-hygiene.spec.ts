@@ -63,6 +63,72 @@ describe('check-source-hygiene', () => {
   })
 
   /**
+   * Planted violations: a focused or a disabled test.
+   *
+   * A focused test makes the runner skip every other test of the run without a failure, so a
+   * suite goes green on a fraction of itself; an unconditionally disabled test is a check that
+   * no longer runs. Both are refused in a spec, in whichever spelling.
+   */
+  it.each([
+    ['it.only', "it.only('a', () => undefined)", 'focused-test'],
+    ['describe.only', "describe.only('a', () => undefined)", 'focused-test'],
+    ['test.only.each', "test.only.each([1])('a', () => undefined)", 'focused-test'],
+    ['fit', "fit('a', () => undefined)", 'focused-test'],
+    ['fdescribe', "fdescribe('a', () => undefined)", 'focused-test'],
+    ['it.skip', "it.skip('a', () => undefined)", 'disabled-test'],
+    ['describe.skip.each', "describe.skip.each([1])('a', () => undefined)", 'disabled-test'],
+    ['xit', "xit('a', () => undefined)", 'disabled-test'],
+    ['xdescribe', "xdescribe('a', () => undefined)", 'disabled-test'],
+    ['xtest', "xtest('a', () => undefined)", 'disabled-test'],
+    ['fit.each', "fit.each([1])('a', () => undefined)", 'focused-test'],
+    ['fdescribe.each', "fdescribe.each([1])('a', () => undefined)", 'focused-test'],
+    ['xit.each', "xit.each([1])('a', () => undefined)", 'disabled-test'],
+    ['xdescribe.each', "xdescribe.each([1])('a', () => undefined)", 'disabled-test'],
+    ['xtest.each', "xtest.each([1])('a', () => undefined)", 'disabled-test'],
+    ['it.each tag after only', "it.only.each`a`('a', () => undefined)", 'focused-test'],
+    ['fit.each tag', "fit.each`a`('a', () => undefined)", 'focused-test'],
+    ['it.skip.each tag', "it.skip.each`a`('a', () => undefined)", 'disabled-test'],
+    ['xdescribe.each tag', "xdescribe.each`a`('a', () => undefined)", 'disabled-test'],
+    ['it.skip.each call', "it.skip.each([1])('a', () => undefined)", 'disabled-test']
+  ])('fails on %s in a spec', (_name, statement, rule) => {
+    // Arrange
+    plant('src/a.spec.ts', `describe('x', () => {\n  ${statement}\n})\n`)
+    plant('test/e2e/b.e2e-spec.ts', `${statement}\n`)
+
+    // Act
+    const violations = scanHygiene(root)
+
+    // Assert
+    expect(violations).toContainEqual({ file: 'src/a.spec.ts', line: 2, rule })
+    expect(violations).toContainEqual({ file: 'test/e2e/b.e2e-spec.ts', line: 1, rule })
+  })
+
+  /**
+   * Controls: what is not a focused or a disabled test.
+   *
+   * A conditional skip is a value, a string or a comment may spell the call, and a file that is
+   * not a spec is not read for it.
+   */
+  it('allows a conditional skip, a mention in a string or a comment, and a file that is no spec', () => {
+    // Arrange
+    plant(
+      'src/a.spec.ts',
+      "const run = major === 15 ? it : it.skip\n// it.only is refused\nconst text = 'xit(a)'\nrun('a', () => undefined)\n"
+    )
+    plant(
+      'src/b.spec.ts',
+      "const fit = { label: 'a' }\nconst xit = fit.label\nexport const text = `${xit}${fit.label.length}`\n"
+    )
+    plant('src/helper.ts', 'export const only = (it as { only: unknown }).only\n')
+
+    // Act
+    const violations = scanHygiene(root)
+
+    // Assert
+    expect(violations).toEqual([])
+  })
+
+  /**
    * Planted violations: suppression directives.
    *
    * Every compiler, linter and coverage directive is refused, with the file, the line and the

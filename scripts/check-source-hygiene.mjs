@@ -3,7 +3,9 @@
  *
  * Under `src/`, `scripts/` and `test/`: no suppression directive of the compiler, the linter or
  * the coverage tool. Under `src/`: no read of the process environment, no request-scoped provider,
- * and no comment that names a phase or a task. Anywhere in the repository: no `.gitkeep`.
+ * and no comment that names a phase or a task. In a spec: no focused test (`it.only`, `fit`, ...),
+ * which silently skips the rest of the suite, and no test disabled outright (`it.skip(...)`,
+ * `xit`, ...). Anywhere in the repository: no `.gitkeep`.
  *
  * The patterns are written with a bracketed character so this file does not match its own rules.
  * The only skipped tree is `scripts/__fixtures__`, where the gate scripts keep the violations they
@@ -128,6 +130,77 @@ function planningReferenceLines(text) {
   })
 }
 
+const TEST_FUNCTIONS = new Set(['it', 'test', 'describe'])
+const FOCUSED_ALIASES = new Set(['fit', 'fdescribe'])
+const DISABLED_ALIASES = new Set(['xit', 'xdescribe', 'xtest'])
+
+/**
+ * Reads a property chain such as `it.skip.each`: its identifiers from the root, and whether the
+ * chain is invoked, as a callee or as the tag of a template (`it.each\`table\``).
+ *
+ * @param {import('typescript').Node} top - The outermost node of the chain.
+ * @returns {{ names: string[], isInvoked: boolean } | undefined} Undefined when the chain does not
+ *   start at an identifier, as in `(await x).only`.
+ */
+function readChain(top) {
+  const names = []
+  let current = top
+  while (ts.isPropertyAccessExpression(current)) {
+    names.unshift(current.name.text)
+    current = current.expression
+  }
+  if (!ts.isIdentifier(current)) return undefined
+  names.unshift(current.text)
+  const { parent } = top
+  const isInvoked =
+    (ts.isCallExpression(parent) && parent.expression === top) ||
+    (ts.isTaggedTemplateExpression(parent) && parent.tag === top)
+  return { names, isInvoked }
+}
+
+/**
+ * Finds the focused and the disabled tests of a spec with the parser, so a string that spells
+ * `it.only` is not one. Each property chain is judged once, from its outermost node:
+ * - `it.only`, `test.only.each`, `describe.only` focus, invoked or not;
+ * - `fit` and `fdescribe`, with or without `.each`, focus when invoked;
+ * - `it.skip`, `describe.skip.each`, `xit`, `xdescribe`, `xtest`, with or without `.each`, disable
+ *   when invoked, so `condition ? it : it.skip`, which only names the function, is allowed;
+ * - a local value that merely carries one of these names, `const fit = {}; fit.label`, is not
+ *   invoked and is allowed.
+ *
+ * @param {string} text - The source text of a spec.
+ * @returns {{ line: number, rule: string }[]} One entry per focused or disabled test.
+ */
+function disabledTestLines(text) {
+  const sourceFile = ts.createSourceFile('spec.ts', text, ts.ScriptTarget.Latest, true)
+  const found = []
+  const visit = (node) => {
+    const isChainStart =
+      (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
+    const chain = isChainStart ? readChain(node) : undefined
+    if (chain !== undefined) {
+      const [root = '', ...members] = chain.names
+      const isTestRoot = TEST_FUNCTIONS.has(root)
+      const rule =
+        (isTestRoot && members.includes('only')) || (chain.isInvoked && FOCUSED_ALIASES.has(root))
+          ? 'focused-test'
+          : (chain.isInvoked && isTestRoot && members.includes('skip')) ||
+              (chain.isInvoked && DISABLED_ALIASES.has(root))
+            ? 'disabled-test'
+            : undefined
+      if (rule !== undefined) {
+        const line = sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
+        found.push({ line, rule })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return found
+}
+
 /**
  * Checks one source file against the rules that apply to its location.
  *
@@ -156,7 +229,11 @@ function checkFile(path, text) {
           rule: 'planning-reference'
         }))
       : []
-  return [...matches, ...narration]
+  const isSpec = /\.(?:spec|e2e-spec)\.[cm]?ts$/.test(path)
+  const tests = isSpec
+    ? disabledTestLines(text).map(({ line, rule }) => ({ file: path, line, rule }))
+    : []
+  return [...matches, ...narration, ...tests]
 }
 
 /**

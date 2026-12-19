@@ -39,8 +39,11 @@ import ts from 'typescript'
  */
 const CHILD_LIMITS = { timeout: 30_000, killSignal: 'SIGKILL' }
 
-/** Directories whose TypeScript is checked: the library and its tests. */
-const SCOPE = /^(?:src|test)\//
+/**
+ * Directories whose TypeScript is checked: the library, its tests and the gate scripts. The
+ * fixtures of the gate scripts keep the violations those gates are tested against, so they are not.
+ */
+const SCOPE = /^(?:(?:src|test)\/|scripts\/(?!__fixtures__\/))/
 
 /** Tracked files with these extensions are parsed. */
 const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts)$/

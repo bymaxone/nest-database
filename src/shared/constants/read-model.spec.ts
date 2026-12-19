@@ -23,7 +23,7 @@ describe('common read model closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATASET_KINDS)).toBe(true)
     expect(() => {
-      ;(DATASET_KINDS as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATASET_KINDS, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -41,7 +41,7 @@ describe('common read model closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(SESSION_STATES)).toBe(true)
     expect(() => {
-      ;(SESSION_STATES as unknown as string[]).push('extra')
+      Array.prototype.push.call(SESSION_STATES, 'extra')
     }).toThrow(TypeError)
   })
 
@@ -59,7 +59,7 @@ describe('common read model closed sets', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(OPERATION_TEXT_WITHHELD_REASONS)).toBe(true)
     expect(() => {
-      ;(OPERATION_TEXT_WITHHELD_REASONS as unknown as string[]).push('extra')
+      Array.prototype.push.call(OPERATION_TEXT_WITHHELD_REASONS, 'extra')
     }).toThrow(TypeError)
   })
 })

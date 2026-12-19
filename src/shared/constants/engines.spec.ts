@@ -23,7 +23,7 @@ describe('engine set', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_ENGINES)).toBe(true)
     expect(() => {
-      ;(DATABASE_ENGINES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_ENGINES, 'extra')
     }).toThrow(TypeError)
   })
 })
