@@ -7,7 +7,7 @@ Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while
 
 ## [1.1.0] - 2026-12-19
 
-The `@bymax-one/nest-core` peer range starts at 1.8.3. The library's own code and its API are unchanged: **Apply to a consumer** below.
+The `@bymax-one/nest-core` peer range starts at 1.8.3, a **breaking change** for an application that has 1.8.0, 1.8.1 or 1.8.2 installed; it ships in a minor release by the policy above. The library's own code and its API are unchanged: **Apply to a consumer** below.
 
 ### Security
 
