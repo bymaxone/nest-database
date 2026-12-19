@@ -20,7 +20,8 @@ import ts from 'typescript'
 /**
  * The files copied byte-identical from the shared script templates, from `template-copies.json`
  * beside this script. Their code is governed by the templates' own gates and the drift check, so
- * the repository rules about the process environment do not apply to the specs among them; every
+ * the repository rules about the process environment do not apply to the specs among them (only
+ * those; a copied source file keeps the rule); every
  * other file under `src/` keeps the whole rule.
  */
 const TEMPLATE_COPIES = new Set(
@@ -136,7 +137,7 @@ function planningReferenceLines(text) {
  */
 function checkFile(path, text) {
   const isSource = path.startsWith('src/')
-  const isTemplateCopy = TEMPLATE_COPIES.has(path)
+  const isTemplateCopy = TEMPLATE_COPIES.has(path) && path.endsWith('.spec.ts')
   const sourceRules = SOURCE_ONLY.filter(
     ({ rule }) => !(isTemplateCopy && rule === 'environment-read')
   )

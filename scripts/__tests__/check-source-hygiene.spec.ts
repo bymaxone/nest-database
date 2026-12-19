@@ -116,6 +116,7 @@ describe('check-source-hygiene', () => {
     // Arrange
     plant('src/check-file-length.spec.ts', `${ENVIRONMENT_READ}\n${REQUEST_SCOPE}\n`)
     plant('src/server/x.spec.ts', `${ENVIRONMENT_READ}\n`)
+    plant('src/stryker-scope.types.ts', `${ENVIRONMENT_READ}\n`)
 
     // Act
     const violations = scanHygiene(root)
@@ -123,7 +124,8 @@ describe('check-source-hygiene', () => {
     // Assert
     expect(violations).toEqual([
       { file: 'src/check-file-length.spec.ts', line: 2, rule: 'request-scope' },
-      { file: 'src/server/x.spec.ts', line: 1, rule: 'environment-read' }
+      { file: 'src/server/x.spec.ts', line: 1, rule: 'environment-read' },
+      { file: 'src/stryker-scope.types.ts', line: 1, rule: 'environment-read' }
     ])
   })
 
