@@ -87,8 +87,8 @@ The aggregate `pnpm verify` grows by phase; each phase appends its own gates to 
 | `pnpm smoke` (packed tarball loaded by `import` and by `require()` on Node.js 26; appended to `pnpm verify`)                                                                                    | phase 18    |
 
 **Required CI check**: the aggregate job `CI passed` from `.github/workflows/ci.yml` (task 0.6).
-Mutation in CI runs only on `main` after merge and weekly (`.github/workflows/mutation.yml`); a
-red mutation run on `main` after a merge is fixed by the next phase before its own work.
+Mutation in CI runs only on `main`; a red mutation run on `main` after a merge is fixed by the next
+phase before its own work.
 
 **Expected-skip CI checks**: none.
 

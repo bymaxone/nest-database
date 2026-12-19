@@ -58,7 +58,7 @@ describe('the statement constants against the read-only gate', () => {
     expect(STATEMENTS.length).toBeGreaterThanOrEqual(24)
   })
 
-  it.each(STATEMENTS)('passes every rule: %s', (_name, text) => {
+  it.each(STATEMENTS)('passes every rule: statement %#', (_name, text) => {
     // Scenario: the statement begins with an allowed word, holds no denied word or function, only
     // listed literals and, when it carries the placeholder, is checked with it in place.
     expect(checkStatement(text)).toEqual([])

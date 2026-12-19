@@ -283,7 +283,7 @@ describe('validateOptions refusals', () => {
    * nothing else in `details`; the value the caller planted appears in no part of the exception.
    */
   it.each(REFUSALS)(
-    'refuses %s with its path and rule and leaks no value',
+    'refuses case %# with its path and rule and leaks no value',
     (_, options, option, rule, trace) => {
       // Act
       const error = refusal(options)
@@ -437,7 +437,7 @@ describe('validateOptions contract version', () => {
    * expects and the one the adapter reported, and nothing else.
    */
   it.each([0, 2, DATABASE_ADAPTER_CONTRACT_VERSION + 1])(
-    'refuses an adapter written for contract version %s',
+    'refuses an adapter written for contract version case %#',
     (contractVersion) => {
       // Arrange
       const adapter = createFakeAdapter({ contractVersion, engine: 'fake_engine' })

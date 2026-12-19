@@ -200,7 +200,7 @@ describe('DatabaseHealthIndicator', () => {
    *
    * Each reason an adapter can classify comes through unchanged.
    */
-  it.each(DATABASE_OUTAGE_REASONS)('copies the outage reason %s', async (reason) => {
+  it.each(DATABASE_OUTAGE_REASONS)('copies outage reason %#', async (reason) => {
     // Arrange
     const { indicator } = await compile([{ adapter: outageWith(reason) }])
 

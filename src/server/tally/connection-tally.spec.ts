@@ -199,7 +199,7 @@ describe('ConnectionTally acquisitions', () => {
    * Exactly the cell named is incremented: its count by one and its total by the duration.
    */
   it.each(POOLS.flatMap((pool) => DATABASE_ACQUIRE_OUTCOMES.map((outcome) => [pool, outcome])))(
-    'adds a %s acquisition that ended %s to that cell only',
+    'adds acquisition case %# to that cell only',
     (pool, outcome) => {
       // Arrange
       const tally = newTally()
@@ -299,7 +299,7 @@ describe('ConnectionTally pool events', () => {
    * Exactly the cell named is incremented.
    */
   it.each(POOLS.flatMap((pool) => DATABASE_POOL_EVENT_NAMES.map((event) => [pool, event])))(
-    'adds a %s pool event %s to that cell only',
+    'adds pool event case %# to that cell only',
     (pool, event) => {
       // Arrange
       const tally = newTally()
@@ -366,7 +366,7 @@ describe('ConnectionTally admin reads', () => {
    *
    * It adds to `adminReads[read][outcome]` and to nothing else.
    */
-  it.each(CELLS)('adds an uncached %s read that ended %s to that cell only', (read, outcome) => {
+  it.each(CELLS)('adds uncached read case %# to that cell only', (read, outcome) => {
     // Arrange
     const tally = newTally()
     const expected = expectedSnapshot([['adminReads', read, outcome], 1])
@@ -384,7 +384,7 @@ describe('ConnectionTally admin reads', () => {
    *
    * It adds to `adminCacheHits[read]` and to nothing else, whatever the outcome.
    */
-  it.each(CELLS)('adds a cached %s read that ended %s to the cache hits only', (read, outcome) => {
+  it.each(CELLS)('adds cached read case %# to the cache hits only', (read, outcome) => {
     // Arrange
     const tally = newTally()
     const expected = expectedSnapshot([['adminCacheHits', read], 1])

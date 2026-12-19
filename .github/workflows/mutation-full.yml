@@ -31,9 +31,8 @@ jobs:
     with:
       node-version: '26'
       shards: 18
-      # The ceiling of one shard. Until a cold run on this file split has been measured it is three
-      # times the estimate of the heaviest shard in scripts/mutation-shards.json; the first run on
-      # main replaces it with 1.5 times the slowest measured shard, with the run id written here.
-      timeout-minutes: 150
+      # The ceiling of one shard: 1.5 times the slowest shard of run 50443551240, the first cold run
+      # on main (90 minutes, shard 6, planned without an earlier report).
+      timeout-minutes: 135
       # NestJS 12 is ESM-only, so Jest needs this to load the suite the inventory lists.
       inventory-node-options: --experimental-vm-modules

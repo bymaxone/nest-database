@@ -635,7 +635,7 @@ describe('shape checks', () => {
      *
      * Every reason a supported read can have no data is accepted as a state.
      */
-    it.each(ADMIN_UNAVAILABLE_REASONS)('accepts the state %s', (state) => {
+    it.each(ADMIN_UNAVAILABLE_REASONS)('accepts state %#', (state) => {
       // Act / Assert
       expect(() => {
         assertSlowOperationSourceState({ ...SOURCE, state }, BASE)

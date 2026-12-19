@@ -106,7 +106,7 @@ describe('DatabaseOutageInterceptor', () => {
   describe.each(FAILURE_MODES)('when the handler fails by %s', (mode) => {
     /** Row 1 of the table: a `DatabaseException` of any code is rethrown as it is. */
     it.each(Object.values(DATABASE_ERROR_CODES))(
-      'rethrows a DatabaseException %s by identity without asking the service',
+      'rethrows a DatabaseException of code %# by identity without asking the service',
       async (code) => {
         // Arrange
         const { interceptor, rig } = await singleConnection()
@@ -160,7 +160,7 @@ describe('DatabaseOutageInterceptor', () => {
 
     /** Row 3: one recognising connection, every member of the closed set of reasons. */
     it.each(DATABASE_OUTAGE_REASONS)(
-      'throws database.unavailable naming the connection for the reason %s',
+      'throws database.unavailable naming the connection for reason %#',
       async (reason) => {
         // Arrange
         const { interceptor } = await singleConnection(reason)

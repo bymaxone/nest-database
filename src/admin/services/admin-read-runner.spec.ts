@@ -592,7 +592,7 @@ describe('AdminReadRunner: translation and counting', () => {
     [DATABASE_ERROR_CODES.READ_TIMEOUT, 'timeout'],
     [DATABASE_ERROR_CODES.NOT_READY, 'error'],
     [DATABASE_ERROR_CODES.UNKNOWN_SECTION, 'error']
-  ])('passes %s through by identity and counts it as %s', async (code, outcome) => {
+  ])('passes code %# through by identity and counts it', async (code, outcome) => {
     // Arrange
     const raised = new DatabaseException(code)
     const { runner, recorded, moduleRef } = await build({

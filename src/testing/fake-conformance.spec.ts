@@ -154,7 +154,7 @@ describe('the conformance kit run on the fake adapter', () => {
      * A case in neither list would never be run on the fake, and a case in both would be judged
      * twice; every id of the registry is in exactly one.
      */
-    it.each(REGISTRY_IDS)('classifies %s once', (id) => {
+    it.each(REGISTRY_IDS)('classifies case %# once', (id) => {
       // Arrange
       const lists = [RUNS_ON_FAKE.includes(id), id in NEEDS_SERVER]
 

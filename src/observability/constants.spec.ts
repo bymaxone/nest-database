@@ -33,7 +33,7 @@ describe('metric name constants', () => {
     [DATABASE_POOL_EVENTS_METRIC, 'bymax_database_pool_events_total'],
     [DATABASE_ADMIN_READS_METRIC, 'bymax_database_admin_reads_total'],
     [DATABASE_ADMIN_CACHE_HITS_METRIC, 'bymax_database_admin_cache_hits_total']
-  ])('%s is the published name %s', (actual, expected) => {
+  ])('is the published name of metric %#', (actual, expected) => {
     // Arrange
     const published = expected
 
@@ -67,7 +67,7 @@ describe('DATABASE_LOG_EVENTS', () => {
    *
    * Each value is `DATABASE_` followed by the event name in upper snake case.
    */
-  it.each(DATABASE_EVENT_NAMES)('derives the code of %s from its name', (name) => {
+  it.each(DATABASE_EVENT_NAMES)('derives the code of event %# from its name', (name) => {
     // Arrange
     const expected = `DATABASE_${name.toUpperCase()}`
 

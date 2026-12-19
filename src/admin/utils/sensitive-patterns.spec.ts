@@ -45,7 +45,7 @@ describe('matchesSensitivePattern: the built-in patterns', () => {
    * The test lower-cases the text, so the case of the word in the statement is irrelevant.
    */
   it.each(BUILT_IN_SENSITIVE_PATTERNS.map((pattern) => [pattern]))(
-    'matches %j in lower, upper and mixed case',
+    'matches pattern %# in lower, upper and mixed case',
     (pattern) => {
       // Arrange
       const variants = [pattern, pattern.toUpperCase(), mixed(pattern)]

@@ -150,7 +150,7 @@ describe('createPostgresAdminReader', () => {
     }
   })
 
-  describe.each(MEMBERS)('$name', ({ call, read, args }) => {
+  describe.each(MEMBERS)('member %#', ({ call, read, args }) => {
     /** The member passes the admin pool and the caller's arguments and returns the read's result. */
     it('delegates to its read with the admin pool and returns what it resolved', async () => {
       // Scenario: the member adds nothing and changes nothing.

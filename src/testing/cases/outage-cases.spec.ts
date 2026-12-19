@@ -210,7 +210,7 @@ describe('OUTAGE_CASES', () => {
           'code' in input &&
           input.code === 'x'
       ]
-    ])('fails when it answers a reason for %s', async (_label, isTarget) => {
+    ])('fails when it answers a reason for input %#', async (_label, isTarget) => {
       // Arrange
       const patch: Patch = (base) => ({
         classifyError: misbehavingFor(
@@ -268,7 +268,7 @@ describe('OUTAGE_CASES', () => {
      * It fails for each hostile input in turn, before and after `open`.
      */
     it.each(CLASSIFY_INPUTS.map(([label]) => label))(
-      'fails when it throws for %s',
+      'fails when it throws for input %#',
       async (label) => {
         // Arrange
         const target = CLASSIFY_INPUTS.find(([name]) => name === label)?.[1]
@@ -295,7 +295,7 @@ describe('OUTAGE_CASES', () => {
      * Any answer but `null` fails, for each hostile input.
      */
     it.each(CLASSIFY_INPUTS.map(([label]) => label))(
-      'fails when it answers a reason for %s',
+      'fails when it answers a reason for input %#',
       async (label) => {
         // Arrange
         const target = CLASSIFY_INPUTS.find(([name]) => name === label)?.[1]

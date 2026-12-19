@@ -136,7 +136,7 @@ describe('ADMIN_READ_CASES', () => {
      * case; none is skipped, and none needs data the server cannot give.
      */
     it.each(ADMIN_READ_CASES.map((conformanceCase) => conformanceCase.id))(
-      '%s passes when no common read is supported',
+      'case %# passes when no common read is supported',
       async (id) => {
         // Act / Assert
         expect(await run(id, { capabilities: NO_COMMON_READS })).toBeUndefined()

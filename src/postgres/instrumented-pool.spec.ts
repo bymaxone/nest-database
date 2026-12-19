@@ -207,7 +207,7 @@ describe('createInstrumentedPoolClass', () => {
       ['an object with no message', { code: 'X' }, 'error'],
       ['an object with a non-string message', { message: 42 }, 'error'],
       ['an object with the exact message', { message: POOL_CONNECT_TIMEOUT_MESSAGE }, 'timeout']
-    ])('classifies a rejection of %s as %s', async (_label, rejection, outcome) => {
+    ])('classifies rejection case %#', async (_label, rejection, outcome) => {
       // Arrange
       const { pool, acquires } = build(clockOf(0, 1))
       jest.spyOn(PoolDouble.prototype, 'connect').mockRejectedValueOnce(rejection as never)
