@@ -285,7 +285,7 @@ export const RESERVED_SUBPATHS = Object.freeze(['./mongodb', './mysql'])
 
 /** The peer dependencies the specification declares (section 19.2). */
 export const EXPECTED_PEERS = Object.freeze({
-  '@bymax-one/nest-core': '^1.8.0',
+  '@bymax-one/nest-core': '^1.8.3',
   '@nestjs/common': '^12.6.0',
   '@nestjs/core': '^12.6.0',
   '@prometheus-io/client': '^0.16.1',

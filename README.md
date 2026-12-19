@@ -135,7 +135,7 @@ The package has no runtime dependency (`"dependencies": {}`). Everything it uses
 | `reflect-metadata`      | `^0.2.0`  | Required                                                       |
 | `rxjs`                  | `^7.0.0`  | Required (the outage interceptor returns an `Observable`)      |
 | `pg`                    | `^8.23.0` | Optional: the `./postgres` adapter. Install `@types/pg` too    |
-| `@bymax-one/nest-core`  | `^1.8.0`  | Optional: `./observability` only                               |
+| `@bymax-one/nest-core`  | `^1.8.3`  | Optional: `./observability` only                               |
 | `@prometheus-io/client` | `^0.16.1` | Optional: `./observability` only. `prom-client` is unsupported |
 
 ```bash
@@ -1246,7 +1246,7 @@ append-only: a code is never renamed or removed without a release that says so.
 | ----------------------- | --------------------------------------- | ------------------------------------ | ------------------------------------------------------------------ |
 | Node.js                 | `>= 26.0.0`                             | 26                                   | `engines.node`                                                     |
 | NestJS                  | 12 (`^12.6.0`)                          | The floor and the latest 12          | NestJS 11 is not supported                                         |
-| `@bymax-one/nest-core`  | `^1.8.0`                                | The floor and the latest 1.x         | Optional; needed by `./observability` only                         |
+| `@bymax-one/nest-core`  | `^1.8.3`                                | The floor and the latest 1.x         | Optional; needed by `./observability` only                         |
 | `@prometheus-io/client` | `^0.16.1`                               | The floor and the latest 0.16        | Optional; `prom-client` is not supported                           |
 | `rxjs`                  | `^7.0.0`                                | The version NestJS 12 installs       |                                                                    |
 | TypeScript (consumers)  | 5.x and later                           | The version the repository builds on | Declarations use no syntax newer than 5.0                          |

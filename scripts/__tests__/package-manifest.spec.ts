@@ -135,7 +135,7 @@ describe('package.json', () => {
   it('declares the peers of the platform line with the drivers and observability peers optional', () => {
     // Arrange / Act / Assert
     expect(manifest.peerDependencies).toStrictEqual({
-      '@bymax-one/nest-core': '^1.8.0',
+      '@bymax-one/nest-core': '^1.8.3',
       '@nestjs/common': '^12.6.0',
       '@nestjs/core': '^12.6.0',
       '@prometheus-io/client': '^0.16.1',

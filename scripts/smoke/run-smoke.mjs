@@ -33,7 +33,7 @@ export const REQUIRED_PEERS = Object.freeze({
 
 /** The optional peers, at the floor of the supported range; `pg` is the driver. */
 export const OPTIONAL_PEERS = Object.freeze({
-  '@bymax-one/nest-core': '1.8.0',
+  '@bymax-one/nest-core': '1.8.3',
   '@prometheus-io/client': '0.16.1'
 })
 

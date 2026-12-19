@@ -5003,7 +5003,7 @@ Zero transitive dependencies; everything is a peer or a `node:` builtin.
 ```json
 {
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.8.0",
+    "@bymax-one/nest-core": "^1.8.3",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
     "@prometheus-io/client": "^0.16.1",
@@ -5026,7 +5026,7 @@ Zero transitive dependencies; everything is a peer or a `node:` builtin.
 | `reflect-metadata`      | `^0.2.0`  | No       | —                            | NestJS decorators                                                   |
 | `rxjs`                  | `^7.0.0`  | No       | `.`                          | `catchError` and `throwError` in `DatabaseOutageInterceptor` (§8.5) |
 | `pg`                    | `^8.23.0` | Yes      | `./postgres`                 | The PostgreSQL driver                                               |
-| `@bymax-one/nest-core`  | `^1.8.0`  | Yes      | `./observability`            | The health-indicator and metrics-contributor contracts              |
+| `@bymax-one/nest-core`  | `^1.8.3`  | Yes      | `./observability`            | The health-indicator and metrics-contributor contracts              |
 | `@prometheus-io/client` | `^0.16.1` | Yes      | `./observability`            | The collectors the contributor registers                            |
 
 The NestJS peers are **not** optional: package managers do not install optional peers, and a missing
@@ -5045,6 +5045,13 @@ Node.js 24 and `prom-client` are not supported.
 - `@bymax-one/nest-core` `^1.8.0` is the first release whose `MetricsRegistry` is the `Registry` of
   `@prometheus-io/client`. An earlier release hands a `prom-client` registry to the contributor,
   and a collector of one client registered on the registry of the other is not scraped.
+- The floor is `^1.8.3` and not `^1.8.0`: GHSA-f5r7-rg7p-wrrc (low; `>=1.0.1 <=1.8.2`, patched in
+  1.8.3) lets a credential in a readiness failure message reach the health log line and the
+  transition sink of `@bymax-one/nest-core`, and `./observability` plugs into that readiness path.
+  The indicator of this library never puts a secret in a failure message, so the exposure is
+  `@bymax-one/nest-core`'s own handling; a range that admits 1.8.0 to 1.8.2 still declares a
+  vulnerable install supported. Nothing from 1.8.3 to 1.9.0 changes a contract this library
+  consumes.
 - The application, this library and `@bymax-one/nest-core` must resolve **one** copy of
   `@prometheus-io/client`; that is what declaring it a peer, and never a dependency, ensures.
 - `rxjs` is a peer of NestJS itself (`^7.1.0` in `@nestjs/common` 12.6), so it is present in every
@@ -5067,7 +5074,7 @@ floor is conservative and can be lowered with proof (§25.3).
 | ----------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
 | Node.js                 | `>= 26.0.0`                                    | 26 and the current release line      | `engines.node`                                                           |
 | NestJS                  | 12 (`^12.6.0`)                                 | The floor and the latest 12          | NestJS 11 is not supported                                               |
-| `@bymax-one/nest-core`  | `^1.8.0`                                       | The floor and the latest 1.x         | Optional; needed by `./observability` only                               |
+| `@bymax-one/nest-core`  | `^1.8.3`                                       | The floor and the latest 1.x         | Optional; needed by `./observability` only                               |
 | `@prometheus-io/client` | `^0.16.1`                                      | The floor and the latest 0.16        | Optional; `prom-client` is not supported                                 |
 | `rxjs`                  | `^7.0.0`                                       | The version NestJS 12 installs       |                                                                          |
 | TypeScript (consumers)  | 5.x and later                                  | The version the repository builds on | Declarations use no syntax newer than 5.0                                |
@@ -5519,7 +5526,7 @@ test in §18.4 that would fail if the statement were false.
 **Observability**
 
 - [ ] `DatabaseHealthIndicator` is discovered by `@bymax-one/nest-core`, is `down` when a required connection fails, and its details carry no message
-- [ ] The metrics are registered through `@prometheus-io/client` on the registry `@bymax-one/nest-core` `^1.8.0` hands over, and on no default registry
+- [ ] The metrics are registered through `@prometheus-io/client` on the registry `@bymax-one/nest-core` `^1.8.3` hands over, and on no default registry
 - [ ] The seven metrics of §9.2 appear on a scrape with the stated names, types, labels and buckets, and a sample exists for every label combination from the first scrape
 - [ ] A scrape performs no I/O
 

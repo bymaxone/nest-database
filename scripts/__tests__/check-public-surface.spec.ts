@@ -565,6 +565,19 @@ describe('checkTarballManifest', () => {
     expect(checkTarballManifest(without('dependencies'))).toStrictEqual([])
   })
 
+  it('refuses a nest-core floor that admits a release with GHSA-f5r7-rg7p-wrrc', () => {
+    // Act
+    const violations = checkTarballManifest({
+      ...good,
+      peerDependencies: { ...EXPECTED_PEERS, '@bymax-one/nest-core': '^1.8.0' }
+    })
+
+    // Assert
+    expect(lines(violations)).toStrictEqual([
+      'peerDependencies.@bymax-one/nest-core: is ^1.8.0, expected ^1.8.3'
+    ])
+  })
+
   it('reports a dependency', () => {
     // Act
     const violations = checkTarballManifest({ ...good, dependencies: { leftpad: '1.0.0' } })
