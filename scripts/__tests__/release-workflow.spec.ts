@@ -8,7 +8,9 @@
  * `prepublishOnly` names; the workflow publishes a packed tarball, which runs no lifecycle script.
  * Mocks: none; the files are read from the repository.
  */
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = join(__dirname, '..', '..')
@@ -142,5 +144,152 @@ describe('release.yml', () => {
     for (const line of publishes) {
       expect(line).toMatch(/^npm publish "\$RUNNER_TEMP\/package\/\$TARBALL" /)
     }
+  })
+})
+
+/** The text of one step of a job, from its `- name:` line to the next step. */
+function stepText(job: string, id: string): string {
+  const steps = job.split(/\n(?= {6}- name: )/)
+  const step = steps.find((text) => text.includes(`        id: ${id}\n`))
+  if (step === undefined) {
+    throw new Error(`no step with id ${id}`)
+  }
+  return step
+}
+
+/** The `run: |` script of a step, without its indentation. */
+function runScript(step: string): string {
+  const start = step.indexOf('        run: |\n')
+  return step
+    .slice(start + '        run: |\n'.length)
+    .split('\n')
+    .map((line) => line.slice(10))
+    .join('\n')
+}
+
+describe('release.yml publish job', () => {
+  const publish = jobText('publish')
+
+  it('blocks egress in the publish job and keeps the other jobs on audit', () => {
+    // Scenario: the job that holds the OIDC token can reach any host.
+    expect(publish).toContain('egress-policy: block')
+    expect(publish).not.toContain('egress-policy: audit')
+    for (const endpoint of [
+      'api.github.com:443',
+      'registry.npmjs.org:443',
+      'fulcio.sigstore.dev:443',
+      'rekor.sigstore.dev:443',
+      '*.githubapp.com:443',
+      '*.actions.githubusercontent.com:443',
+      '*.blob.core.windows.net:443'
+    ]) {
+      expect(publish).toContain(`            ${endpoint}\n`)
+    }
+    for (const job of ['guard', 'gates', 'mutation']) {
+      expect(jobText(job)).toContain('egress-policy: audit')
+      expect(jobText(job)).not.toContain('egress-policy: block')
+    }
+  })
+
+  it('refuses a version that does not move forward, before the first publish, on every run', () => {
+    // Scenario: the step is skipped, may fail without stopping the job, or runs after the publish.
+    const step = stepText(publish, 'forward-only')
+    expect(step).not.toMatch(/^ {8}if:/m)
+    expect(step).not.toContain('continue-on-error')
+    expect(publish.indexOf('id: forward-only')).toBeLessThan(publish.indexOf('npm publish'))
+  })
+
+  it('creates the release note after the publish, on a tag push only', () => {
+    // Scenario: a dispatched run creates a release, or the note is made before the publish.
+    const step = publish.slice(publish.indexOf('- name: Create the GitHub release'))
+    expect(step).toContain("if: github.event_name == 'push'")
+    expect(step).toContain('gh release create "$TAG" --verify-tag')
+    expect(publish.indexOf('--provenance')).toBeLessThan(publish.indexOf('gh release create'))
+  })
+
+  it('sets the shard timeout from the slowest measured shard', () => {
+    // Scenario: the ceiling drifts from the measurement it cites.
+    expect(jobText('mutation')).toContain('timeout-minutes: 93')
+    expect(jobText('mutation')).toContain('run 50473381643')
+  })
+})
+
+describe('the forward-only step', () => {
+  const script = runScript(stepText(jobText('publish'), 'forward-only'))
+  let work = ''
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), 'forward-only-'))
+    mkdirSync(join(work, 'bin'))
+    mkdirSync(join(work, 'tmp', 'package'), { recursive: true })
+    writeFileSync(join(work, 'forward-only.sh'), script)
+    // `npm view` answers the version on the registry; `gh api` lists the tags of the repository.
+    writeFileSync(join(work, 'bin', 'npm'), '#!/bin/sh\nprintf "%s\\n" "$STUB_NPM"\n')
+    writeFileSync(
+      join(work, 'bin', 'gh'),
+      '#!/bin/sh\nfor tag in $STUB_TAGS; do printf "refs/tags/%s\\n" "$tag"; done\n'
+    )
+    chmodSync(join(work, 'bin', 'npm'), 0o755)
+    chmodSync(join(work, 'bin', 'gh'), 0o755)
+  })
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true })
+  })
+
+  /** Runs the step for a package of `version`, with `npm` at `onNpm` and `tags` on the repository. */
+  function run(version: string, onNpm: string, tags: string): { status: number; output: string } {
+    const pkg = join(work, 'pkg', 'package')
+    mkdirSync(pkg, { recursive: true })
+    writeFileSync(
+      join(pkg, 'package.json'),
+      JSON.stringify({ name: '@bymax-one/nest-database', version })
+    )
+    spawnSync('tar', [
+      '-czf',
+      join(work, 'tmp', 'package', 'a.tgz'),
+      '-C',
+      join(work, 'pkg'),
+      'package'
+    ])
+    const result = spawnSync('bash', [join(work, 'forward-only.sh')], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${join(work, 'bin')}:${process.env.PATH ?? ''}`,
+        RUNNER_TEMP: join(work, 'tmp'),
+        TARBALL: 'a.tgz',
+        GITHUB_REPOSITORY: 'bymaxone/nest-database',
+        STUB_NPM: onNpm,
+        STUB_TAGS: tags
+      }
+    })
+    return { status: result.status ?? -1, output: `${result.stdout}${result.stderr}` }
+  }
+
+  it.each([
+    ['a lower version', '1.0.9', '1.1.0', 'v1.0.0 v1.1.0', 'is not above 1.1.0'],
+    ['an equal version', '1.1.0', '1.1.0', 'v1.0.0 v1.1.0', 'is not above 1.1.0'],
+    [
+      'a version below an existing tag',
+      '1.1.1',
+      '1.1.0',
+      'v1.1.0 v1.2.0',
+      'ahead of version 1.1.1'
+    ],
+    ['a version that is not major.minor.patch', '1.2.0-rc.1', '1.1.0', 'v1.1.0', 'not a plain']
+  ])('refuses %s', (_label, version, onNpm, tags, message) => {
+    // Scenario: the version is not above npm's, an existing tag is ahead, or the form is unknown.
+    const result = run(version, onNpm, tags)
+    expect(result.status).toBe(1)
+    expect(result.output).toContain(message)
+  })
+
+  it.each([
+    ['the next patch', '1.1.1', '1.1.0', 'v1.0.0 v1.1.0'],
+    ['a version whose own tag exists', '1.2.0', '1.1.0', 'v1.1.0 v1.2.0 v2-preview'],
+    ['a tag of a higher minor that is ten above', '1.10.0', '1.9.0', 'v1.9.0 v1.10.0']
+  ])('accepts %s', (_label, version, onNpm, tags) => {
+    // Scenario: a version above npm's and no tag above it passes, the compare is numeric.
+    expect(run(version, onNpm, tags).status).toBe(0)
   })
 })
