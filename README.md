@@ -370,7 +370,8 @@ system schemas, the right to create in the database or a schema, a privilege to 
 foreign table, `UPDATE` on a sequence, and the ability to `SET ROLE` to a role that holds or owns any of
 these (the schemas, relations and roles examined are each bounded). It does not see `EXECUTE` on a
 `SECURITY DEFINER` function, or `rolbypassrls`. A scan cut at its limit that found nothing answers `null` and does not refuse. A
-role read that throws does refuse the boot, with the error the read raised.
+role read that throws does refuse the boot: with `database.unavailable` (the closed `reason`, the driver's error on `cause`) when the
+error is a recognised outage, with the error the read raised otherwise.
 
 Every admin session starts with `default_transaction_read_only = on`, sent as the `options` startup
 parameter. A connection URL that carries its own `options` parameter replaces it: the driver lets URL

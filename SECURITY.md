@@ -11,7 +11,7 @@ Only the most recent minor receives security fixes.
 
 | Version           | Status                     |
 | ----------------- | -------------------------- |
-| `0.1.x`           | ✅ Receives security fixes |
+| `1.2.x`           | ✅ Receives security fixes |
 | Any earlier minor | ❌ Not supported — update  |
 
 ## Reporting a vulnerability

@@ -166,6 +166,50 @@ describe('admin.shouldRefuseWritableRole', () => {
     expect(mockPgState.pools.map((pool) => pool.ended)).toStrictEqual([true, true])
   })
 
+  it.each([
+    ['a refused login', '28P01', 'authentication_failed'],
+    ['a missing database', '3D000', 'store_not_found']
+  ])(
+    'turns %s into database.unavailable, naming no role or database, with the driver error on cause',
+    async (_label, code, reason) => {
+      // Scenario: the admin connection is refused when the role check connects. The driver's
+      // message names the role and the database; the thrown error must carry neither.
+      const driverError = Object.assign(
+        new Error('password authentication failed for user "monitor_role" (database "appdb")'),
+        { code }
+      )
+      mockPgState.onBuild = (pool): void => {
+        if (pool.options.application_name?.endsWith(':admin') === true) {
+          pool.queueConnect({ kind: 'error', error: driverError })
+        }
+      }
+
+      const failure = await openFailure(STRICT)
+
+      expect(failure).toBeInstanceOf(DatabaseException)
+      const { code: thrown, details, message, cause } = failure as DatabaseException
+      expect(thrown).toBe(DATABASE_ERROR_CODES.UNAVAILABLE)
+      expect(details).toStrictEqual({ connection: 'main', reason })
+      expect(`${message} ${JSON.stringify(details)}`).not.toMatch(/monitor_role|appdb/)
+      expect(cause).toBe(driverError)
+      expect(mockPgState.pools.map((pool) => pool.ended)).toStrictEqual([true, true])
+    }
+  )
+
+  it('leaves an error that is no recognised outage as it is', async () => {
+    // Scenario: a failure no classifier recognises keeps its identity, as it always has.
+    const error = Object.assign(new Error('boom'), { code: 'XX000' })
+    mockPgState.onBuild = (pool): void => {
+      if (pool.options.application_name?.endsWith(':admin') === true) {
+        pool.queueConnect({ kind: 'error', error })
+      }
+    }
+
+    const failure = await openFailure(STRICT)
+
+    expect(failure).toBe(error)
+  })
+
   it.each([[undefined], [false]])(
     'does not touch the admin pool when it is %p',
     async (isValue) => {
