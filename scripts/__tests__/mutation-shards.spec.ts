@@ -3,14 +3,14 @@
  *
  * Layer: unit (script and configuration).
  * Goal: the shards together mutate exactly the files `stryker.config.json` mutates, each file in one
- * shard only, and the release workflow runs every shard and no other.
+ * shard only, no shard is much heavier than another, and the release workflow runs every shard and no other.
  * Mocks: none; the source tree, the Stryker configuration and the workflow are read from the
  * repository.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, matchesGlob, relative, sep } from 'node:path'
 
-import { MUTATION_EXCLUSIONS, MUTATION_SHARDS, main, shardMutate } from '../mutation-shards.mjs'
+import { MUTATION_SHARDS, main, shardMutate } from '../mutation-shards.mjs'
 
 const ROOT = join(__dirname, '..', '..')
 
@@ -40,8 +40,7 @@ describe('mutation shards', () => {
     const configured = SOURCE_FILES.filter((file) => isMutatedBy(file, CONFIG_MUTATE)).sort()
     const owners = new Map<string, string[]>()
     for (const name of Object.keys(MUTATION_SHARDS)) {
-      const patterns = (shardMutate(name) ?? '').split(',')
-      for (const file of SOURCE_FILES.filter((candidate) => isMutatedBy(candidate, patterns))) {
+      for (const file of (shardMutate(name) ?? '').split(',')) {
         owners.set(file, [...(owners.get(file) ?? []), name])
       }
     }
@@ -54,26 +53,33 @@ describe('mutation shards', () => {
   it('give every shard at least one file to mutate', () => {
     // Scenario: a shard whose patterns match nothing runs Stryker on no file and passes.
     for (const name of Object.keys(MUTATION_SHARDS)) {
-      const patterns = (shardMutate(name) ?? '').split(',')
-      expect(SOURCE_FILES.some((file) => isMutatedBy(file, patterns))).toBe(true)
+      const files = (shardMutate(name) ?? '').split(',')
+      expect(files.length).toBeGreaterThan(0)
+      expect(files.every((file) => SOURCE_FILES.includes(file))).toBe(true)
     }
   })
 
-  it('exclude what the Stryker configuration excludes', () => {
-    // Scenario: a shard mutates a spec file or a declaration file.
-    expect(CONFIG_MUTATE.filter((pattern) => pattern.startsWith('!'))).toEqual([
-      ...MUTATION_EXCLUSIONS
-    ])
-    expect(shardMutate('server')).toBe(
-      'src/server/**/*.ts,!src/**/*.spec.ts,!src/**/*.d.ts,!src/stryker-scope.data.ts,!src/stryker-scope.types.ts'
+  it('weigh every file in whole minutes and keep the shards within a third of each other', () => {
+    // Scenario: a shard collects the slow files and the release waits on it alone.
+    const totals = Object.values(MUTATION_SHARDS).map((files) =>
+      Object.values(files).reduce((sum, minutes) => sum + minutes, 0)
     )
+    const weights = Object.values(MUTATION_SHARDS).flatMap((files) => Object.values(files))
+
+    expect(weights.every((minutes) => Number.isInteger(minutes) && minutes >= 1)).toBe(true)
+    expect(Math.max(...totals)).toBeLessThanOrEqual(Math.min(...totals) * (4 / 3))
   })
 
   it('are the matrix of the release workflow, one job per shard', () => {
     // Scenario: a shard is added to the script but never run by the release.
     const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')
-    const matrix = /\n {8}shard: \[([^\]]*)\]\n/.exec(workflow)?.[1] ?? ''
-    expect(matrix.split(',').map((name) => name.trim())).toEqual(Object.keys(MUTATION_SHARDS))
+    const matrix = /\n {8}shard:\s*\[([^\]]*)\]/.exec(workflow)?.[1] ?? ''
+    expect(
+      matrix
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => name !== '')
+    ).toEqual(Object.keys(MUTATION_SHARDS))
   })
 
   it('prints the patterns of a known shard and refuses anything else', () => {
@@ -81,12 +87,12 @@ describe('mutation shards', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    expect(main(['postgres'])).toBe(0)
-    expect(log).toHaveBeenCalledWith(shardMutate('postgres'))
+    expect(main(['shard-01'])).toBe(0)
+    expect(log).toHaveBeenCalledWith(shardMutate('shard-01'))
     expect(main(['unknown'])).toBe(1)
     expect(main(['toString'])).toBe(1)
     expect(main([])).toBe(1)
-    expect(main(['server', 'admin'])).toBe(1)
+    expect(main(['shard-01', 'shard-02'])).toBe(1)
     expect(error).toHaveBeenCalledTimes(4)
     expect(shardMutate('constructor')).toBeUndefined()
 

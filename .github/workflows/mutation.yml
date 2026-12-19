@@ -1,18 +1,13 @@
 # Mutation testing: the score must be 100 (`thresholds.break` in stryker.config.json).
 #
 # It never runs on a pull request. A push to main runs it incrementally, reusing the verdicts the
-# previous run stored; the weekly schedule and a manual dispatch run it cold, because an
-# incremental run reuses verdicts for static mutants that can be stale, and only a cold run
-# measures the whole suite.
+# previous run stored. The cold run, which measures the whole suite because an incremental run
+# reuses verdicts for static mutants that can be stale, is `mutation-full.yml`: weekly, sharded.
 name: Mutation
 
 on:
   push:
     branches: [main]
-  schedule:
-    # Off the working day.
-    - cron: '43 3 * * 1'
-  workflow_dispatch:
 
 # One run at a time for the whole repository: two runs would race over one incremental baseline,
 # and a cold run cancelled halfway leaves no baseline at all, so a second run queues instead.
@@ -27,7 +22,6 @@ jobs:
   mutation:
     name: Mutation
     runs-on: ubuntu-latest
-    # A cold run re-executes the suite for every static mutant.
     timeout-minutes: 360
     steps:
       - name: Check out the repository
@@ -43,9 +37,7 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # Only a push restores the baseline; a cold run must start from nothing.
       - name: Restore the Stryker incremental baseline
-        if: github.event_name == 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental.json
@@ -53,14 +45,10 @@ jobs:
           restore-keys: |
             stryker-incremental-
       - name: Mutation, incremental
-        if: github.event_name == 'push'
         run: pnpm mutation
-      - name: Mutation, cold
-        if: github.event_name != 'push'
-        run: pnpm mutation:full
       # Saved whatever the score, so that the next push reuses this run's verdicts.
       - name: Save the Stryker incremental baseline
-        if: always() && github.event_name == 'push'
+        if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/stryker-incremental.json

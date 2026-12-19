@@ -13,7 +13,7 @@ reporting process described in [SECURITY.md](./SECURITY.md).
 
 - Node.js >= 26
 - Corepack, to run the pinned package manager: `corepack enable`, then `pnpm install --frozen-lockfile`
-  (`pnpm@12.28.0`)
+  (`pnpm@12.30.1`)
 - Docker, for the end-to-end suites
 
 ## The gates: `pnpm verify`
