@@ -5,6 +5,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Versioning is **not** strict [SemVer](https://semver.org/spec/v2.0.0.html) while this API is pre-stable: breaking changes ship in minor and patch releases by explicit `@bymax-one` policy, so a version number carries no compatibility information. The **Apply to a consumer** note, on the entries that carry one, is the compatibility contract — read it, not the number.
 
+## [1.1.0] - 2026-12-19
+
+The `@bymax-one/nest-core` peer range starts at 1.8.3. The library's own code and its API are unchanged: **Apply to a consumer** below.
+
+### Security
+
+- The peer range of `@bymax-one/nest-core` is `^1.8.3` (was `^1.8.0`), so it no longer admits 1.8.0 to 1.8.2, which carry GHSA-f5r7-rg7p-wrrc (low): a credential in a readiness failure message can reach the health log line and the transition sink. `./observability` plugs into that readiness path. The indicator of this library never puts a secret in a failure message, so the exposure was in `@bymax-one/nest-core`'s own handling.
+
+### Apply to a consumer
+
+- An application that has `@bymax-one/nest-core` 1.8.0, 1.8.1 or 1.8.2 installed must upgrade it to 1.8.3 or later: the peer range of this package no longer accepts those releases. An application without `@bymax-one/nest-core` installed has nothing to change.
+
 ## [1.0.2] - 2026-12-18
 
 Hardening of the PostgreSQL adapter, of the boot path and of the admin reads. Additions to a closed set, one new option and a stricter validation and session: **Apply to a consumer** below.
