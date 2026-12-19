@@ -106,6 +106,21 @@ describe('check-source-hygiene', () => {
   })
 
   /**
+   * A spec under `src/` may read the environment, to hand a child process its own, and may not
+   * declare a request-scoped provider.
+   */
+  it('allows an environment read in a spec under src, and refuses a request scope there', () => {
+    // Arrange
+    plant('src/server/x.spec.ts', `${ENVIRONMENT_READ}\n${REQUEST_SCOPE}\n`)
+
+    // Act
+    const violations = scanHygiene(root)
+
+    // Assert
+    expect(violations).toEqual([{ file: 'src/server/x.spec.ts', line: 2, rule: 'request-scope' }])
+  })
+
+  /**
    * Scope of the library-only rules.
    *
    * Scripts and tests may read the environment: only the shipped source may not.

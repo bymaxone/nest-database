@@ -695,7 +695,11 @@ describe('T20 A read runs past its deadline on the server and nobody notices', (
 })
 
 describe('T21 A statement that names a role reaches the response', () => {
-  /** A statement that names a role is withheld whether or not it holds a constant. */
+  /**
+   * A statement that names a role is withheld whether or not it holds a constant. Two checks do it,
+   * the query allow-list and, behind it, the role check; every statement below fails the first, so
+   * the matrix removes both together, and `postgres-text-check.spec.ts` judges the role check alone.
+   */
   it('withholds a role-naming statement and keeps a query', async () => {
     // Arrange
     const app = await startPostgresApp()

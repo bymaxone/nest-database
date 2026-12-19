@@ -122,7 +122,10 @@ function planningReferenceLines(text) {
  */
 function checkFile(path, text) {
   const isSource = path.startsWith('src/')
-  const rules = isSource ? [...SUPPRESSIONS, ...SOURCE_ONLY] : SUPPRESSIONS
+  const isSpec = path.endsWith('.spec.ts')
+  // A spec may read the environment to hand a child process its own; only shipped code may not.
+  const sourceRules = SOURCE_ONLY.filter(({ rule }) => !(isSpec && rule === 'environment-read'))
+  const rules = isSource ? [...SUPPRESSIONS, ...sourceRules] : SUPPRESSIONS
   const lines = text.split('\n')
   const matches = rules.flatMap(({ rule, pattern }) =>
     lines.flatMap((content, index) =>

@@ -195,9 +195,11 @@ describe('check-sql-static', () => {
     /**
      * A `query` member outside `postgres/`.
      *
-     * Only the adapter's directory may send a statement, so a call, an element call and a bare
-     * read of a `query` member in any other directory, of any source extension, fail; the word in a
-     * comment or a string, and a member of another name, do not. A constant statement inside
+     * Only the adapter's directory may send a statement, so a call, an element call, a bare
+     * read, a destructuring (renamed or by a computed key), a computed key of a type that may be
+     * `query` read from an object that has the member, and a `Reflect.get` of it, in any other
+     * directory and of any source extension, fail; the word in a comment or a string, a member of
+     * another name, and a computed read from an object with no such member, do not. A constant statement inside
      * `postgres/` stays accepted.
      */
     it('fails a query member outside postgres', () => {
@@ -208,7 +210,7 @@ describe('check-sql-static', () => {
       const violations = scanSqlStatic(join(FIXTURES, 'bad-outside-postgres'))
 
       // Assert
-      expect(expected).toHaveLength(4)
+      expect(expected).toHaveLength(9)
       expect(violations).toEqual(expected)
     })
 

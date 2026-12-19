@@ -2,7 +2,7 @@
  * Unit tests for the size gate.
  *
  * Layer: unit (gate script).
- * Goal: the gate measures a bundle in KiB brotli, passes within budget, fails over budget and on a
+ * Goal: the gate measures a bundle in bytes of brotli, passes within budget, fails over budget and on a
  * missing bundle, and rethrows any other read error.
  * Mocks: none; fixtures are files in a temporary directory.
  */
@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { BUDGETS_KIB, checkSizes, measureBrotliKib, run } from '../check-size.mjs'
+import { BUDGETS_BYTES, checkSizes, measureBrotliBytes, run } from '../check-size.mjs'
 
 /** Writes a bundle file of the given content under `<dist>/<name>/index.mjs`. */
 function writeBundle(dist: string, name: string, content: Buffer | string): void {
@@ -37,7 +37,7 @@ describe('check-size', () => {
    */
   it('budgets the six published subpaths and no reserved one', () => {
     // Arrange / Act
-    const names = Object.keys(BUDGETS_KIB).sort()
+    const names = Object.keys(BUDGETS_BYTES).sort()
 
     // Assert
     expect(names).toEqual(['admin', 'observability', 'postgres', 'server', 'shared', 'testing'])
@@ -46,18 +46,18 @@ describe('check-size', () => {
   /**
    * Measurement.
    *
-   * Incompressible bytes stay near their raw size, so 4 KiB of random data measures about 4 KiB.
+   * Incompressible bytes stay near their raw size, so 4096 random bytes measure about 4096.
    */
-  it('measures the brotli size in KiB', () => {
+  it('measures the brotli size in bytes', () => {
     // Arrange
     writeBundle(dist, 'x', randomBytes(4096))
 
     // Act
-    const kib = measureBrotliKib(join(dist, 'x', 'index.mjs'))
+    const bytes = measureBrotliBytes(join(dist, 'x', 'index.mjs'))
 
     // Assert
-    expect(kib).toBeGreaterThan(3.9)
-    expect(kib).toBeLessThan(4.2)
+    expect(bytes).toBeGreaterThan(4000)
+    expect(bytes).toBeLessThan(4300)
   })
 
   /**
@@ -71,11 +71,13 @@ describe('check-size', () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
 
     // Act
-    const rows = checkSizes(dist, { shared: 3 })
+    const rows = checkSizes(dist, { shared: 3000 })
     const code = run(dist)
 
     // Assert
-    expect(rows).toEqual([expect.objectContaining({ name: 'shared', budget: 3, isWithin: false })])
+    expect(rows).toEqual([
+      expect.objectContaining({ name: 'shared', budget: 3000, isWithin: false })
+    ])
     expect(code).toBe(1)
     expect(log).toHaveBeenCalledWith(expect.stringContaining('FAIL'))
   })
@@ -87,7 +89,7 @@ describe('check-size', () => {
    */
   it('passes when every bundle is within budget', () => {
     // Arrange
-    for (const name of Object.keys(BUDGETS_KIB)) {
+    for (const name of Object.keys(BUDGETS_BYTES)) {
       writeBundle(dist, name, 'export {}\n')
     }
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
@@ -97,7 +99,7 @@ describe('check-size', () => {
 
     // Assert
     expect(code).toBe(0)
-    expect(log).toHaveBeenCalledTimes(Object.keys(BUDGETS_KIB).length)
+    expect(log).toHaveBeenCalledTimes(Object.keys(BUDGETS_BYTES).length)
   })
 
   /**
@@ -107,10 +109,10 @@ describe('check-size', () => {
    */
   it('fails on a missing bundle', () => {
     // Arrange / Act
-    const rows = checkSizes(dist, { server: 16 })
+    const rows = checkSizes(dist, { server: 16_000 })
 
     // Assert
-    expect(rows).toEqual([{ name: 'server', kib: null, budget: 16, isWithin: false }])
+    expect(rows).toEqual([{ name: 'server', bytes: null, budget: 16_000, isWithin: false }])
   })
 
   /**
@@ -123,6 +125,6 @@ describe('check-size', () => {
     mkdirSync(join(dist, 'server', 'index.mjs'), { recursive: true })
 
     // Act / Assert
-    expect(() => checkSizes(dist, { server: 16 })).toThrow()
+    expect(() => checkSizes(dist, { server: 16_000 })).toThrow()
   })
 })

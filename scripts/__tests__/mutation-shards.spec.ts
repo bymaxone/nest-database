@@ -64,7 +64,9 @@ describe('mutation shards', () => {
     expect(CONFIG_MUTATE.filter((pattern) => pattern.startsWith('!'))).toEqual([
       ...MUTATION_EXCLUSIONS
     ])
-    expect(shardMutate('server')).toBe('src/server/**/*.ts,!src/**/*.spec.ts,!src/**/*.d.ts')
+    expect(shardMutate('server')).toBe(
+      'src/server/**/*.ts,!src/**/*.spec.ts,!src/**/*.d.ts,!src/stryker-scope.data.ts,!src/stryker-scope.types.ts'
+    )
   })
 
   it('are the matrix of the release workflow, one job per shard', () => {
@@ -80,7 +82,7 @@ describe('mutation shards', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
     expect(main(['postgres'])).toBe(0)
-    expect(log).toHaveBeenCalledWith('src/postgres/**/*.ts,!src/**/*.spec.ts,!src/**/*.d.ts')
+    expect(log).toHaveBeenCalledWith(shardMutate('postgres'))
     expect(main(['unknown'])).toBe(1)
     expect(main(['toString'])).toBe(1)
     expect(main([])).toBe(1)

@@ -16,7 +16,13 @@
     "prioritizePerformanceOverAccuracy": false
   },
   "ignoreStatic": false,
-  "mutate": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/*.d.ts"],
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.spec.ts",
+    "!src/**/*.d.ts",
+    "!src/stryker-scope.data.ts",
+    "!src/stryker-scope.types.ts"
+  ],
   "thresholds": {
     "high": 100,
     "low": 100,

@@ -37,11 +37,10 @@ const NON_CORE_EXTERNALS: (string | RegExp)[] = [
  *
  * @param directory - Directory under `src/` and under `dist/` that holds the subpath.
  * @param external - Specifiers the bundle must leave to the consumer's resolution.
- * @returns The tsup options of the subpath.
+ * @returns The tsup options of the subpath, without its `entry`, which each caller writes as a literal.
  */
 function entryOptions(directory: string, external: (string | RegExp)[]): Options {
   return {
-    entry: { index: `src/${directory}/index.ts` },
     outDir: `dist/${directory}`,
     format: ['esm'],
     dts: true,
@@ -63,13 +62,19 @@ function entryOptions(directory: string, external: (string | RegExp)[]): Options
 }
 
 /** The options of the `admin` entry, which the bundle test builds into a temporary directory. */
-export const ADMIN_ENTRY_OPTIONS: Options = entryOptions('admin', NON_CORE_EXTERNALS)
+export const ADMIN_ENTRY_OPTIONS: Options = {
+  ...entryOptions('admin', NON_CORE_EXTERNALS),
+  entry: { index: 'src/admin/index.ts' }
+}
 
 export default defineConfig([
-  entryOptions('server', PEER_EXTERNALS),
-  entryOptions('shared', PEER_EXTERNALS),
+  { ...entryOptions('server', PEER_EXTERNALS), entry: { index: 'src/server/index.ts' } },
+  { ...entryOptions('shared', PEER_EXTERNALS), entry: { index: 'src/shared/index.ts' } },
   ADMIN_ENTRY_OPTIONS,
-  entryOptions('observability', NON_CORE_EXTERNALS),
-  entryOptions('postgres', NON_CORE_EXTERNALS),
-  entryOptions('testing', NON_CORE_EXTERNALS)
+  {
+    ...entryOptions('observability', NON_CORE_EXTERNALS),
+    entry: { index: 'src/observability/index.ts' }
+  },
+  { ...entryOptions('postgres', NON_CORE_EXTERNALS), entry: { index: 'src/postgres/index.ts' } },
+  { ...entryOptions('testing', NON_CORE_EXTERNALS), entry: { index: 'src/testing/index.ts' } }
 ])

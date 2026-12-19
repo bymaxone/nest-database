@@ -1,0 +1,28 @@
+{
+  "files": [
+    "scripts/__fixtures__/admin-readonly/clean/postgres/sql/statements.spec.ts",
+    "scripts/__fixtures__/sql-static/clean/postgres/reader.spec.ts",
+    "test/doubles/pg-double-parity.spec.ts",
+    "test/e2e/acquisition.e2e-spec.ts",
+    "test/e2e/admin/admin-access.e2e-spec.ts",
+    "test/e2e/admin/admin-cancel-tls.e2e-spec.ts",
+    "test/e2e/admin/admin-client-addresses.e2e-spec.ts",
+    "test/e2e/admin/admin-guarantees.e2e-spec.ts",
+    "test/e2e/admin/admin-known-data.e2e-spec.ts",
+    "test/e2e/admin/admin-operation-text.e2e-spec.ts",
+    "test/e2e/admin/admin-pooler.e2e-spec.ts",
+    "test/e2e/admin/admin-server-side.e2e-spec.ts",
+    "test/e2e/admin/admin-unavailable.e2e-spec.ts",
+    "test/e2e/module.e2e-spec.ts",
+    "test/e2e/observability.e2e-spec.ts",
+    "test/e2e/outage-capacity.e2e-spec.ts",
+    "test/e2e/outage-standby.e2e-spec.ts",
+    "test/e2e/outage-survival.e2e-spec.ts",
+    "test/e2e/outage-translation.e2e-spec.ts",
+    "test/e2e/outage.e2e-spec.ts",
+    "test/e2e/pg-double-parity.e2e-spec.ts",
+    "test/e2e/pool-lifecycle.e2e-spec.ts",
+    "test/e2e/postgres-conformance.e2e-spec.ts",
+    "test/e2e/postgres-smoke.e2e-spec.ts"
+  ]
+}

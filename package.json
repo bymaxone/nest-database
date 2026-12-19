@@ -64,7 +64,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src scripts test --max-warnings 0 --no-error-on-unmatched-pattern",
+    "lint": "eslint src scripts test --max-warnings 0 --no-error-on-unmatched-pattern && node scripts/check-spec-headers.mjs && node --test scripts/check-dist-fresh.test.mjs scripts/check-suppressions-baseline.test.mjs scripts/check-trufflehog-version.test.mjs scripts/git-env-isolation.test.mjs",
     "lint:fix": "eslint src scripts test --max-warnings 0 --no-error-on-unmatched-pattern --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -75,7 +75,7 @@
     "api:update": "node scripts/check-api.mjs --update",
     "smoke": "node scripts/smoke/run-smoke.mjs",
     "check:exports": "attw --pack . --profile esm-only",
-    "size": "node scripts/check-size.mjs",
+    "size": "node scripts/check-dist-fresh.mjs && node scripts/check-size.mjs",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
     "test:cov": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage",
     "test:e2e": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.e2e.config.ts --runInBand",
@@ -83,6 +83,12 @@
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
+    "check:file-length": "node scripts/check-file-length.mjs",
+    "check:function-length": "node scripts/check-function-length.mjs",
+    "check:double-assertions": "node scripts/check-double-assertions.mjs",
+    "check:suppressions": "node scripts/check-suppressions-baseline.mjs",
+    "check:trufflehog-version": "node scripts/check-trufflehog-version.mjs",
+    "check:spec-headers": "node scripts/check-spec-headers.mjs",
     "check:core-driver-free": "node scripts/check-core-driver-free.mjs",
     "check:sql-static": "node scripts/check-sql-static.mjs",
     "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
@@ -92,7 +98,7 @@
     "release": "npm publish --provenance --access public",
     "release:dry-run": "pnpm verify && pnpm test:e2e && pnpm mutation:full && pnpm check:threats && npm publish --dry-run --ignore-scripts",
     "check:hygiene": "node scripts/check-source-hygiene.mjs",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:hygiene && pnpm check:mutants && pnpm check:file-length && pnpm check:function-length && pnpm check:double-assertions && pnpm check:suppressions && pnpm check:trufflehog-version && pnpm test:cov && pnpm test:types && pnpm build && pnpm check:api && pnpm smoke && pnpm check:surface && pnpm check:exports && pnpm size && pnpm check:core-driver-free && pnpm check:sql-static && pnpm check:admin-readonly"
   },
   "dependencies": {},
   "peerDependencies": {

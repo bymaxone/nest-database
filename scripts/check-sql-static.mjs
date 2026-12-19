@@ -540,13 +540,83 @@ function createScanner(srcDir, completion, program) {
     return isGlobalObject ? 'reflect' : null
   }
 
+  /**
+   * Names the rule a node breaks, outside `postgres/`, by reaching a `query` member at all.
+   *
+   * Only the adapter's directory may send a statement, so here every way of reaching the member
+   * fails, not only a call: (1) a `query` member read by dot or by a literal key, or taken out by a
+   * destructuring, whatever it is renamed to; (2) a computed key whose type may be `query`, read from an
+   * object whose type may have a `query` member; (3) a
+   * reflective read through `Reflect` or the global `Object` other than the forms the adapter's
+   * directory is allowed. The rules of the adapter's directory about a type assertion or the bare
+   * name do not apply: a variable named `query` that is not a member sends nothing.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {string | null} The rule, or `null` when the node reaches no `query` member.
+   */
+  function outsideRule(node) {
+    if (isQueryMember(node)) {
+      return 'query-outside-postgres'
+    }
+    if (ts.isBindingElement(node)) {
+      const key = node.propertyName ?? node.name
+      const isQueryKey = (ts.isIdentifier(key) || isPlainString(key)) && key.text === 'query'
+      return isQueryKey ? 'query-outside-postgres' : null
+    }
+    const owner = computedOwner(node)
+    if (owner !== undefined) {
+      return hasQueryMember(checker.getTypeAtLocation(owner)) ? 'computed-member' : null
+    }
+    const rule = reachRule(node)
+    return rule === 'reflect' ? rule : null
+  }
+
+  /**
+   * Finds the object a computed key of an unsafe type reads from.
+   *
+   * @param {ts.Node} node - The node.
+   * @returns {ts.Node | undefined} The object of `x[key]`, or the pattern of a destructured
+   *   `{ [key]: value } = x`; `undefined` for any other node and for a key that is a string or a
+   *   type that can never be `query`.
+   */
+  function computedOwner(node) {
+    if (ts.isElementAccessExpression(node)) {
+      return isPlainString(node.argumentExpression) ||
+        isSafeKey(checker.getTypeAtLocation(node.argumentExpression))
+        ? undefined
+        : node.expression
+    }
+    if (ts.isComputedPropertyName(node) && ts.isBindingElement(node.parent)) {
+      return isSafeKey(checker.getTypeAtLocation(node.expression)) ? undefined : node.parent.parent
+    }
+    return undefined
+  }
+
+  /**
+   * Tells whether a value of a type may hold a `query` member: the type declares one, or it is a
+   * union, an intersection, or an `any` that does.
+   *
+   * @param {ts.Type} type - The type of the object read from.
+   * @returns {boolean} True when `type` declares a `query` property or cannot be told apart.
+   */
+  function hasQueryMember(type) {
+    if (type.isUnionOrIntersection()) {
+      return type.types.some(hasQueryMember)
+    }
+    return (
+      (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
+      checker.getPropertyOfType(type, 'query') !== undefined
+    )
+  }
+
   return (sourceFile, isInPostgres) => {
     const violations = []
     const report = (node, rule) => violations.push({ rule, line: lineOf(sourceFile, node) })
     const visit = (node) => {
       if (!isInPostgres) {
-        if (isQueryMember(node)) {
-          report(node, 'query-outside-postgres')
+        const rule = outsideRule(node)
+        if (rule !== null) {
+          report(node, rule)
         }
       } else if (isQueryMember(node) && isCallee(node)) {
         const rule = textRule(node.parent.arguments[0])
