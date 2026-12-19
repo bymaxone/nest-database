@@ -14,7 +14,12 @@
 import { pathToFileURL } from 'node:url'
 
 /** The files of a shard that are never mutated, as in `stryker.config.json`. */
-export const MUTATION_EXCLUSIONS = Object.freeze(['!src/**/*.spec.ts', '!src/**/*.d.ts'])
+export const MUTATION_EXCLUSIONS = Object.freeze([
+  '!src/**/*.spec.ts',
+  '!src/**/*.d.ts',
+  '!src/stryker-scope.data.ts',
+  '!src/stryker-scope.types.ts'
+])
 
 /** Each shard and the files it mutates. */
 export const MUTATION_SHARDS = Object.freeze({

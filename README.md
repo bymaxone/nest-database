@@ -1046,9 +1046,9 @@ application pool use `statementTimeoutMs`, or set it on the application's role.
 - **Set `ssl` explicitly for every remote host.** The library adds no default, so an absent `ssl`
   leaves the choice to the driver's environment. Use `ssl: true` or Node TLS options, and keep
   certificate verification on. Check `describe().isTlsEnabled`: `null` means the options do not decide.
-- **Give `./admin` its own role.** The admin pool connects as a dedicated monitoring role that is a
-  member of `pg_monitor` and holds no privilege on application schemas (section 1 above), never as the
-  application's role.
+- **Give `./admin` its own role.** Connect the admin pool as a dedicated monitoring role that is a
+  member of `pg_monitor` and holds no privilege on application schemas (section 1 above), and do not
+  give it the application's role.
 - **Register the module once.** Declare every connection under `connections` of a single
   `BymaxDatabaseModule.forRoot()` or `forRootAsync()`. A second registration is not supported.
 

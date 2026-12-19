@@ -1,0 +1,31 @@
+{
+  "commit": "dd027bf5106bb11d7e54cc58fad71bc1364b7b45",
+  "templates": {
+    "check-dist-fresh": ["scripts/check-dist-fresh.mjs", "scripts/check-dist-fresh.test.mjs"],
+    "check-double-assertions": [
+      "scripts/check-double-assertions.mjs",
+      "src/check-double-assertions.spec.ts"
+    ],
+    "check-file-length": ["scripts/check-file-length.mjs", "src/check-file-length.spec.ts"],
+    "check-function-length": [
+      "scripts/check-function-length.mjs",
+      "scripts/function-length-key.mjs",
+      "src/check-function-length.spec.ts",
+      "src/check-function-length.baseline.spec.ts",
+      "src/check-function-length.key.spec.ts"
+    ],
+    "check-spec-headers": ["scripts/check-spec-headers.mjs", "src/check-spec-headers.spec.ts"],
+    "check-suppressions-baseline": [
+      "scripts/check-suppressions-baseline.mjs",
+      "scripts/check-suppressions-baseline.test.mjs"
+    ],
+    "check-trufflehog-version": [
+      "scripts/check-trufflehog-version.mjs",
+      "scripts/check-trufflehog-version.test.mjs"
+    ],
+    "commitlint-no-ai-attribution": ["scripts/commitlint-no-ai-attribution.cjs"],
+    "git-env-isolation": ["scripts/git-env-isolation.test.mjs"],
+    "published-surface-links": ["scripts/published-surface-links.mjs"],
+    "stryker-scope": ["src/stryker-scope.spec.ts", "src/stryker-scope.types.ts"]
+  }
+}

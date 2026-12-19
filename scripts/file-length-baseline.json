@@ -1,0 +1,19 @@
+{
+  "files": {
+    "scripts/check-public-surface.mjs": 821,
+    "src/admin/cache/cached-read.spec.ts": 1040,
+    "src/admin/services/admin-read-runner.spec.ts": 1042,
+    "src/admin/services/database-admin.cache.spec.ts": 1494,
+    "src/admin/services/database-admin.service.spec.ts": 892,
+    "src/admin/services/database-admin.slow-operations.spec.ts": 970,
+    "src/postgres/instrumented-pool.spec.ts": 877,
+    "src/postgres/postgres-adapter.spec.ts": 881,
+    "src/postgres/postgres-options.spec.ts": 1347,
+    "src/postgres/read-envelope.spec.ts": 904,
+    "src/server/bymax-database.module.spec.ts": 1079,
+    "src/server/outage/classify.spec.ts": 830,
+    "src/testing/cases/outage-cases.spec.ts": 980,
+    "src/testing/cases/support.spec.ts": 921,
+    "test/e2e/admin/admin-access.e2e-spec.ts": 1470
+  }
+}

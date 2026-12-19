@@ -106,6 +106,34 @@ describe('check-source-hygiene', () => {
   })
 
   /**
+   * Only the template-owned copies may read the environment.
+   *
+   * A spec copied from a shared template (listed in `template-copies.json`) hands a child process
+   * its own environment and passes; a spec the repository owns that reads it still fails, and a
+   * request-scoped provider fails in the copy too.
+   */
+  it('lets a template copy read the environment and keeps the rule for repository specs', () => {
+    // Arrange
+    plant('src/check-file-length.spec.ts', `${ENVIRONMENT_READ}\n${REQUEST_SCOPE}\n`)
+    plant('src/server/x.spec.ts', `${ENVIRONMENT_READ}\n`)
+    plant('src/stryker-scope.types.ts', `${ENVIRONMENT_READ}\n`)
+    plant('src/server/check-file-length.spec.ts', `${ENVIRONMENT_READ}\n`)
+    plant('src/stryker-scope.spec.ts', `${TS_IGNORE}\n${ENVIRONMENT_READ}\n`)
+
+    // Act
+    const violations = scanHygiene(root)
+
+    // Assert
+    expect(violations).toEqual([
+      { file: 'src/check-file-length.spec.ts', line: 2, rule: 'request-scope' },
+      { file: 'src/server/check-file-length.spec.ts', line: 1, rule: 'environment-read' },
+      { file: 'src/server/x.spec.ts', line: 1, rule: 'environment-read' },
+      { file: 'src/stryker-scope.spec.ts', line: 1, rule: 'compiler-suppression' },
+      { file: 'src/stryker-scope.types.ts', line: 1, rule: 'environment-read' }
+    ])
+  })
+
+  /**
    * Scope of the library-only rules.
    *
    * Scripts and tests may read the environment: only the shipped source may not.
