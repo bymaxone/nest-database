@@ -190,10 +190,10 @@ jobs:
     # A skipped guard (a manual run) does not skip the mutation run; a failed guard stops it.
     if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.guard.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # One shard re-runs the related tests for every mutant of its files. The ceiling is set from the
-    # estimate in scripts/mutation-shards.json; the first cold run on these shards replaces it with
-    # 1.5 times its slowest shard.
-    timeout-minutes: 180
+    # One shard re-runs the related tests for every mutant of its files. The ceiling is 1.5 times the
+    # slowest shard of run 50473381643, the first release run on scripts/mutation-shards.json (62
+    # minutes, shard-18).
+    timeout-minutes: 93
     permissions:
       contents: read
     strategy:
@@ -261,14 +261,24 @@ jobs:
       name: npm-publish
       url: https://www.npmjs.com/package/@bymax-one/nest-database
     permissions:
-      contents: read
+      # Write is for the release note of the tag, created after the publish.
+      contents: write
       # The OIDC token of npm trusted publishing: nothing else widens.
       id-token: write
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          # The job that holds the publish token reaches only what a publish needs.
+          egress-policy: block
+          allowed-endpoints: >-
+            api.github.com:443
+            registry.npmjs.org:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
+            *.githubapp.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
       # No checkout and no install in this job: nothing from the package runs while the token
       # exists.
       - name: Set up Node.js
@@ -299,6 +309,34 @@ jobs:
           # Exactly one tarball, and it is the one the gates named.
           [ "$(find . -maxdepth 1 -name '*.tgz' | wc -l | tr -d ' ')" = "1" ]
           echo "$SHA256  $TARBALL" | sha256sum --check --strict -
+      - name: Refuse a version that does not move forward
+        id: forward-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARBALL: ${{ needs.gates.outputs.tarball }}
+        run: |
+          set -euo pipefail
+          # The version is read from the package the gates built from the tagged commit, the file
+          # that is published, not from a checkout this job does not have.
+          manifest=$(tar -xzOf "$RUNNER_TEMP/package/$TARBALL" package/package.json)
+          read -r name version <<< "$(printf '%s' "$manifest" | node -p "const p = JSON.parse(require('fs').readFileSync(0, 'utf8')); p.name + ' ' + p.version")"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error title=release::Version $version is not a plain major.minor.patch."
+            exit 1
+          fi
+          # True when $1 is a higher version than $2.
+          is_above() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]; }
+          current=$(npm view "$name" version)
+          if ! is_above "$version" "$current"; then
+            echo "::error title=release::Version $version is not above $current, the version on npm."
+            exit 1
+          fi
+          highest=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref' \
+            | sed -n 's#^refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' | sort -V | tail -n 1)
+          if [ -n "$highest" ] && is_above "$highest" "$version"; then
+            echo "::error title=release::Tag v$highest is ahead of version $version."
+            exit 1
+          fi
       - name: Publish to npm with provenance
         if: github.event_name == 'push'
         env:
@@ -314,3 +352,19 @@ jobs:
         run: |
           set -euo pipefail
           npm publish "$RUNNER_TEMP/package/$TARBALL" --dry-run --access public
+      - name: Create the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARBALL: ${{ needs.gates.outputs.tarball }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          # The note is the version's changelog entry, read from the published package.
+          tar -xzOf "$RUNNER_TEMP/package/$TARBALL" package/CHANGELOG.md \
+            | awk -v heading="## [$version] " 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found' \
+            > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ]
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
