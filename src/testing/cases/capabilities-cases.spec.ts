@@ -10,6 +10,7 @@
 import { AssertionError } from 'node:assert'
 
 import { failureOf, findCase, runCase } from '../../../test/support/case-helpers'
+import { asDouble } from '../../../test/support/casts'
 import { createScriptedHarness } from '../../../test/support/scripted-harness'
 import { CAPABILITIES_CASES } from './capabilities-cases'
 
@@ -107,7 +108,7 @@ function withNumericRead(capabilities: DatabaseCapabilities): DatabaseCapabiliti
   const commonReads = { ...capabilities.commonReads, store_size: 1 }
   return {
     ...capabilities,
-    commonReads: commonReads as unknown as DatabaseCapabilities['commonReads']
+    commonReads: asDouble<DatabaseCapabilities['commonReads']>(commonReads)
   }
 }
 

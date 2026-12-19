@@ -3,7 +3,9 @@
  *
  * Under `src/`, `scripts/` and `test/`: no suppression directive of the compiler, the linter or
  * the coverage tool. Under `src/`: no read of the process environment, no request-scoped provider,
- * and no comment that names a phase or a task. Anywhere in the repository: no `.gitkeep`.
+ * and no comment that names a phase or a task. In a spec: no focused test (`it.only`, `fit`, ...),
+ * which silently skips the rest of the suite, and no test disabled outright (`it.skip(...)`,
+ * `xit`, ...). Anywhere in the repository: no `.gitkeep`.
  *
  * The patterns are written with a bracketed character so this file does not match its own rules.
  * The only skipped tree is `scripts/__fixtures__`, where the gate scripts keep the violations they
@@ -128,6 +130,53 @@ function planningReferenceLines(text) {
   })
 }
 
+const TEST_FUNCTIONS = new Set(['it', 'test', 'describe'])
+const FOCUSED_FUNCTIONS = new Set(['fit', 'fdescribe'])
+const DISABLED_FUNCTIONS = new Set(['xit', 'xdescribe', 'xtest'])
+
+/** The identifier at the root of a property chain such as `it.skip.each`, or `undefined`. */
+function chainRoot(node) {
+  let current = node
+  while (ts.isPropertyAccessExpression(current)) current = current.expression
+  return ts.isIdentifier(current) ? current.text : undefined
+}
+
+/**
+ * Finds the focused and the disabled tests of a spec with the parser, so a string that spells
+ * `it.only` is not one. A conditional skip, `condition ? it : it.skip`, is a value and not a call.
+ *
+ * @param {string} text - The source text of a spec.
+ * @returns {{ line: number, rule: string }[]} One entry per focused or disabled test.
+ */
+function disabledTestLines(text) {
+  const sourceFile = ts.createSourceFile('spec.ts', text, ts.ScriptTarget.Latest, true)
+  const found = []
+  const lineOf = (node) => sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
+  const visit = (node) => {
+    if (
+      ts.isIdentifier(node) &&
+      ts.isCallExpression(node.parent) &&
+      node.parent.expression === node
+    ) {
+      if (FOCUSED_FUNCTIONS.has(node.text)) found.push({ line: lineOf(node), rule: 'focused-test' })
+      if (DISABLED_FUNCTIONS.has(node.text))
+        found.push({ line: lineOf(node), rule: 'disabled-test' })
+    }
+    if (ts.isPropertyAccessExpression(node) && TEST_FUNCTIONS.has(chainRoot(node) ?? '')) {
+      const isCalled =
+        (ts.isCallExpression(node.parent) && node.parent.expression === node) ||
+        ts.isPropertyAccessExpression(node.parent)
+      if (node.name.text === 'only') found.push({ line: lineOf(node), rule: 'focused-test' })
+      if (node.name.text === 'skip' && isCalled) {
+        found.push({ line: lineOf(node), rule: 'disabled-test' })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return found
+}
+
 /**
  * Checks one source file against the rules that apply to its location.
  *
@@ -156,7 +205,11 @@ function checkFile(path, text) {
           rule: 'planning-reference'
         }))
       : []
-  return [...matches, ...narration]
+  const isSpec = /\.(?:spec|e2e-spec)\.[cm]?ts$/.test(path)
+  const tests = isSpec
+    ? disabledTestLines(text).map(({ line, rule }) => ({ file: path, line, rule }))
+    : []
+  return [...matches, ...narration, ...tests]
 }
 
 /**

@@ -9,6 +9,7 @@
  * Mocks: the `pg` double stands in for the driver's pool; the clock is injected.
  */
 import { PoolDouble, poolDoubleClass } from '../../test/doubles/pg.double'
+import { asPool, asPoolClient, asPoolDouble } from '../../test/support/casts'
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from './driver-messages'
 import { attachPoolEvents, createInstrumentedPoolClass, readPoolFigures } from './instrumented-pool'
 
@@ -83,7 +84,7 @@ function build(now?: () => number, observer?: IDatabaseAdapterObserver): Fixture
       ...(now === undefined ? {} : { now })
     }
   )
-  return { ...spy, pool, double: pool as unknown as PoolDouble }
+  return { ...spy, pool, double: asPoolDouble(pool) }
 }
 
 /** An observer that throws from both methods, as a broken one would. */
@@ -133,7 +134,7 @@ describe('createInstrumentedPoolClass', () => {
       const got = await pool.connect()
 
       // Assert
-      expect(got).toBe(client as unknown as PoolClient)
+      expect(got).toBe(asPoolClient(client))
       expect(acquires).toStrictEqual([
         { pool: 'application', durationMs: 42.5, outcome: 'acquired' }
       ])
@@ -247,7 +248,7 @@ describe('createInstrumentedPoolClass', () => {
       // Assert
       expect(reportedBefore).toBe(1)
       expect(error).toBeUndefined()
-      expect(got).toBe(client as unknown as PoolClient)
+      expect(got).toBe(asPoolClient(client))
       expect(typeof done).toBe('function')
       expect(acquires).toStrictEqual([{ pool: 'application', durationMs: 4, outcome: 'acquired' }])
     })
@@ -392,7 +393,7 @@ describe('createInstrumentedPoolClass', () => {
       const got = await pool.connect()
 
       // Assert
-      expect(got).toBe(client as unknown as PoolClient)
+      expect(got).toBe(asPoolClient(client))
     })
 
     /** The promise form still rejects with the original error. */
@@ -423,7 +424,7 @@ describe('createInstrumentedPoolClass', () => {
       const [second] = await connectWithCallback(pool)
 
       // Assert
-      expect(first).toBe(client as unknown as PoolClient)
+      expect(first).toBe(asPoolClient(client))
       expect(second).toBe(failure)
     })
 
@@ -454,14 +455,13 @@ describe('createInstrumentedPoolClass', () => {
         { max: 3 },
         { pool: 'application', observer: spyObserver().observer, checkedOut }
       )
-      return { pool, double: pool as unknown as PoolDouble, checkedOut }
+      return { pool, double: asPoolDouble(pool), checkedOut }
     }
 
     /** A client of the promise form is recorded until it is released. */
     it('records a client of the promise form until it is released', async () => {
       // Scenario: the adapter can count what is still checked out at close.
       const { pool, checkedOut } = buildTracked()
-
       const client = await pool.connect()
       const sizeWhileHeld = checkedOut.size
       const isRecorded = checkedOut.has(client)
@@ -733,7 +733,7 @@ describe('createInstrumentedPoolClass', () => {
       )
 
       // Assert
-      expect((pool as unknown as PoolDouble).options).toMatchObject({
+      expect(asPoolDouble(pool).options).toMatchObject({
         max: 7,
         application_name: 'shop'
       })
@@ -751,7 +751,7 @@ describe('attachPoolEvents', () => {
     // Arrange
     const { observer, events } = spyObserver()
     const pool = new PoolDouble()
-    attachPoolEvents(pool as unknown as Pool, 'admin', observer)
+    attachPoolEvents(asPool(pool), 'admin', observer)
 
     // Act
     pool.emitConnect()
@@ -769,7 +769,7 @@ describe('attachPoolEvents', () => {
     // Arrange
     const { observer, events } = spyObserver()
     const pool = new PoolDouble()
-    attachPoolEvents(pool as unknown as Pool, 'application', observer)
+    attachPoolEvents(asPool(pool), 'application', observer)
     const failure = errorWith('Connection terminated unexpectedly')
 
     // Act
@@ -784,7 +784,7 @@ describe('attachPoolEvents', () => {
   it('keeps an idle error from being thrown', () => {
     // Arrange
     const pool = new PoolDouble()
-    attachPoolEvents(pool as unknown as Pool, 'application', spyObserver().observer)
+    attachPoolEvents(asPool(pool), 'application', spyObserver().observer)
 
     // Act
     const emit = (): void => {
@@ -806,7 +806,7 @@ describe('attachPoolEvents', () => {
   ])('absorbs a failure of the observer on %s', (_event, emit) => {
     // Arrange
     const pool = new PoolDouble()
-    attachPoolEvents(pool as unknown as Pool, 'admin', THROWING_OBSERVER)
+    attachPoolEvents(asPool(pool), 'admin', THROWING_OBSERVER)
 
     // Act
     const run = (): boolean => emit(pool)

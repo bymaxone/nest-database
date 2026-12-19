@@ -35,7 +35,7 @@ describe('event name set', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_EVENT_NAMES)).toBe(true)
     expect(() => {
-      ;(DATABASE_EVENT_NAMES as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_EVENT_NAMES, 'extra')
     }).toThrow(TypeError)
   })
 })

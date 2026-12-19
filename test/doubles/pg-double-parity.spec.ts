@@ -4,10 +4,10 @@
  * scripts its connections.
  */
 import { PARITY_SCENARIOS } from '../e2e/support/pg-parity-scenarios'
+import { asPoolDouble } from '../support/casts'
 import { poolDoubleClass } from './pg.double'
 
 import type { ParityDriver } from '../e2e/support/pg-parity-scenarios'
-import type { PoolDouble } from './pg.double'
 import type { Pool, PoolClient, PoolConfig } from 'pg'
 
 /** A statement a scenario scripts is answered once per run; the scenarios run each statement once. */
@@ -19,10 +19,10 @@ const DOUBLE_DRIVER: ParityDriver = {
     ...settings
   }),
   scriptRows: (pool: Pool, text: string, rows): void => {
-    ;(pool as unknown as PoolDouble).scriptStatement(text, { rows })
+    asPoolDouble(pool).scriptStatement(text, { rows })
   },
   failIdleClient: (pool: Pool, client: PoolClient): Promise<void> => {
-    ;(pool as unknown as PoolDouble).failIdleClient(client, new Error('terminating connection'))
+    asPoolDouble(pool).failIdleClient(client, new Error('terminating connection'))
     return Promise.resolve()
   }
 }

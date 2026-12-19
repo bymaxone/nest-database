@@ -35,7 +35,7 @@ describe('outage reason set', () => {
     expect(actual).toEqual(expected)
     expect(Object.isFrozen(DATABASE_OUTAGE_REASONS)).toBe(true)
     expect(() => {
-      ;(DATABASE_OUTAGE_REASONS as unknown as string[]).push('extra')
+      Array.prototype.push.call(DATABASE_OUTAGE_REASONS, 'extra')
     }).toThrow(TypeError)
   })
 })

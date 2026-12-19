@@ -17,6 +17,7 @@ import {
   rejectionOf,
   twoConnections
 } from '../../../test/support/admin-helpers'
+import { asDouble } from '../../../test/support/casts'
 
 import type { AdminRig } from '../../../test/support/admin-helpers'
 import type {
@@ -184,8 +185,7 @@ describe('DatabaseAdminService.listSlowOperations: parameters', () => {
     await admin.listSlowOperations({ limit: 3, minCalls: 2 })
 
     // Assert
-    const [params, context] =
-      (slowOperations.mock.calls as unknown as [unknown, unknown][])[0] ?? []
+    const [params, context] = asDouble<[unknown, unknown][]>(slowOperations.mock.calls)[0] ?? []
     const sent = JSON.stringify([
       params,
       { timeoutMs: (context as { timeoutMs: number }).timeoutMs }

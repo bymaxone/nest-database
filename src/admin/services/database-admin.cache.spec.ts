@@ -21,6 +21,7 @@ import {
   rejectionOf,
   twoConnections
 } from '../../../test/support/admin-helpers'
+import { asDouble } from '../../../test/support/casts'
 import { AdminReadCache } from '../cache/admin-read-cache'
 import { InFlightReads } from '../cache/in-flight-reads'
 
@@ -189,7 +190,6 @@ afterEach(() => {
   expect(jest.getTimerCount()).toBe(0)
   jest.useRealTimers()
 })
-
 describe('DatabaseAdminService cache: reuse within the lifetime', () => {
   /** The same read twice within the lifetime sends one statement; the second says where it came from. */
   it('answers a second identical read from the cache with the first read figures', async () => {
@@ -320,7 +320,7 @@ describe('DatabaseAdminService cache: reuse within the lifetime', () => {
 
     // Act
     const write = (): void => {
-      ;(items as unknown as unknown[]).length = 0
+      asDouble<unknown[]>(items).length = 0
     }
     const nested = (): void => {
       ;(items[0] as { name: string }).name = 'changed'

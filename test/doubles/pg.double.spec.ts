@@ -7,6 +7,7 @@
  * does what the specs of the adapter rely on.
  * Mocks: none; delays run on fake timers.
  */
+import { asClientDouble, asDouble } from '../support/casts'
 import { ClientDouble, PoolDouble, StatementBoard, poolDoubleClass } from './pg.double'
 
 import type { PoolClient } from 'pg'
@@ -26,7 +27,7 @@ const MESSAGES = {
  * @returns The client the pool handed out.
  */
 async function connectClient(pool: PoolDouble): Promise<ClientDouble> {
-  return (await pool.connect()) as unknown as ClientDouble
+  return asClientDouble(await pool.connect())
 }
 
 describe('PoolDouble', () => {
@@ -345,7 +346,7 @@ describe('PoolDouble', () => {
       const connect = (callback: (error?: Error, client?: PoolClient) => void): void => {
         callback()
       }
-      pool.connect = connect as unknown as PoolDouble['connect']
+      pool.connect = asDouble<PoolDouble['connect']>(connect)
 
       // Act
       const outcome = await pool.query('SELECT 1').catch((error: unknown) => error)

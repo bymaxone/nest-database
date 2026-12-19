@@ -9,6 +9,7 @@
  * Mocks: the `pg` double stands in for the pool; time is advanced with fake timers.
  */
 import { PoolDouble } from '../../test/doubles/pg.double'
+import { asPool } from '../../test/support/casts'
 import { PostgresPingTimeoutError, pingPool } from './postgres-ping'
 import { PING } from './sql/ping.sql'
 
@@ -37,7 +38,7 @@ function harness(): Harness {
   const controller = new AbortController()
   return {
     double,
-    pool: double as unknown as Pool,
+    pool: asPool(double),
     controller,
     context: { timeoutMs: TIMEOUT_MS, signal: controller.signal }
   }

@@ -10,6 +10,7 @@ import 'reflect-metadata'
 
 import { createFakeAdapter } from '@bymax-one/nest-database/testing'
 
+import { asDouble } from '../../../test/support/casts'
 import { readLiveConfig } from './read-live-config'
 
 import type { AdminReadRequest, AdminReadRunner } from './admin-read-runner'
@@ -37,7 +38,7 @@ function stub(scripts: Partial<Record<string, Script>>): AdminReadRunner {
   const run = (request: AdminReadRequest<never, never>): Promise<unknown> =>
     scripts[request.read]?.(request) ??
     Promise.resolve({ ...BASE, status: 'ok', data: 'v' } as AdminReadEnvelope<string>)
-  return { run } as unknown as AdminReadRunner
+  return asDouble<AdminReadRunner>({ run })
 }
 
 /** The capabilities of the fake adapter, every optional read on. */

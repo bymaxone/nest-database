@@ -13,11 +13,11 @@ import { TLSSocket } from 'node:tls'
 import { Client } from 'pg'
 
 import { cancelOnServer } from '../../../src/postgres/server-cancel'
+import { asPoolClient } from '../../support/casts'
 import { pollUntil } from '../support/poll'
 import { TEST_TIMEOUT_MS } from './admin-fixture'
 
 import type { AddressInfo, Server, Socket } from 'node:net'
-import type { PoolClient } from 'pg'
 
 /** The protocol code of an SSL request and of a cancel request. */
 const SSL_REQUEST_CODE = 80877103
@@ -89,7 +89,7 @@ describe('the cancel over TLS', () => {
       const client = new Client({ host: '127.0.0.1', port, ssl: { rejectUnauthorized: false } })
       Object.assign(client, { processID: 4321, secretKey: 8765 })
 
-      cancelOnServer(client as unknown as PoolClient)
+      cancelOnServer(asPoolClient(client))
 
       await pollUntil(
         'the cancel request reaches the TLS endpoint',

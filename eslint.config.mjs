@@ -176,6 +176,13 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-unnecessary-type-parameters': 'off' }
   },
 
+  // `asDouble<T>` is the caller's claim about what a stand-in is, so its type parameter cannot
+  // appear twice.
+  {
+    files: ['test/support/casts.ts'],
+    rules: { '@typescript-eslint/no-unnecessary-type-parameters': 'off' }
+  },
+
   // The library reads no environment variable: everything comes through the module options.
   {
     files: ['src/**/*.ts'],

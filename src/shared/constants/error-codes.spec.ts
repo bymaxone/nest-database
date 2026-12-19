@@ -6,6 +6,7 @@
  * be changed at run time.
  * Mocks: none.
  */
+import { asDouble } from '../../../test/support/casts'
 import { DATABASE_ERROR_CODES } from './error-codes'
 
 /** The catalog as the specification states it, in order. */
@@ -100,7 +101,7 @@ describe('DATABASE_ERROR_CODES', () => {
    */
   it('is frozen and refuses assignment and addition', () => {
     // Arrange
-    const catalog = DATABASE_ERROR_CODES as unknown as Record<string, string>
+    const catalog = asDouble<Record<string, string>>(DATABASE_ERROR_CODES)
 
     // Act
     const isFrozen = Object.isFrozen(DATABASE_ERROR_CODES)

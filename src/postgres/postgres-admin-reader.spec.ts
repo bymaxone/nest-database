@@ -10,6 +10,7 @@
  */
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
+import { asPool } from '../../test/support/casts'
 import { createPostgresAdminReader } from './postgres-admin-reader'
 import { readAdminAccess } from './reads/admin-access.read'
 import { readDatasets } from './reads/datasets.read'
@@ -38,7 +39,7 @@ jest.mock('./reads/slow-operations.read')
 jest.mock('./reads/store-size.read')
 
 /** The admin pool the getter returns. */
-const ADMIN_POOL = { name: 'admin pool' } as unknown as Pool
+const ADMIN_POOL = asPool({ name: 'admin pool' })
 
 /** The context every call carries. */
 const CONTEXT: DatabaseReadContext = { timeoutMs: 1000, signal: new AbortController().signal }

@@ -12,6 +12,7 @@ import { createRequire } from 'node:module'
 
 import { DATABASE_ERROR_CODES, DatabaseException } from '@bymax-one/nest-database'
 
+import { asDouble } from '../../test/support/casts'
 import { loadPg, readDriverVersion } from './load-driver'
 
 import type * as NodeModule from 'node:module'
@@ -172,9 +173,11 @@ describe('readDriverVersion', () => {
   /** A driver whose `exports` hide the manifest yields `null`, not a read of a private path. */
   it('returns null when the driver hides its manifest', () => {
     // Scenario: Node refuses the subpath with ERR_PACKAGE_PATH_NOT_EXPORTED.
-    createRequireMock.mockReturnValueOnce((() => {
-      throw resolutionError('ERR_PACKAGE_PATH_NOT_EXPORTED', 'Package subpath is not defined')
-    }) as unknown as NodeJS.Require)
+    createRequireMock.mockReturnValueOnce(
+      asDouble<NodeJS.Require>(() => {
+        throw resolutionError('ERR_PACKAGE_PATH_NOT_EXPORTED', 'Package subpath is not defined')
+      })
+    )
 
     expect(readDriverVersion()).toBeNull()
   })
@@ -187,7 +190,7 @@ describe('readDriverVersion', () => {
     ['a text manifest', 'not an object']
   ])('returns null for %s', (_label, manifest) => {
     // Scenario: only a string is a version.
-    createRequireMock.mockReturnValueOnce((() => manifest) as unknown as NodeJS.Require)
+    createRequireMock.mockReturnValueOnce(asDouble<NodeJS.Require>(() => manifest))
 
     expect(readDriverVersion()).toBeNull()
   })
@@ -196,7 +199,7 @@ describe('readDriverVersion', () => {
   it('resolves the manifest from the location of the module', () => {
     // Scenario: the resolution path is the module's own, so the driver found is the one it imports.
     const resolver = jest.fn().mockReturnValue({ version: '1.2.3' })
-    createRequireMock.mockReturnValueOnce(resolver as unknown as NodeJS.Require)
+    createRequireMock.mockReturnValueOnce(asDouble<NodeJS.Require>(resolver))
 
     const version = readDriverVersion()
 

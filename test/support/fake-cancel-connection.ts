@@ -7,6 +7,8 @@
  */
 import { EventEmitter } from 'node:events'
 
+import { asPoolClient } from './casts'
+
 import type { PoolClient } from 'pg'
 
 /** One call the cancel made on a connection it built. */
@@ -90,14 +92,14 @@ export function createCancelFixture(
       connections.push(this)
     }
   }
-  const client = {
+  const client = asPoolClient({
     connection: new Recording(undefined),
     processID: 4242,
     secretKey: 99,
     host: 'db.example.test',
     port: 5432,
     ...members
-  } as unknown as PoolClient
+  })
   connections.length = 0
   return { connections, client }
 }

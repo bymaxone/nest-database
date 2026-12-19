@@ -12,6 +12,7 @@ import {
   READ_ENVELOPE_SET_LIMITS
 } from '../../src/postgres/sql/read-envelope.sql'
 import { PoolDouble } from '../doubles/pg.double'
+import { asPool } from './casts'
 
 import type { DatabaseReadContext } from '@bymax-one/nest-database'
 import type { Pool } from 'pg'
@@ -34,7 +35,7 @@ export interface ReadHarness {
  */
 export function readHarness(): ReadHarness {
   const double = new PoolDouble()
-  return { double, pool: double as unknown as Pool }
+  return { double, pool: asPool(double) }
 }
 
 /**
