@@ -141,6 +141,14 @@ function chainRoot(node) {
   return ts.isIdentifier(current) ? current.text : undefined
 }
 
+/** Whether an identifier starts a property chain, or is itself, that is called: `fit.each(rows)`. */
+function isCalledChain(identifier) {
+  let top = identifier
+  while (ts.isPropertyAccessExpression(top.parent) && top.parent.expression === top)
+    top = top.parent
+  return ts.isCallExpression(top.parent) && top.parent.expression === top
+}
+
 /**
  * Finds the focused and the disabled tests of a spec with the parser, so a string that spells
  * `it.only` is not one. A conditional skip, `condition ? it : it.skip`, is a value and not a call.
@@ -153,11 +161,8 @@ function disabledTestLines(text) {
   const found = []
   const lineOf = (node) => sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
   const visit = (node) => {
-    const isReceiverOrCallee =
-      ts.isIdentifier(node) &&
-      (ts.isCallExpression(node.parent) || ts.isPropertyAccessExpression(node.parent)) &&
-      node.parent.expression === node
-    if (isReceiverOrCallee) {
+    const isCalledAlias = ts.isIdentifier(node) && isCalledChain(node)
+    if (isCalledAlias) {
       if (FOCUSED_FUNCTIONS.has(node.text)) found.push({ line: lineOf(node), rule: 'focused-test' })
       if (DISABLED_FUNCTIONS.has(node.text))
         found.push({ line: lineOf(node), rule: 'disabled-test' })

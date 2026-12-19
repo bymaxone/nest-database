@@ -110,6 +110,10 @@ describe('check-source-hygiene', () => {
       'src/a.spec.ts',
       "const run = major === 15 ? it : it.skip\n// it.only is refused\nconst text = 'xit(a)'\nrun('a', () => undefined)\n"
     )
+    plant(
+      'src/b.spec.ts',
+      "const fit = { label: 'a' }\nconst xit = fit.label\nexport const text = `${xit}${fit.label.length}`\n"
+    )
     plant('src/helper.ts', 'export const only = (it as { only: unknown }).only\n')
 
     // Act
