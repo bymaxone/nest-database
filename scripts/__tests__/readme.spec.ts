@@ -113,7 +113,7 @@ describe('README.md', () => {
     }
   )
 
-  it.each(Object.values(DATABASE_ERROR_CODES))('documents the error code %s', (code) => {
+  it.each(Object.values(DATABASE_ERROR_CODES))('documents error code %#', (code) => {
     // Scenario: a code of the catalogue is absent from the README.
     expect(README).toContain(`\`${code}\``)
   })
@@ -126,7 +126,7 @@ describe('README.md', () => {
     DATABASE_POOL_EVENTS_METRIC,
     DATABASE_ADMIN_READS_METRIC,
     DATABASE_ADMIN_CACHE_HITS_METRIC
-  ])('documents the metric %s', (metric) => {
+  ])('documents metric %#', (metric) => {
     // Scenario: a metric name is absent from the README.
     expect(README).toContain(`\`${metric}\``)
   })
@@ -136,7 +136,7 @@ describe('README.md', () => {
     expect(README).toContain(`\`${code}\``)
   })
 
-  it.each([...OPERATION_TEXT_WITHHELD_REASONS])('documents the withholding reason %s', (reason) => {
+  it.each([...OPERATION_TEXT_WITHHELD_REASONS])('documents withholding reason %#', (reason) => {
     // Scenario: a reason an operation text is withheld is absent from the README.
     expect(README).toContain(`\`${reason}\``)
   })

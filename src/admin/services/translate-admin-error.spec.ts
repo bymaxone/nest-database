@@ -84,7 +84,7 @@ describe('translateAdminError', () => {
     [DATABASE_ERROR_CODES.ADMIN_BUSY],
     [DATABASE_ERROR_CODES.READ_TIMEOUT],
     [DATABASE_ERROR_CODES.UNKNOWN_SECTION]
-  ])('passes %s through by identity', (code) => {
+  ])('passes code %# through by identity', (code) => {
     // Arrange
     const error = new DatabaseException(code)
     const { context, asked } = contextFor()
@@ -196,7 +196,7 @@ describe('toReadOutcome', () => {
     [DATABASE_ERROR_CODES.READ_TIMEOUT, 'timeout'],
     [DATABASE_ERROR_CODES.ADMIN_BUSY, 'busy'],
     [DATABASE_ERROR_CODES.UNAVAILABLE, 'unavailable']
-  ])('counts %s as %s', (code, outcome) => {
+  ])('counts code %# as its outcome', (code, outcome) => {
     // Arrange / Act / Assert
     expect(toReadOutcome(new DatabaseException(code), false)).toBe(outcome)
   })
@@ -206,7 +206,7 @@ describe('toReadOutcome', () => {
     [DATABASE_ERROR_CODES.NOT_READY],
     [DATABASE_ERROR_CODES.ADMIN_READ_FAILED],
     [DATABASE_ERROR_CODES.INVALID_QUERY]
-  ])('counts %s as error', (code) => {
+  ])('counts code %# as error', (code) => {
     // Arrange / Act / Assert
     expect(toReadOutcome(new DatabaseException(code), false)).toBe('error')
   })

@@ -254,7 +254,7 @@ describe('findOutageReason', () => {
 
   /** Every member of the closed set is accepted. */
   it.each(DATABASE_OUTAGE_REASONS.map((reason) => [reason]))(
-    'accepts the reason %s',
+    'accepts reason %#',
     (reason: string) => {
       // Arrange / Act
       const found = findOutageReason(new Error('x'), [answering(reason)], {
