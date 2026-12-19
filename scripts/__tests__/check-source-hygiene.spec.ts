@@ -84,7 +84,12 @@ describe('check-source-hygiene', () => {
     ['fdescribe.each', "fdescribe.each([1])('a', () => undefined)", 'focused-test'],
     ['xit.each', "xit.each([1])('a', () => undefined)", 'disabled-test'],
     ['xdescribe.each', "xdescribe.each([1])('a', () => undefined)", 'disabled-test'],
-    ['xtest.each', "xtest.each([1])('a', () => undefined)", 'disabled-test']
+    ['xtest.each', "xtest.each([1])('a', () => undefined)", 'disabled-test'],
+    ['it.each tag after only', "it.only.each`a`('a', () => undefined)", 'focused-test'],
+    ['fit.each tag', "fit.each`a`('a', () => undefined)", 'focused-test'],
+    ['it.skip.each tag', "it.skip.each`a`('a', () => undefined)", 'disabled-test'],
+    ['xdescribe.each tag', "xdescribe.each`a`('a', () => undefined)", 'disabled-test'],
+    ['it.skip.each call', "it.skip.each([1])('a', () => undefined)", 'disabled-test']
   ])('fails on %s in a spec', (_name, statement, rule) => {
     // Arrange
     plant('src/a.spec.ts', `describe('x', () => {\n  ${statement}\n})\n`)

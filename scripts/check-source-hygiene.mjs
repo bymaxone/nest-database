@@ -131,27 +131,42 @@ function planningReferenceLines(text) {
 }
 
 const TEST_FUNCTIONS = new Set(['it', 'test', 'describe'])
-const FOCUSED_FUNCTIONS = new Set(['fit', 'fdescribe'])
-const DISABLED_FUNCTIONS = new Set(['xit', 'xdescribe', 'xtest'])
+const FOCUSED_ALIASES = new Set(['fit', 'fdescribe'])
+const DISABLED_ALIASES = new Set(['xit', 'xdescribe', 'xtest'])
 
-/** The identifier at the root of a property chain such as `it.skip.each`, or `undefined`. */
-function chainRoot(node) {
-  let current = node
-  while (ts.isPropertyAccessExpression(current)) current = current.expression
-  return ts.isIdentifier(current) ? current.text : undefined
-}
-
-/** Whether an identifier starts a property chain, or is itself, that is called: `fit.each(rows)`. */
-function isCalledChain(identifier) {
-  let top = identifier
-  while (ts.isPropertyAccessExpression(top.parent) && top.parent.expression === top)
-    top = top.parent
-  return ts.isCallExpression(top.parent) && top.parent.expression === top
+/**
+ * Reads a property chain such as `it.skip.each`: its identifiers from the root, and whether the
+ * chain is invoked, as a callee or as the tag of a template (`it.each\`table\``).
+ *
+ * @param {import('typescript').Node} top - The outermost node of the chain.
+ * @returns {{ names: string[], isInvoked: boolean } | undefined} Undefined when the chain does not
+ *   start at an identifier, as in `(await x).only`.
+ */
+function readChain(top) {
+  const names = []
+  let current = top
+  while (ts.isPropertyAccessExpression(current)) {
+    names.unshift(current.name.text)
+    current = current.expression
+  }
+  if (!ts.isIdentifier(current)) return undefined
+  names.unshift(current.text)
+  const { parent } = top
+  const isInvoked =
+    (ts.isCallExpression(parent) && parent.expression === top) ||
+    (ts.isTaggedTemplateExpression(parent) && parent.tag === top)
+  return { names, isInvoked }
 }
 
 /**
  * Finds the focused and the disabled tests of a spec with the parser, so a string that spells
- * `it.only` is not one. A conditional skip, `condition ? it : it.skip`, is a value and not a call.
+ * `it.only` is not one. Each property chain is judged once, from its outermost node:
+ * - `it.only`, `test.only.each`, `describe.only` focus, invoked or not;
+ * - `fit` and `fdescribe`, with or without `.each`, focus when invoked;
+ * - `it.skip`, `describe.skip.each`, `xit`, `xdescribe`, `xtest`, with or without `.each`, disable
+ *   when invoked, so `condition ? it : it.skip`, which only names the function, is allowed;
+ * - a local value that merely carries one of these names, `const fit = {}; fit.label`, is not
+ *   invoked and is allowed.
  *
  * @param {string} text - The source text of a spec.
  * @returns {{ line: number, rule: string }[]} One entry per focused or disabled test.
@@ -159,21 +174,25 @@ function isCalledChain(identifier) {
 function disabledTestLines(text) {
   const sourceFile = ts.createSourceFile('spec.ts', text, ts.ScriptTarget.Latest, true)
   const found = []
-  const lineOf = (node) => sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
   const visit = (node) => {
-    const isCalledAlias = ts.isIdentifier(node) && isCalledChain(node)
-    if (isCalledAlias) {
-      if (FOCUSED_FUNCTIONS.has(node.text)) found.push({ line: lineOf(node), rule: 'focused-test' })
-      if (DISABLED_FUNCTIONS.has(node.text))
-        found.push({ line: lineOf(node), rule: 'disabled-test' })
-    }
-    if (ts.isPropertyAccessExpression(node) && TEST_FUNCTIONS.has(chainRoot(node) ?? '')) {
-      const isCalled =
-        (ts.isCallExpression(node.parent) && node.parent.expression === node) ||
-        ts.isPropertyAccessExpression(node.parent)
-      if (node.name.text === 'only') found.push({ line: lineOf(node), rule: 'focused-test' })
-      if (node.name.text === 'skip' && isCalled) {
-        found.push({ line: lineOf(node), rule: 'disabled-test' })
+    const isChainStart =
+      (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
+    const chain = isChainStart ? readChain(node) : undefined
+    if (chain !== undefined) {
+      const [root = '', ...members] = chain.names
+      const isTestRoot = TEST_FUNCTIONS.has(root)
+      const rule =
+        (isTestRoot && members.includes('only')) || (chain.isInvoked && FOCUSED_ALIASES.has(root))
+          ? 'focused-test'
+          : (chain.isInvoked && isTestRoot && members.includes('skip')) ||
+              (chain.isInvoked && DISABLED_ALIASES.has(root))
+            ? 'disabled-test'
+            : undefined
+      if (rule !== undefined) {
+        const line = sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1
+        found.push({ line, rule })
       }
     }
     ts.forEachChild(node, visit)
