@@ -1863,7 +1863,8 @@ the boot reads the admin role's access (§11.7) and refuses with `database.inval
 the error is thrown. It refuses only what that read sees: it does not see `EXECUTE` on a
 `SECURITY DEFINER` function, or `rolbypassrls`; a scan cut at
 its limit that found nothing answers `null` and does not refuse; a role read that throws does
-refuse the boot, with the error the read raised. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
+refuse the boot: with `database.unavailable` (the closed `reason`, the driver's error on `cause`) when the error is a recognised
+outage, with the error the read raised otherwise. `applicationName` is a string of at most 57 UTF-8 bytes without control characters
 (C0, DEL, C1), so that the name and the suffix fit the 63 bytes the server keeps; any other value
 is refused with `database.invalid_options` naming `applicationName`. The wait for an admin connection is bounded per read, because the read's time limit
 reaches the adapter only in its `DatabaseReadContext`: the reader stops waiting at `timeoutMs`,

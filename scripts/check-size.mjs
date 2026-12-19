@@ -17,13 +17,13 @@ import { brotliCompressSync, constants } from 'node:zlib'
 /**
  * Budget in bytes of brotli-compressed `index.mjs`, keyed by the directory under `dist/`: the
  * measured size plus 30 bytes (measured: server 12,495, admin 13,272, observability 3,304,
- * postgres 15,924, testing 12,887, shared 2,074).
+ * postgres 15,988, testing 12,887, shared 2,074).
  */
 export const BUDGETS_BYTES = Object.freeze({
   server: 12_525,
   admin: 13_302,
   observability: 3_334,
-  postgres: 15_954,
+  postgres: 16_018,
   testing: 12_917,
   shared: 2_104
 })

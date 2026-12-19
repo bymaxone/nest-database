@@ -84,7 +84,7 @@ export interface PostgresAdminOptions {
    * views, foreign tables and sequences, and the same for the roles it can switch to. It does not
    * see `EXECUTE` on a `SECURITY DEFINER` function, or `rolbypassrls`. An answer the server could
    * not give, or a scan cut at its limit that found nothing, does not refuse; a read that throws does refuse the boot, with the
-   * error the read raised. Default: `false`.
+   * error the read raised, except a recognised outage, which is `database.unavailable` with the driver's error on `cause`. Default: `false`.
    */
   shouldRefuseWritableRole?: boolean
 }

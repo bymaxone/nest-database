@@ -104,11 +104,16 @@ const ADMIN_ROLE_CHECK_TIMEOUT_MS = 10_000
  * An answer the server could not give, a role the read was refused for or a figure that stayed
  * `null`, does not refuse: only a `true` does. The pools are closed before the refusal leaves.
  *
+ * A connection the server or the network refused leaves as `database.unavailable` with the closed
+ * reason, never as the driver's error, whose message names the host, the role or the database.
+ *
  * @param pools - The pools just built.
+ * @param connectionName - The name this adapter was registered under.
  * @throws DatabaseException `database.invalid_options` naming `admin.shouldRefuseWritableRole`
- *   when the role is a superuser or can write; the read's own error when the read failed.
+ *   when the role is a superuser or can write; `database.unavailable` with the driver's error on
+ *   `cause` when the error is a recognised outage; the read's own error otherwise.
  */
-async function refuseWritableAdminRole(pools: PoolPair): Promise<void> {
+async function refuseWritableAdminRole(pools: PoolPair, connectionName: string): Promise<void> {
   try {
     const outcome = await readAdminAccess(pools.admin, {
       timeoutMs: ADMIN_ROLE_CHECK_TIMEOUT_MS,
@@ -122,7 +127,16 @@ async function refuseWritableAdminRole(pools: PoolPair): Promise<void> {
     }
   } catch (error) {
     await closePools(pools, 0)
-    throw error
+    const reason = classifyPostgresError(error)
+    if (reason === null) {
+      throw error
+    }
+    throw new DatabaseException(
+      DATABASE_ERROR_CODES.UNAVAILABLE,
+      { connection: connectionName, reason },
+      undefined,
+      { cause: error }
+    )
   }
 }
 
@@ -150,7 +164,7 @@ async function runOpen(
   runtime.phase = { state: 'open', pools }
   if (resolved.shouldRefuseWritableAdminRole) {
     try {
-      await refuseWritableAdminRole(pools)
+      await refuseWritableAdminRole(pools, context.connectionName)
     } catch (error) {
       runtime.phase = { state: 'closed' }
       throw error
