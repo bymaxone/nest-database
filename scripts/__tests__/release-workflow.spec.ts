@@ -204,6 +204,8 @@ describe('release.yml publish job', () => {
     const step = publish.slice(publish.indexOf('- name: Create the GitHub release'))
     expect(step).toContain("if: github.event_name == 'push'")
     expect(step).toContain('gh release create "$TAG" --verify-tag')
+    // The job has no checkout, so gh has no git remote to name the repository from.
+    expect(step).toContain('GH_REPO: ${{ github.repository }}')
     expect(publish.indexOf('--provenance')).toBeLessThan(publish.indexOf('gh release create'))
   })
 

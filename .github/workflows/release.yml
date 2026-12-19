@@ -356,6 +356,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TARBALL: ${{ needs.gates.outputs.tarball }}
           TAG: ${{ github.ref_name }}
         run: |
