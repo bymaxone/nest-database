@@ -63,7 +63,7 @@ jobs:
     steps:
       - name: Harden runner
         # Egress is audited, not blocked: the report lists every host the job reached.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Check out the repository
@@ -119,7 +119,7 @@ jobs:
       sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Check out the repository
@@ -221,7 +221,7 @@ jobs:
           ]
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Check out the repository
@@ -267,7 +267,7 @@ jobs:
       id-token: write
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           # The job that holds the publish token reaches only what a publish needs.
           egress-policy: block
