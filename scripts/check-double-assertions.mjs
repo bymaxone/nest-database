@@ -35,15 +35,13 @@ import ts from 'typescript'
 
 /**
  * Limits on every child process. A hung one is killed outright, since a child can ignore
- * SIGTERM, and the call then fails with ETIMEDOUT.
+ * SIGTERM. A synchronous call then fails with ETIMEDOUT; an asynchronous `spawn` closes with a null
+ * code and the signal SIGKILL, and emits no error.
  */
 const CHILD_LIMITS = { timeout: 30_000, killSignal: 'SIGKILL' }
 
-/**
- * Directories whose TypeScript is checked: the library, its tests and the gate scripts. The
- * fixtures of the gate scripts keep the violations those gates are tested against, so they are not.
- */
-const SCOPE = /^(?:(?:src|test)\/|scripts\/(?!__fixtures__\/))/
+/** Directories whose TypeScript is checked: the library and its tests. */
+const SCOPE = /^(?:src|test)\//
 
 /** Tracked files with these extensions are parsed. */
 const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts)$/

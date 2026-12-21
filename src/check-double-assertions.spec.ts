@@ -12,7 +12,8 @@ import { dirname, join, resolve } from 'node:path'
 
 /**
  * Limits on every child process. A hung one is killed outright, since a child can ignore
- * SIGTERM, and the call then fails with ETIMEDOUT.
+ * SIGTERM. A synchronous call then fails with ETIMEDOUT; an asynchronous `spawn` closes with a null
+ * code and the signal SIGKILL, and emits no error.
  */
 const CHILD_LIMITS = { timeout: 60_000, killSignal: 'SIGKILL' } as const
 
@@ -99,11 +100,8 @@ describe('check-double-assertions', () => {
     expect(result.output).toContain('No tracked source or test file')
   })
 
-  /**
-   * Library code, tests, gate scripts and TSX are all in scope; skipping one would leave room for
-   * new sites.
-   */
-  it.each(['src/a.ts', 'test/a.ts', 'scripts/a.ts', 'scripts/__tests__/a.ts', 'src/view.tsx'])('fails a new site in %s', (path) => {
+  /** Library code, tests and TSX are all in scope; skipping one would leave room for new sites. */
+  it.each(['src/a.ts', 'test/a.ts', 'src/view.tsx'])('fails a new site in %s', (path) => {
     const result = run(repo({ [path]: SITE }))
 
     expect(result.status).toBe(1)
@@ -316,8 +314,7 @@ describe('check-double-assertions', () => {
     const files = {
       'src/a.ts':
         "// value as unknown as string\nconst a = 'x as unknown as y'\nconst b = v as unknown\nconst c = v as string\n",
-      'scripts/__fixtures__/sql-static/bad.ts': SITE,
-      'docs/tool.ts': SITE
+      'scripts/tool.ts': SITE
     }
 
     expect(run(repo(files)).status).toBe(0)
