@@ -167,6 +167,18 @@ jobs:
             echo "sha256=$sha256"
           } >> "$GITHUB_OUTPUT"
           tar -tzf "$out/$file" | sed 's/^/  /'
+      - name: Gates on the tarball
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          set -euo pipefail
+          # The gates get a copy: the smoke test installs dependencies freshly and must never have
+          # the file that is published within reach.
+          mkdir -p "$RUNNER_TEMP/gate"
+          cp "$RUNNER_TEMP/package/$TARBALL" "$RUNNER_TEMP/gate/$TARBALL"
+          export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"
+          # One script that runs them all: ci.yml runs the same one, so a stale gate fails the pull request.
+          pnpm check:package
       - name: Prove that the tarball carries the verified build
         env:
           TARBALL: ${{ steps.pack.outputs.tarball }}

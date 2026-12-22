@@ -137,6 +137,23 @@ describe('release.yml', () => {
     )
   })
 
+  it('runs the package gates on a copy of the packed tarball, in the release and in CI', () => {
+    // Scenario: the release smoke-tests a tarball other than the one it publishes, or CI and the
+    // release run different package gates, so a stale gate fails only at release time.
+    const CI = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+    const gates = jobText('gates')
+    expect(MANIFEST.scripts['check:package']).toBe(
+      'test -n "$PACKAGE_TARBALL" && attw "$PACKAGE_TARBALL" --profile esm-only && node scripts/smoke/run-smoke.mjs'
+    )
+    expect(gates).toContain('export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"')
+    expect(gates).toContain('cp "$RUNNER_TEMP/package/$TARBALL" "$RUNNER_TEMP/gate/$TARBALL"')
+    expect(gates.indexOf('pnpm check:package')).toBeGreaterThan(gates.indexOf('id: pack'))
+    expect(gates.indexOf('pnpm check:package')).toBeLessThan(gates.indexOf('Upload the package'))
+    expect(CI).toContain('npm pack --ignore-scripts --pack-destination "$out"')
+    expect(CI).toContain('export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"')
+    expect(CI.split('pnpm check:package')).toHaveLength(2)
+  })
+
   it('runs `pnpm verify` and `pnpm check:threats` before a publish from the working tree', () => {
     // Scenario: `pnpm release` from a checkout publishes a package no gate has checked.
     expect(MANIFEST.scripts.prepublishOnly).toBe('pnpm verify && pnpm check:threats')

@@ -75,6 +75,7 @@
     "api:update": "node scripts/check-api.mjs --update",
     "smoke": "node scripts/smoke/run-smoke.mjs",
     "check:exports": "attw --pack . --profile esm-only",
+    "check:package": "test -n \"$PACKAGE_TARBALL\" && attw \"$PACKAGE_TARBALL\" --profile esm-only && node scripts/smoke/run-smoke.mjs",
     "size": "node scripts/check-dist-fresh.mjs && node scripts/check-size.mjs",
     "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
     "test:cov": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage",
