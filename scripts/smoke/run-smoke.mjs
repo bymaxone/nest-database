@@ -12,6 +12,8 @@
  * projects are removed afterwards, whatever the outcome.
  *
  * Usage: `node scripts/smoke/run-smoke.mjs`. Exits non-zero on any failure, printing its output.
+ * When `PACKAGE_TARBALL` names a file, that file is installed instead of a fresh `pnpm pack`, so the
+ * test sees the artifact that ships; the file is never removed.
  */
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -130,7 +132,9 @@ export function packTarball(root, destination) {
 export function runSmoke(root) {
   const scratch = mkdtempSync(join(tmpdir(), 'nest-database-smoke-'))
   try {
-    const tarball = packTarball(root, scratch)
+    const given = process.env.PACKAGE_TARBALL
+    const tarball =
+      given === undefined || given === '' ? packTarball(root, scratch) : resolve(given)
     return [true, false].flatMap((hasDriver) => runScratchProject(scratch, tarball, hasDriver))
   } finally {
     rmSync(scratch, { recursive: true, force: true })

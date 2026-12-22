@@ -47,6 +47,28 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run every gate
         run: pnpm verify
+      # The same two steps the release runs on the tarball it publishes: packed with `npm pack`, the
+      # way the release packs, then the package gates on a copy of it.
+      - name: Pack the package
+        id: pack
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/package"
+          mkdir -p "$out" "$RUNNER_TEMP/gate"
+          npm pack --ignore-scripts --pack-destination "$out" > "$RUNNER_TEMP/pack.log" 2>&1 || { cat "$RUNNER_TEMP/pack.log"; exit 1; }
+          set -- "$out"/*.tgz
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "::error title=package::Packing must produce exactly one tarball."
+            exit 1
+          fi
+          cp "$1" "$RUNNER_TEMP/gate/"
+          echo "tarball=$(basename "$1")" >> "$GITHUB_OUTPUT"
+      - name: Gates on the tarball
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          export PACKAGE_TARBALL="$RUNNER_TEMP/gate/$TARBALL"
+          pnpm check:package
       # A pull request may not widen a frozen baseline: each gate compares its baseline with the
       # one on the base branch. A baseline the base branch does not carry yet has nothing to
       # compare with, so its gate is skipped until the base branch has it.
