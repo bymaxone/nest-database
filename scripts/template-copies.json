@@ -1,5 +1,5 @@
 {
-  "commit": "fffd4c6424fa6fa6924ff69bcfe6920e7f91afef",
+  "commit": "6a6d10d82bdeded7b481723e43a51e5c31c25ced",
   "templates": {
     "check-dist-fresh": ["scripts/check-dist-fresh.mjs", "scripts/check-dist-fresh.test.mjs"],
     "check-double-assertions": [
