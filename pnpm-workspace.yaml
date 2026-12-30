@@ -27,11 +27,12 @@ overrides:
   # glob up to 14.0.5 carries GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c.
   'glob@10': '^14.0.6'
   'glob@13': '^14.0.6'
-  # minimatch from 7.0.0 to 11.0.7 carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. The 11 line
-  # needs its own entry: parents that ask for ^11 are not matched by the selectors for older majors.
-  'minimatch@9': '^11.0.10'
-  'minimatch@10': '^11.0.10'
-  'minimatch@11': '^11.0.10'
+  # minimatch from 7.0.0 to 11.0.7 carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, and 11.0.0 to
+  # 11.0.24 carries GHSA-p9q2-3w37-w9wr (medium, compile-time CPU use), so the floor is 11.0.25. The 11
+  # line needs its own entry: parents that ask for ^11 are not matched by the selectors for older majors.
+  'minimatch@9': '^11.0.25'
+  'minimatch@10': '^11.0.25'
+  'minimatch@11': '^11.0.25'
   # qs up to 6.16.0 carries GHSA-q8mj-m7cp-5q26 and GHSA-6pq8-jhm2-2vcw, reached through supertest and
   # @stryker-mutator/core.
   'qs': '^6.16.1'
