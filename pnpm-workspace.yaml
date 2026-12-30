@@ -24,9 +24,12 @@ allowBuilds:
 # dependency. Each entry floors the package rather than a window of it, so it cannot fall out of
 # scope as the resolved version moves. Drop an entry once its parents' own ranges are above the floor.
 overrides:
-  # glob up to 14.0.5 carries GHSA-c6wh-w8c3-cv3g and GHSA-qxr8-q827-836c.
-  'glob@10': '^14.0.6'
-  'glob@13': '^14.0.6'
+  # glob below 15.0.5 carries GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and GHSA-ph72-6qx5-m2gq, and
+  # the last of them is fixed only in 15.0.5. It is reached through @jest/reporters, jest-config,
+  # jest-runtime and test-exclude, whose own ranges ask for an older major; remove these entries once
+  # those parents ask for ^15.0.5 or later.
+  'glob@10': '^15.0.5'
+  'glob@13': '^15.0.5'
   # minimatch from 7.0.0 to 11.0.7 carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, and 11.0.0 to
   # 11.0.24 carries GHSA-p9q2-3w37-w9wr (medium, compile-time CPU use), so the floor is 11.0.25. The 11
   # line needs its own entry: parents that ask for ^11 are not matched by the selectors for older majors.
